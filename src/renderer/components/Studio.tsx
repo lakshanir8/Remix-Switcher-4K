@@ -48,6 +48,7 @@ import {
 // TYPES & INTERFACES (Ready for future Electron / OBS WebSocket integration)
 // ============================================================================
 
+import { drawStock, startMusic, setAudible, musicLevel, STOCK_IMAGES } from '../stock';
 type SourceId = 'input1' | 'input2' | 'input3' | 'input4' | 'mediaClip' | 'mediaSeq';
 
 type TransitionType =
@@ -293,6 +294,7 @@ function renderSourceScene(
   h: number,
   t: number
 ) {
+  if (drawStock(ctx, sourceId, w, h)) return;
   ctx.save();
 
   switch (sourceId) {
@@ -1083,6 +1085,10 @@ export default function App() {
     return () => clearInterval(interval);
   }, [isRecording, isRecPaused, isStreaming]);
 
+  // ---- Stock music: starts on load, only the program source is audible ----
+  useEffect(() => { startMusic(); }, []);
+  useEffect(() => { setAudible(masterMuted || !overlays.audio ? undefined : (programId as never)); }, [programId, masterMuted, overlays.audio]);
+
   // ---- Dynamic VU Meter Animation (~16fps) ----
   useEffect(() => {
     const interval = setInterval(() => {
@@ -1095,7 +1101,8 @@ export default function App() {
           if (ch.muted || isMediaStopped || ch.volume === 0 || afvMuted) {
             next[ch.id] = 0;
           } else {
-            const wave = 0.65 + 0.35 * Math.sin(Date.now() * 0.008 + idx * 1.9) * Math.random();
+            const ml = musicLevel(ch.id as never);
+            const wave = ml !== undefined ? 0.12 + 0.88 * ml : 0.65 + 0.35 * Math.sin(Date.now() * 0.008 + idx * 1.9) * Math.random();
             next[ch.id] = Math.min(100, Math.round(ch.volume * wave));
           }
           if (ch.id === programId) {
@@ -2126,7 +2133,7 @@ export default function App() {
                       <div
                         className="h-9 w-full relative flex items-center justify-center"
                         style={{
-                          background: `linear-gradient(135deg, ${preset.accentColor}, #1e242c)`,
+                          background: `linear-gradient(135deg, ${preset.accentColor}99, #1e242c99), url(${STOCK_IMAGES[parseInt(preset.id.replace(/\D/g, ''), 10) % STOCK_IMAGES.length]}) center/cover`,
                         }}
                       >
                         <span className="text-[8px] font-bold text-white/85 tracking-wider drop-shadow">

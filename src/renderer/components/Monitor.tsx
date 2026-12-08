@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useStore, grab, INPUTS, MEDIA } from '../store';
-import { thumb } from '../art';
+import { useStore, grab } from '../store';
+import { sceneToStock, stockVideoUrl } from '../stock';
 import logo from '../assets/logo-c.svg';
 
 // A separate window that shows one OBS bus: 'preview' or 'program'. Frames come from OBS
@@ -18,8 +18,8 @@ export function Monitor({ kind }: { kind: 'preview' | 'program' }) {
     const tick = async () => { const d = await grab(scene); if (stop) return; setLive(!!d); setImg(d); setTimeout(tick, d ? 100 : 1000); };
     tick(); return () => { stop = true; };
   }, [online, scene]);
-  const idx = [...INPUTS, ...MEDIA].indexOf(scene as never);
-  const src = img || (idx >= 0 ? thumb(idx) : undefined);
+  const stock = sceneToStock[scene];
+  const src = img;
   const col = kind === 'program' ? '#e53935' : '#f2ba36';
   return (
     <div className="w-screen h-screen bg-black flex flex-col select-none" style={{ border: `3px solid ${col}`, boxSizing: 'border-box' }}>
@@ -28,7 +28,7 @@ export function Monitor({ kind }: { kind: 'preview' | 'program' }) {
         <span style={{ color: col }}>{scene || (online ? '...' : 'OBS offline')}{!live && online ? ' (no video)' : ''}</span>
       </div>
       <div className="flex-1 min-h-0 flex items-center justify-center">
-        {src ? <img src={src} className="max-w-full max-h-full object-contain" draggable={false} /> : <span className="text-[#8c97a8] text-sm">Waiting for OBS</span>}
+        {src ? <img src={src} className="max-w-full max-h-full object-contain" draggable={false} /> : stock ? <video key={stock} src={stockVideoUrl(stock)} autoPlay loop muted className="max-w-full max-h-full object-contain" /> : <span className="text-[#8c97a8] text-sm">Waiting for OBS</span>}
       </div>
     </div>
   );

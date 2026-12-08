@@ -50,3 +50,4 @@ License: GPL-3.0-or-later.
 - Studio UI merged from the user's own TSX, rebranded and wired to OBS (v0.3-react).
 - Separate Preview and Program pop-out windows (Windows menu), fed by OBS GetSourceScreenshot.
 - Studio layout re-tuned to the reference (all 14 regions within 2.5 pp at 600p, 720p, 1080p).
+- Bundled free stock video, images and music (CC0 / CC BY, credits in src/renderer/assets/stock/CREDITS.md). Drives input tiles, monitors and meters offline.

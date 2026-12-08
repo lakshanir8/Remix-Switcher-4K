@@ -6,12 +6,12 @@ function create() {
   const w = new BrowserWindow({
     width: +(process.env.W || 1280), height: +(process.env.H || 720), minWidth: 800, minHeight: 450,
     backgroundColor: '#3c4353', title: 'Remix Switcher', autoHideMenuBar: true,
-    webPreferences: { contextIsolation: true, sandbox: true, preload: join(__dirname, '../preload/preload.js') },
+    webPreferences: { autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true, preload: join(__dirname, '../preload/preload.js') },
   });
   if (process.env.ELECTRON_RENDERER_URL) w.loadURL(process.env.ELECTRON_RENDERER_URL);
   else w.loadFile(join(__dirname, '../renderer/index.html'));
   // Preview / Program pop-out windows (opened from Windows menu). Same app, ?view=preview|program.
-  w.webContents.setWindowOpenHandler(({ url }) => url.includes('view=') ? { action: 'allow', overrideBrowserWindowOptions: { width: 640, height: 380, minWidth: 320, minHeight: 200, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Remix Switcher', webPreferences: { contextIsolation: true, sandbox: true } } } : { action: 'deny' });
+  w.webContents.setWindowOpenHandler(({ url }) => url.includes('view=') ? { action: 'allow', overrideBrowserWindowOptions: { width: 640, height: 380, minWidth: 320, minHeight: 200, backgroundColor: '#000000', autoHideMenuBar: true, title: 'Remix Switcher', webPreferences: { autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true } } } : { action: 'deny' });
   if (process.env.OPEN_MONITORS) w.webContents.on('did-finish-load', () => setTimeout(() => { w.webContents.executeJavaScript("document.querySelector('.lbtns .bev').click()").catch(() => {}); setTimeout(() => w.webContents.executeJavaScript("window.open('?view=preview','remix-preview','popup,left=10,top=740,width=640,height=380');window.open('?view=program','remix-program','popup,left=670,top=740,width=640,height=380')").catch(() => {}), 2500); }, 1000));
   // Test helper: SHOT=file.png [SCRIPT=js] takes a real screenshot of the window and quits.
   if (process.env.SHOT) w.webContents.on('did-finish-load', () => setTimeout(async () => {
