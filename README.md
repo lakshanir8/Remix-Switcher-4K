@@ -37,3 +37,4 @@ License: GPL-3.0-or-later.
 - Launcher: removed the left hologram art; larger logo and wordmark.
 - Logo: round mark (two overlapping circles with play) in launcher and main window.
 - Detailed controls window (Windows menu): PGM/PRV buses, play control, auto play, 8-channel audio mixer.
+- Detailed controls: tabs (Input, DDR, Layers, Audio, Replay, Record, Stream), record/stream status bars, transition grid, overlay buttons, PIP layouts (visual).

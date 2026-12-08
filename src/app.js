@@ -21,7 +21,7 @@ function setConn(on) { const c = $('#conn'); c.className = 'conn ' + (on ? 'on' 
 async function init() {
   const sl = await req('GetSceneList'); S.prog = sl.currentProgramSceneName; S.prev = sl.currentPreviewSceneName;
   try { S.trans = (await req('GetSceneTransitionList')).currentSceneTransitionName; } catch {}
-  try { const r = await req('GetRecordStatus'); S.rec = r.outputActive; S.paused = r.outputPaused; S.stream = (await req('GetStreamStatus')).outputActive; } catch {}
+  try { const r = await req('GetRecordStatus'); S.rec = r.outputActive; S.paused = r.outputPaused; if (S.rec) S.t0 = Date.now() - (r.outputDuration || 0); const st = await req('GetStreamStatus'); S.stream = st.outputActive; if (S.stream) S.s0 = Date.now() - (st.outputDuration || 0); } catch {}
   render();
 }
 function onEvent(t, d) {
