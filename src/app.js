@@ -50,7 +50,7 @@ function build() {
   $$('.xb').forEach(x => x.onclick = () => { const on = !x.classList.contains('on'); $$(`.xb[data-x="${x.dataset.x}"]`).forEach(c => c.classList.toggle('on', on)); upd(); });
   setInterval(() => { $('#ov-Clock').textContent = new Date().toTimeString().slice(0, 8); }, 500);
   const menu = document.createElement('div'); menu.id = 'wm'; menu.style.cssText = 'position:fixed;top:24px;left:216px;background:#20242b;border:1px solid #000;display:none;z-index:99;font-size:12px';
-  menu.innerHTML = [['playlist','Playlist'],['streaming','Streaming'],['recording','Recording'],['logo','Logo'],['ticker','Ticker'],['audio','Audio'],['trans','Transitions']].map(([k, n]) => `<div data-open="${k}" style="padding:4px 18px;cursor:pointer">${n}</div>`).join('');
+  menu.innerHTML = [['playlist','Playlist'],['streaming','Streaming'],['recording','Recording'],['logo','Logo'],['ticker','Ticker'],['audio','Audio'],['trans','Transitions'],['ctl','Detailed controls']].map(([k, n]) => `<div data-open="${k}" style="padding:4px 18px;cursor:pointer">${n}</div>`).join('');
   document.body.appendChild(menu);
   $('#winmenu').onclick = () => menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
   $$('[data-open]').forEach(m => m.onclick = () => { openDlg(m.dataset.open); menu.style.display = 'none'; });
@@ -68,4 +68,4 @@ function render() {
 }
 setInterval(() => { if (S.rec && !S.paused) $('#rtime').textContent = hms(Date.now() - S.t0); if (S.stream) $('#s1t').textContent = 'Streaming since: ' + hms(Date.now() - S.s0); }, 500);
 function meters(inputs) { inputs.forEach(i => { const key = i.inputName.replace('Media Clip','Media clip').replace('Media Sequencer','Media sequencer'); $$(`[data-m="${key}"] i`).forEach(m => m.style.height = Math.min(100, i.inputLevelsMul[0][0] * 220) + '%'); }); }
-build(); connect(); initTheme(); initLauncher();
+build(); connect(); initTheme(); initDetail(); initLauncher();

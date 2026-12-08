@@ -36,3 +36,4 @@ License: GPL-3.0-or-later.
 - Main window bottom row resized to match the reference proportions. Fixed REC column style clash.
 - Launcher: removed the left hologram art; larger logo and wordmark.
 - Logo: round mark (two overlapping circles with play) in launcher and main window.
+- Detailed controls window (Windows menu): PGM/PRV buses, play control, auto play, 8-channel audio mixer.
