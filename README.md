@@ -34,3 +34,4 @@ License: GPL-3.0-or-later.
 - Overlay buttons: red dot blinks only when the tick box is on and the element shows in the preview.
 - Launcher: Vertical option on each size (9:16). No green in the brand. New logo mark (assets/).
 - Main window bottom row resized to match the reference proportions. Fixed REC column style clash.
+- Launcher: removed the left hologram art; larger logo and wordmark.

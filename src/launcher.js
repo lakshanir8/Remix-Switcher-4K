@@ -13,7 +13,7 @@ const device = `<svg viewBox="0 0 300 260" class="hero"><defs><radialGradient id
  <g fill="none" stroke="#27e0ff" stroke-width="1.6" opacity=".95"><path d="M40 60l120-22 100 20-8 70-112 22-100-18z"/><path d="M40 60l12 62 100 20M260 58l-8 70M160 38l-8 92"/>${[0,1,2,3,4].map(i => `<path d="M${52 + i * 20} ${63 + i * 3}l-4 60"/>`).join('')}${[0,1,2,3].map(i => `<circle cx="${178 + (i % 2) * 22}" cy="${86 + Math.floor(i / 2) * 20}" r="6"/>`).join('')}<rect x="52" y="112" width="40" height="8"/></g></svg>`;
 const wordmark = `<div class="lword"><svg viewBox="0 0 64 64" width="58" height="58"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb300"/><stop offset=".5" stop-color="#ff4fa3"/><stop offset="1" stop-color="#27a4ff"/></linearGradient></defs><rect x="3" y="3" width="58" height="58" rx="15" fill="url(#lg)"/><path d="M20 14h14a11 11 0 0 1 3 21.5L46 50H34l-7-12h-3v12H20z M24 22v8h9a4 4 0 0 0 0-8z" fill="#0a0d12" fill-rule="evenodd"/><path d="M40 20l10 7-10 7z" fill="#fff"/></svg><div><b>REMIX</b><small>switcher</small></div></div><div class="ltag">connect. mix. stream.</div>`;
 function launcherHTML() { return `<div id="launcher"><div class="dots"></div>
- <div class="lleft">${wordmark}${device}</div>
+ <div class="lleft">${wordmark}</div>
  <div class="lright"><div class="lsess"><h2>Session</h2><div class="srow"><select id="sess"><option>My event</option><option>Studio A</option></select><span class="ico">${ic('gear')}</span></div></div>
   <div class="lres" id="lres">${RES.map((r,i)=>tile(r,i)).join('')}</div>
   <div class="lbtns"><button class="lb" id="lstart">START</button><button class="lb" id="lclose">CLOSE</button></div></div>
