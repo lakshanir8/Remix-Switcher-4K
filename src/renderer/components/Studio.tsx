@@ -48,6 +48,7 @@ import {
 // TYPES & INTERFACES (Ready for future Electron / OBS WebSocket integration)
 // ============================================================================
 
+import TopTools from './TopTools';
 import { drawStock, startMusic, setAudible, musicLevel, STOCK_IMAGES } from '../stock';
 type SourceId = 'input1' | 'input2' | 'input3' | 'input4' | 'mediaClip' | 'mediaSeq';
 
@@ -1967,6 +1968,7 @@ export default function App() {
           </nav>
         </div>
 
+        <TopTools recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} />
         <div className="flex items-center gap-5 text-[10px] text-[#aeb7c4]">
           <span className="font-mono tracking-wide">
             {videoStandard} &nbsp; {aspectRatio}

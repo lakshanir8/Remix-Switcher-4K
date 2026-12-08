@@ -80,3 +80,9 @@ export const grab = async (sourceName: string): Promise<string | undefined> => {
   if (!client) return undefined;
   try { const r = await client.request('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: 960, imageCompressionQuality: 70 }); return r.imageData; } catch { return undefined; }
 };
+
+// Plain OBS request for tools that need the real answer or error (pre-flight, scripts).
+export const obsCall = async (type: string, data: object = {}): Promise<{ ok: true; data: any } | { ok: false; err: string }> => {
+  if (!client) return { ok: false, err: 'offline' };
+  try { return { ok: true, data: await client.request(type, data) }; } catch (e) { return { ok: false, err: String(e) }; }
+};
