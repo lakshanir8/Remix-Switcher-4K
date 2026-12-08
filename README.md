@@ -35,3 +35,4 @@ License: GPL-3.0-or-later.
 - Launcher: Vertical option on each size (9:16). No green in the brand. New logo mark (assets/).
 - Main window bottom row resized to match the reference proportions. Fixed REC column style clash.
 - Launcher: removed the left hologram art; larger logo and wordmark.
+- Logo: round mark (two overlapping circles with play) in launcher and main window.

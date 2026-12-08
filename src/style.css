@@ -96,3 +96,4 @@ body{background:#2d323c;color:#cfd5df;font:11px "Segoe UI","DejaVu Sans",Arial,s
 /* v0.3 layout parity with reference: bottom row proportions */
 .r3{gap:3%}.chs{flex:none;width:81%;gap:.6%}.ch{width:12.6%;flex:none}.ch.media{width:12.6%}.th{height:auto;aspect-ratio:16/9}.sl,.mt{height:auto;align-self:stretch}.cmd{width:15.4%;flex:none}
 .r2 .rem{margin-right:18.5%}.bigA{width:60%}.cma .mb.big{font-size:13px}
+.brand{display:flex;align-items:center;justify-content:center;gap:6px}.brand svg{flex:none}

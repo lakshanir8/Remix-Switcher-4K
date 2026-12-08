@@ -21,7 +21,7 @@ function mainHTML() { return `
    <div class="rfile"><span>${ic('folder','fi')}</span><div class="fn">Recording_file_name_001.MTS</div><div class="timer" id="rtime">00:00:00</div></div>
    <div class="tgs">${toggles()}</div></div>
   <div class="c4"><div class="sp1"><div class="ptabs"><span class="pt on">${ic('yt','pi')}Youtube</span><span class="pt">${ic('fb','pi')}Facebook</span></div><div class="ps" id="s1t">Streaming not started</div><div class="pb2"><button class="start" id="s1go">START</button><button class="stop" id="s1stop">STOP</button>${ic('gear','gr')}</div></div>
-   <div class="brand"><b>REMIX</b><small>switcher</small></div>${ovPanel()}</div>
+   <div class="brand"><svg viewBox="0 0 64 64" width="22" height="22"><circle cx="24" cy="32" r="19" fill="#27a4ff" opacity=".85"/><circle cx="40" cy="32" r="19" fill="#ff4fa3" opacity=".85" style="mix-blend-mode:screen"/><path d="M27 21l16 11-16 11z" fill="#fff"/><circle cx="32" cy="32" r="29" fill="none" stroke="#ffb300" stroke-width="2.5" stroke-dasharray="46 14"/></svg><b>REMIX</b><small>switcher</small></div>${ovPanel()}</div>
  </div>
  <div class="r2"><span class="ib2">${ic('refresh')}</span><span class="ib2">${ic('film')}</span><span class="ib2">${ic('crop')}</span><span class="ib2 col">${ic('gear')}</span><span class="cname"><i></i>&#9656; Blue 1</span><span class="ib2">${ic('refresh')}</span>
   <span class="gap"></span><span class="cnt">${ic('left','ar')}<b id="cnt">104/130</b>${ic('right','ar')}</span><span class="rem">Rem: <b>01:08:00</b></span></div>
