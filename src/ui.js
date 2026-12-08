@@ -54,5 +54,5 @@ function dialogs() { return [
   <div class="grp w"><h4><i class="tgl"></i>STRIP BORDER</h4></div></div>`),
  dlg('audio','AUDIO',820,`<div class="au">${['INPUT 1 (L)','INPUT 1 (R)','INPUT 2 (L)','INPUT 2 (R)','INPUT 3 (L)','INPUT 3 (R)','INPUT 4 (L)','INPUT 4 (R)','MEDIA','SEQUENCE','MASTER'].map((n,i)=>`<div class="ac"><div class="an">${n}</div><div class="ab"><div class="scale">${['+1','0','-10','-30','-50','-70','-90'].map(s=>`<span>${s}</span>`).join('')}</div><div class="fd"><u style="top:${[30,22,40,18,26,35,30,20,28,22,18][i]}%"></u></div><div class="mt2" data-m="a${i}"><i></i></div></div><div class="val">0</div><div class="onr"><i class="sqr"></i>ON</div>${i==10?'<button class="mb ra">RESET ALL</button>':''}</div>`).join('')}</div>`),
  dlg('trans','TRANSITIONS',520,`<div class="tgr">${[1,2,3,4,5,6,7,8,9].map(i=>`<div class="ti" data-tr="${i}">${ICON['t'+i]}</div>`).join('')}</div>`), ,
- dlg('ctl','DETAILED CONTROLS',900,detailHTML())
+ dlg('ctl','DETAILED CONTROLS',1180,detailHTML())
 ].join(''); }

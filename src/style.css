@@ -118,3 +118,13 @@ body{background:#2d323c;color:#cfd5df;font:11px "Segoe UI","DejaVu Sans",Arial,s
 .ovs{display:flex;gap:8px}.slot{flex:1;height:64px;background:conic-gradient(#333 25%,#222 0 50%,#333 0 75%,#222 0) 0 0/12px 12px;border:1px solid #000;position:relative}.sth{position:absolute;left:4px;top:3px;font-size:9px;color:#aeb6c4}
 .ovrow{display:flex;gap:6px;margin-top:8px}.ovb{flex:1;height:28px;font-weight:700}.ovb.on{background:linear-gradient(#ffc933,#e08c00);color:#222}
 .pipg{display:flex;gap:8px;margin-top:6px}.pip{flex:1;text-align:center;font-size:9px;color:#aeb6c4}.pg2{height:40px;background:#14181f;border:1px solid #000;position:relative;margin-bottom:3px}.pg2:before{content:"";position:absolute;left:4px;top:4px;width:40%;height:50%;background:#27a4ff}.pg2:after{content:"";position:absolute;right:4px;bottom:4px;width:30%;height:40%;background:#ff4fa3}
+/* Detailed controls: everything visible at once (placement from the reference layout) */
+.dc{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:6px;max-height:640px;overflow:auto}
+.dc .dtabs{display:none}.dc .sbars{grid-column:1/4}
+.dc .tp{display:block;min-height:0;background:#181c23;border:1px solid #000;padding:5px}
+.dc .tp[data-pane=sw]{grid-column:1/4;display:flex;flex-direction:column-reverse;gap:4px}
+.dc .tp[data-pane=ddr]{grid-column:1/2}.dc .tp[data-pane=lay]{grid-column:2/4}
+.dc .tp[data-pane=aud]{grid-column:1/4}
+.dc .tp[data-pane=rep]{grid-column:1/2}.dc .tp[data-pane=rec]{grid-column:2/3}.dc .tp[data-pane=stm]{grid-column:3/4}
+.dc .trg{display:flex;flex-wrap:nowrap;gap:4px}.dc .dr{padding:2px 4px}.dc .slot{height:34px}.dc .pip{transform:scale(.8)}
+.dc .dnote{font-size:9px}.dc .amix{padding:4px}
