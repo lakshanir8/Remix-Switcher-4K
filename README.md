@@ -1,0 +1,28 @@
+# Remix Switcher (Remix-Switcher-4K)
+
+Free, open-source live switcher front-end that drives [OBS Studio](https://obsproject.com) through its built-in obs-websocket (v5). OBS stays the engine for capture, encoding, streaming and recording. This app is the control surface: a four-input switcher with tally, transition grid, recording and streaming panels, logo, ticker, playlist and audio windows.
+
+Layout and functions only. No third-party artwork, names or logos are used; all icons and placeholder thumbnails are drawn in `src/art.js`.
+
+## Status: v0.2 (test build, not released)
+
+Works against a fake OBS server (`mock-obs.js`), checked by request log: input select (preview), Cut/Mix/Auto, transition pick and speed, record/pause/stop, stream start/stop, tally, meters.
+
+Visual only so far: Logo, Ticker, Clock, Roll Text, Playlist, Audio-window faders, FTB (expects a scene named `Black`).
+Not built: second simultaneous stream, OBS password login, real OBS thumbnails, Windows packaging.
+Not tested: real OBS, Windows, NDI, real streaming.
+
+## Use (test)
+
+1. Install OBS Studio 28 or newer, turn on Studio Mode and the WebSocket server (no password for now).
+2. Create scenes named `Input 1`, `Input 2`, `Input 3`, `Input 4`, `Media Clip`, `Media Sequencer`.
+3. `npm install` then `npm start`. To try without OBS: `npm run mock` in another terminal.
+
+NDI input needs the separate DistroAV plugin and NDI runtime.
+
+## Updates
+
+- v0.2 (Dec 9, 2026): layout rebuilt to the planned panel arrangement; seven floating windows (Playlist, Streaming, Recording, Logo, Ticker Controls, Audio, Transitions) opened from the Windows menu.
+- v0.1 (Dec 9, 2026): first test UI.
+
+License: GPL-3.0-or-later.

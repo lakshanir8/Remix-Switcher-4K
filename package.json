@@ -1,0 +1,1 @@
+{"name":"remix-switcher","version":"0.1.0","description":"Live switcher front-end that drives OBS Studio via obs-websocket","main":"main.js","license":"GPL-3.0-or-later","scripts":{"start":"electron .","mock":"node mock-obs.js"},"dependencies":{"ws":"^8.18.0"},"devDependencies":{"electron":"*"}}
