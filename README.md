@@ -28,6 +28,6 @@ NDI input needs the separate DistroAV plugin and NDI runtime.
 License: GPL-3.0-or-later.
 
 ## Updates
-- Launcher screen: setup panel, Start, "Loading Devices..." checks (files, codecs, OBS link, scenes), error dialog.
+- Launcher screen: Session, three output tiles (4K, 2K, 1080P), Start, "Loading Devices..." checks, error dialog. Start sets the OBS output size.
 - Three themes: OLED black (default), glassmorphic, studio grey-blue. Click "Theme" in the menu bar.
 - Ideas and engine options credit Eyevinn (MIT/Apache-2.0): open-live-studio, open-live, strom, webrtc-player.

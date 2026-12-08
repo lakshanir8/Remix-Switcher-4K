@@ -15,3 +15,6 @@
 .lmodal .lmt{background:#35404a;color:#f1f4f8;font-size:11px;text-align:center;padding:5px;position:relative;font-weight:600}.lmx{position:absolute;right:8px;top:4px;font-style:normal}
 .lmbody{background:#46535c;color:#eef2f6;display:flex;gap:12px;align-items:center;padding:24px 18px;font-size:11px;font-weight:600}.lmi{width:24px;height:24px;border-radius:50%;background:#2d8fd8;color:#fff;font:700 14px/24px Georgia;text-align:center;flex:none}
 .lmf{height:50px;background:#e9edf0;position:relative}.okb{position:absolute;right:10px;top:12px;width:70px;height:22px;background:#19b46a;border:1px solid #0b7f48;color:#fff;font-size:10px;cursor:pointer}
+
+.lres{display:flex;gap:26px;justify-content:center;margin-top:60px}.rt{width:170px;padding:14px 10px;border:1px solid #2c4252;border-radius:8px;background:#0b0f14aa;cursor:pointer;text-align:center}.rt svg{width:130px;height:98px}.rt .lt1{justify-content:center}.rt.sel{border-color:#27e0ff;box-shadow:0 0 18px #27e0ff66}
+.lbtns{flex-direction:row;margin:60px 0 0;justify-content:center}.lright{left:640px}.lload{top:385px}
