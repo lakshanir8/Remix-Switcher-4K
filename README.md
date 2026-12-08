@@ -31,3 +31,6 @@ License: GPL-3.0-or-later.
 - Launcher screen: Session, three output tiles (4K, 2K, 1080P), Start, "Loading Devices..." checks, error dialog. Start sets the OBS output size.
 - Three themes: OLED black (default), glassmorphic, studio grey-blue. Click "Theme" in the menu bar.
 - Ideas and engine options credit Eyevinn (MIT/Apache-2.0): open-live-studio, open-live, strom, webrtc-player.
+- Overlay buttons: red dot blinks only when the tick box is on and the element shows in the preview.
+- Launcher: Vertical option on each size (9:16). No green in the brand. New logo mark (assets/).
+- Main window bottom row resized to match the reference proportions. Fixed REC column style clash.

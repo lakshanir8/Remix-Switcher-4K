@@ -43,7 +43,12 @@ function build() {
   $('#s1go').onclick = () => safe(req('StartStream')); $('#s1stop').onclick = () => safe(req('StopStream'));
   $$('[data-tr]').forEach(t => t.onclick = () => { S.trans = TMAP[t.dataset.tr]; safe(req('SetCurrentSceneTransition', { transitionName: S.trans })); render(); });
   $$('[data-close]').forEach(x => x.onclick = () => $('#d-' + x.dataset.close).classList.remove('open'));
-  $$('.tgb').forEach(b => b.onclick = () => b.classList.toggle('on'));
+  const OVT = { Audio: 'AUDIO  ▮▮▮▮▯', Logo: '▶', Clock: '', Ticker: 'REMIX  •  Live now  •  Ticker text runs here  •', 'Roll Text': 'Credits<br>Roll text<br>scrolls up<br>here' };
+  const pg = $('#pgm'); Object.keys(OVT).forEach(k => { const d = document.createElement('div'); d.className = 'ovx'; d.id = 'ov-' + k.replace(' ', '_'); d.innerHTML = OVT[k]; pg.appendChild(d); });
+  window.upd = () => Object.keys(OVT).forEach(k => { const bs = $$(`.tgb[data-ov="${k}"]`), xs = $$(`.xb[data-x="${k}"]`); const shown = bs.some(b => b.classList.contains('on')), ticked = xs.some(x => x.classList.contains('on')); $('#ov-' + k.replace(' ', '_')).classList.toggle('show', shown); bs.forEach(b => { b.classList.toggle('on', shown); $('.rd', b).classList.toggle('blink', shown && ticked); }); xs.forEach(x => x.classList.toggle('on', ticked)); });
+  $$('.tgb').forEach(b => b.onclick = () => { const on = !b.classList.contains('on'); $$(`.tgb[data-ov="${b.dataset.ov}"]`).forEach(c => c.classList.toggle('on', on)); upd(); });
+  $$('.xb').forEach(x => x.onclick = () => { const on = !x.classList.contains('on'); $$(`.xb[data-x="${x.dataset.x}"]`).forEach(c => c.classList.toggle('on', on)); upd(); });
+  setInterval(() => { $('#ov-Clock').textContent = new Date().toTimeString().slice(0, 8); }, 500);
   const menu = document.createElement('div'); menu.id = 'wm'; menu.style.cssText = 'position:fixed;top:24px;left:216px;background:#20242b;border:1px solid #000;display:none;z-index:99;font-size:12px';
   menu.innerHTML = [['playlist','Playlist'],['streaming','Streaming'],['recording','Recording'],['logo','Logo'],['ticker','Ticker'],['audio','Audio'],['trans','Transitions']].map(([k, n]) => `<div data-open="${k}" style="padding:4px 18px;cursor:pointer">${n}</div>`).join('');
   document.body.appendChild(menu);
