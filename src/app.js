@@ -63,4 +63,4 @@ function render() {
 }
 setInterval(() => { if (S.rec && !S.paused) $('#rtime').textContent = hms(Date.now() - S.t0); if (S.stream) $('#s1t').textContent = 'Streaming since: ' + hms(Date.now() - S.s0); }, 500);
 function meters(inputs) { inputs.forEach(i => { const key = i.inputName.replace('Media Clip','Media clip').replace('Media Sequencer','Media sequencer'); $$(`[data-m="${key}"] i`).forEach(m => m.style.height = Math.min(100, i.inputLevelsMul[0][0] * 220) + '%'); }); }
-build(); connect();
+build(); connect(); initTheme(); initLauncher();

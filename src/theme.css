@@ -1,0 +1,9 @@
+/* Themes: own palettes. Default OLED black. */
+body.t-oled{background:#000}
+.t-oled .app{background:#000}.t-oled .menubar{background:#000;border-bottom:1px solid #1c1c1c}.t-oled .gfx{background:#050505;border-color:#1c1c1c}.t-oled .gh{background:#0b0b0b}.t-oled .tab{background:#131313}.t-oled .tab.sel{background:#ffb300}
+.t-glass{background:#0e1626}
+.t-glass .app{background:radial-gradient(circle at 20% 15%,#3a5fa8 0,transparent 45%),radial-gradient(circle at 85% 80%,#7a3fa0 0,transparent 45%),linear-gradient(135deg,#0d1b33,#1b1233)}
+.t-glass .menubar,.t-glass .gfx,.t-glass .gh,.t-glass .tab{background:rgba(255,255,255,.09);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.16)}.t-glass .gfx{border-radius:10px;box-shadow:0 6px 24px #0006}.t-glass .gh{border-radius:8px 8px 0 0}.t-glass .tab.sel{background:#ffb300}.t-glass .menubar{border-radius:0}
+.t-bm{background:#2b2d31}
+.t-bm .app{background:#232528}.t-bm .menubar{background:#1a1b1e;border-bottom:1px solid #000}.t-bm .gfx{background:#2d2f33;border-color:#141517}.t-bm .gh{background:#34373c}.t-bm .tab{background:#3b3e44}.t-bm .tab.sel{background:#2f7fe0;color:#fff}
+.themebtn{cursor:pointer;color:#ffc933}

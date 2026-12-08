@@ -1,0 +1,3 @@
+const THEMES = [['t-oled','OLED black'],['t-glass','Glassmorphic'],['t-bm','Studio grey-blue']];
+function setTheme(i) { document.body.classList.remove(...THEMES.map(t => t[0])); document.body.classList.add(THEMES[i][0]); localStorage.setItem('theme', i); const b = document.getElementById('themebtn'); if (b) b.textContent = 'Theme: ' + THEMES[i][1]; }
+function initTheme() { let i = +(localStorage.getItem('theme') || 0); const m = document.querySelector('.menubar'); const s = document.createElement('span'); s.id = 'themebtn'; s.className = 'themebtn'; s.style.marginLeft = '14px'; s.onclick = () => { i = (i + 1) % 3; setTheme(i); }; m.insertBefore(s, m.children[5]); setTheme(i); }
