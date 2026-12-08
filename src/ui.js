@@ -25,6 +25,7 @@ function mainHTML() { return `
  </div>
  <div class="r2"><span class="ib2">${ic('refresh')}</span><span class="ib2">${ic('film')}</span><span class="ib2">${ic('crop')}</span><span class="ib2 col">${ic('gear')}</span><span class="cname"><i></i>&#9656; Blue 1</span><span class="ib2">${ic('refresh')}</span>
   <span class="gap"></span><span class="cnt">${ic('left','ar')}<b id="cnt">104/130</b>${ic('right','ar')}</span><span class="rem">Rem: <b>01:08:00</b></span></div>
+ ${dockHTML()}
  <div class="r3"><div class="chs">${INPUTS.map(inputCh).join('')}${mediaCh('Media clip',4,'loop')}${mediaCh('Media sequencer',5,'film')}</div>
   <div class="cmd"><div class="top"><div class="bigA"><b>A</b><span id="tname">LEFT SLIDE</span></div><button class="mb ftb" id="ftb">FTB</button></div>
    <div class="mid"><button class="sq y">S</button><button class="sq on">M</button><button class="sq">F</button><span class="gp"></span></div>
@@ -54,5 +55,4 @@ function dialogs() { return [
   <div class="grp w"><h4><i class="tgl"></i>STRIP BORDER</h4></div></div>`),
  dlg('audio','AUDIO',820,`<div class="au">${['INPUT 1 (L)','INPUT 1 (R)','INPUT 2 (L)','INPUT 2 (R)','INPUT 3 (L)','INPUT 3 (R)','INPUT 4 (L)','INPUT 4 (R)','MEDIA','SEQUENCE','MASTER'].map((n,i)=>`<div class="ac"><div class="an">${n}</div><div class="ab"><div class="scale">${['+1','0','-10','-30','-50','-70','-90'].map(s=>`<span>${s}</span>`).join('')}</div><div class="fd"><u style="top:${[30,22,40,18,26,35,30,20,28,22,18][i]}%"></u></div><div class="mt2" data-m="a${i}"><i></i></div></div><div class="val">0</div><div class="onr"><i class="sqr"></i>ON</div>${i==10?'<button class="mb ra">RESET ALL</button>':''}</div>`).join('')}</div>`),
  dlg('trans','TRANSITIONS',520,`<div class="tgr">${[1,2,3,4,5,6,7,8,9].map(i=>`<div class="ti" data-tr="${i}">${ICON['t'+i]}</div>`).join('')}</div>`), ,
- dlg('ctl','DETAILED CONTROLS',1180,detailHTML())
 ].join(''); }

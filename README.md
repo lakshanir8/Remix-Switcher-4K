@@ -39,3 +39,4 @@ License: GPL-3.0-or-later.
 - Detailed controls window (Windows menu): PGM/PRV buses, play control, auto play, 8-channel audio mixer.
 - Detailed controls: tabs (Input, DDR, Layers, Audio, Replay, Record, Stream), record/stream status bars, transition grid, overlay buttons, PIP layouts (visual).
 - Detailed controls: all panels visible at once (transition gallery on top, switcher and play control, decks, overlays, mixer).
+- Main page: buses, transitions, rate and auto play docked in the page (no floating window); window scales to any size.
