@@ -2010,14 +2010,14 @@ export default function App() {
       {/* ==================================================================== */}
       {/* UPPER WORKSPACE (3 COLUMNS)                                          */}
       {/* ==================================================================== */}
-      <div className="flex-1 min-h-0 flex gap-2 p-2 pb-1.5">
+      <div className="flex-1 min-h-0 flex gap-[0.9vw] pl-[1.4vw] pr-[0.5vw] pt-[0.8vh] pb-[0.8vh]">
         {/* ------------------------------------------------------------------ */}
         {/* LEFT COLUMN (~27%): GFX & TRANSITIONS LIBRARY                      */}
         {/* ------------------------------------------------------------------ */}
         {panelVisibility.gfx && (
-        <aside className="w-[27%] min-w-[270px] flex flex-col gap-1.5 min-h-0">
+        <aside className="w-[32.6vw] shrink-0 flex flex-col gap-1.5 min-h-0">
           {/* Header Bar */}
-          <div className="h-7 bg-[#2f353f] border border-[#1d2128] rounded-[2px] px-1.5 flex items-center justify-between gap-1.5 shrink-0">
+          <div className="h-[3.6vh] bg-[#2f353f] border border-[#1d2128] rounded-[2px] px-1.5 flex items-center justify-between gap-1.5 shrink-0">
             <div className="flex items-center gap-1.5">
               <span className="px-2 py-0.5 bg-[#1e232a] text-[#d5dce6] font-semibold rounded-[2px] border border-[#454e5c]">
                 GFX
@@ -2039,7 +2039,7 @@ export default function App() {
           </div>
 
           {/* Upper Sub-Panel: TRANSITIONS */}
-          <div className="flex-1 min-h-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
+          <div className="h-[24.4vh] shrink-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
             {/* Horizontal Category Tabs */}
             <div className="h-6 bg-[#262b33] border-b border-[#1c2026] px-1 flex items-center justify-between gap-0.5 shrink-0">
               <ChevronLeft size={12} className="text-[#9aa5b4] cursor-pointer" />
@@ -2150,7 +2150,7 @@ export default function App() {
           </div>
 
           {/* Lower Sub-Panel: GRAPHICS / OVERLAYS */}
-          <div className="flex-1 min-h-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
+          <div className="h-[25vh] shrink-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
             {/* Horizontal Category Tabs */}
             <div className="h-6 bg-[#262b33] border-b border-[#1c2026] px-1 flex items-center justify-between gap-0.5 shrink-0">
               <ChevronLeft size={12} className="text-[#9aa5b4] cursor-pointer" />
@@ -2252,10 +2252,10 @@ export default function App() {
         {/* ------------------------------------------------------------------ */}
         <main className="flex-1 min-w-0 flex flex-col gap-1.5 min-h-0">
           {/* Top Row: REC Rail + Program Monitor + Master Audio */}
-          <div className="flex-1 min-h-0 flex gap-2">
+          <div className="h-[40.1vh] shrink-0 flex gap-[0.9vw]">
             {/* Left Vertical REC Rail */}
             {panelVisibility.recStrip && (
-            <div className="w-10 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col items-center justify-between py-1.5 shrink-0">
+            <div className="w-[4.4vw] bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col items-center justify-between py-1.5 shrink-0">
               <span className="text-[10px] font-bold tracking-wider text-[#cfd6e0]">REC</span>
               <button
                 onClick={() => {
@@ -2309,7 +2309,7 @@ export default function App() {
             )}
 
             {/* Main Program Monitor Canvas */}
-            <div className="flex-1 min-w-0 bg-[#12151a] border-2 border-[#232830] rounded-[2px] relative overflow-hidden flex items-center justify-center shadow-inner">
+            <div className="flex-1 min-w-0 self-start h-[37.1vh] bg-[#12151a] border-2 border-[#232830] rounded-[2px] relative overflow-hidden flex items-center justify-center shadow-inner">
               <canvas
                 ref={programCanvasRef}
                 width={640}
@@ -2333,7 +2333,7 @@ export default function App() {
 
             {/* Right Master Audio Fader + Stereo VU Meter */}
             {panelVisibility.audioFaders && (
-            <div className="w-11 bg-[#2f353f] border border-[#1d2128] rounded-[2px] py-1.5 px-1 flex flex-col items-center justify-between shrink-0">
+            <div className="w-[4.4vw] self-start h-[37.1vh] bg-[#2f353f] border border-[#1d2128] rounded-[2px] py-1.5 px-1 flex flex-col items-center justify-between shrink-0">
               <div className="flex-1 flex items-center gap-1.5 min-h-0">
                 <VerticalFader
                   value={masterVolume}
@@ -2399,7 +2399,7 @@ export default function App() {
           </div>
 
           {/* 5 Hardware Toggle Buttons: Audio, Logo, Clock, Ticker, Roll Text */}
-          <div className="flex items-center justify-between gap-1.5 px-1 shrink-0">
+          <div className="flex items-center justify-between gap-1.5 h-[4.3vh] ml-[1.7vw] mr-[3.1vw] shrink-0">
             {(
               [
                 { key: 'audio', label: 'Audio' },
@@ -2466,9 +2466,9 @@ export default function App() {
         {/* RIGHT COLUMN (~24%): STREAMING, BRANDING & GFX OVERLAY             */}
         {/* ------------------------------------------------------------------ */}
         {panelVisibility.rightPanel && (
-        <aside className="w-[24%] min-w-[220px] flex flex-col gap-2 min-h-0">
+        <aside className="w-[15.7vw] shrink-0 flex flex-col gap-2 min-h-0">
           {/* Streaming Card */}
-          <div className="bg-[#464f5d] border border-[#232830] rounded-[3px] p-2 flex flex-col gap-2 shadow-inner shrink-0">
+          <div className="h-[21.4vh] bg-[#464f5d] border border-[#232830] rounded-[3px] p-2 flex flex-col gap-2 shadow-inner shrink-0">
             <div className="grid grid-cols-2 gap-1">
               <button
                 onClick={() => setStreamPlatform('youtube')}
@@ -2546,7 +2546,7 @@ export default function App() {
           </div>
 
           {/* GFX OVERLAY Module */}
-          <div className="flex-1 min-h-0 bg-[#323944] border border-[#1f242c] rounded-[3px] flex flex-col overflow-hidden">
+          <div className="h-[20.7vh] mt-[4.3vh] shrink-0 bg-[#323944] border border-[#1f242c] rounded-[3px] flex flex-col overflow-hidden">
             <div className="h-6 bg-[#292e37] border-b border-[#1b1f26] flex items-center justify-center text-[10px] font-bold tracking-wider text-[#cfd6e0] shrink-0">
               GFX OVERLAY
             </div>
@@ -2622,11 +2622,11 @@ export default function App() {
       {/* ==================================================================== */}
       {/* BOTTOM SECTION: 6 CHANNEL STRIPS + TRANSITION & T-BAR DECK           */}
       {/* ==================================================================== */}
-      <section className="h-[34%] min-h-[205px] max-h-[255px] bg-[#313843] border-t-2 border-[#1f242c] px-2 py-1.5 flex gap-2 shrink-0">
+      <section className="h-[31.2vh] bg-[#313843] border-t-2 border-[#1f242c] pl-[0.6vw] pr-[0.5vw] py-1.5 flex gap-[0.9vw] shrink-0">
         {/* ------------------------------------------------------------------ */}
         {/* LEFT (~78%): 6 EQUAL SOURCE CHANNEL STRIPS                         */}
         {/* ------------------------------------------------------------------ */}
-        <div className="w-[78%] grid grid-cols-6 gap-2 min-h-0">
+        <div className="w-[82.2vw] shrink-0 grid grid-cols-6 gap-x-[0.96vw] min-h-0">
           {channels.map((ch) => {
             const isPgm = programId === ch.id;
             const isPvw = previewId === ch.id;
@@ -2765,9 +2765,9 @@ export default function App() {
         {/* ------------------------------------------------------------------ */}
         {/* RIGHT (~22%): MASTER SWITCHER TRANSITION & T-BAR DECK              */}
         {/* ------------------------------------------------------------------ */}
-        <div className="w-[22%] min-w-[210px] bg-[#2b313b] border border-[#1d2128] rounded-[3px] p-2 flex flex-col justify-between">
+        <div className="w-[16vw] shrink-0 self-end h-[40.2vh] bg-[#2b313b] border border-[#1d2128] rounded-[3px] p-2 flex flex-col justify-between">
           {/* Top Row: Transition Preview Box + WORKING T-BAR + FTB */}
-          <div className="flex items-stretch justify-between gap-2 h-[88px]">
+          <div className="flex items-stretch justify-between gap-2 h-[12.6vh] mt-[0.8vh]">
             {/* Active Transition Box */}
             <div className="flex-1 flex flex-col items-center justify-center bg-[#232830] border border-[#191d24] rounded-[2px] p-1">
               <div className="w-full flex-1 bg-gradient-to-b from-[#c7cdd6] to-[#98a1ae] rounded-[2px] flex items-center justify-center text-[#5c6573] font-black text-[22px] shadow-inner">
@@ -2779,7 +2779,7 @@ export default function App() {
             </div>
 
             {/* WORKING VERTICAL T-BAR FADER */}
-            <div className="w-11 flex flex-col items-center justify-between py-0.5">
+            <div className="w-[2.4vw] flex flex-col items-center justify-between py-0.5">
               <div
                 ref={tBarTrackRef}
                 onPointerDown={(e) => {
@@ -2896,13 +2896,13 @@ export default function App() {
           <div className="grid grid-cols-3 gap-1.5">
             <button
               onClick={handleCut}
-              className="h-9 rounded-[3px] bg-gradient-to-b from-[#e4e9f0] to-[#b0b9c6] active:translate-y-[1px] text-[#1a1f26] font-bold text-[12px] border border-[#1c2026] shadow"
+              className="h-[6.4vh] rounded-[3px] bg-gradient-to-b from-[#e4e9f0] to-[#b0b9c6] active:translate-y-[1px] text-[#1a1f26] font-bold text-[12px] border border-[#1c2026] shadow"
             >
               CUT
             </button>
             <button
               onClick={() => setMixActive((m) => !m)}
-              className={`h-9 rounded-[3px] font-bold text-[12px] border transition-all shadow ${
+              className={`h-[6.4vh] rounded-[3px] font-bold text-[12px] border transition-all shadow ${
                 mixActive
                   ? 'bg-[#e53935] text-white border-[#ff8a80] shadow-[0_0_10px_#e53935]'
                   : 'bg-[#d9413b] hover:bg-[#e53935] text-white border-[#8c2521]'
@@ -2912,7 +2912,7 @@ export default function App() {
             </button>
             <button
               onClick={handleAuto}
-              className={`h-9 rounded-[3px] font-bold text-[12px] border transition-all shadow ${
+              className={`h-[6.4vh] rounded-[3px] font-bold text-[12px] border transition-all shadow ${
                 isAutoRunning
                   ? 'bg-[#f2ba36] text-[#1a1e24] border-[#ffe082] shadow-[0_0_10px_#f2ba36]'
                   : 'bg-gradient-to-b from-[#e4e9f0] to-[#b0b9c6] active:translate-y-[1px] text-[#1a1f26] border-[#1c2026]'

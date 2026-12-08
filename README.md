@@ -49,3 +49,4 @@ License: GPL-3.0-or-later.
 - Run: `npm install`, `npm run build`, `npm start`. Screenshots: `./shots.sh`.
 - Studio UI merged from the user's own TSX, rebranded and wired to OBS (v0.3-react).
 - Separate Preview and Program pop-out windows (Windows menu), fed by OBS GetSourceScreenshot.
+- Studio layout re-tuned to the reference (all 14 regions within 2.5 pp at 600p, 720p, 1080p).
