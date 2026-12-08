@@ -7,3 +7,9 @@ body.t-oled{background:#000}
 .t-bm{background:#2b2d31}
 .t-bm .app{background:#232528}.t-bm .menubar{background:#1a1b1e;border-bottom:1px solid #000}.t-bm .gfx{background:#2d2f33;border-color:#141517}.t-bm .gh{background:#34373c}.t-bm .tab{background:#3b3e44}.t-bm .tab.sel{background:#2f7fe0;color:#fff}
 .themebtn{cursor:pointer;color:#ffc933}
+/* Studio blue-grey (default): palette sampled from the reference look */
+.t-bm{background:#434a5b}
+.t-bm .app{background:radial-gradient(circle at 50% 0,#4b5366,#3c4353 70%)}
+.t-bm .menubar{background:#3a4150;border-bottom:1px solid #2a303b;color:#d5dae4}
+.t-bm .gfx,.t-bm .recp,.t-bm .sp1,.t-bm .ovp,.t-bm .dock{background:#2c313d;border:1px solid #20242d;border-radius:4px}
+.t-bm .gh{background:#2c313d}.t-bm .tab{background:none;color:#cfd5df}.t-bm .tab.sel{background:linear-gradient(#ffcb45,#f0a000);color:#2a2a2a}

@@ -1,6 +1,6 @@
 const INPUTS = ['Input 1','Input 2','Input 3','Input 4'];
 const btn = (t, c='', a='') => `<button class="mb ${c}" ${a}>${t}</button>`;
-const gfxPanel = (tabs, side, sel) => `<div class="gfx"><div class="gh"><span class="ib">${ic('folder')}</span><span class="ib">${ic('gear')}</span><span class="ib">${ic('left')}</span>${tabs.map((t,i)=>`<span class="tab ${i==sel?'sel':''}">${t}</span>`).join('')}<span class="ib">${ic('right')}</span><span class="sp"></span></div>
+const gfxPanel = (tabs, side, sel, title) => `<div class="gfx">${title ? `<div class="gtop"><b class="gt">${title}</b><span class="sp"></span><span class="ib">${ic('film')}</span><span class="pm">&minus;</span><span class="pm">+</span><span class="srch">Search<i>${ic('search')}</i></span></div>` : ''}<div class="gh"><span class="ib">${ic('folder')}</span><span class="ib">${ic('gear')}</span><span class="ib">${ic('left')}</span>${tabs.map((t,i)=>`<span class="tab ${i==sel?'sel':''}">${t}</span>`).join('')}<span class="ib">${ic('right')}</span><span class="sp"></span></div>
  <div class="gb"><div class="side">${side.map((s,i)=>`<span class="${i==0?'sel':''}">${s}</span>`).join('')}<span class="ib dn">${ic('down')}</span></div>
  <div class="thumbs">${[0,1,2,3].map(i=>`<div class="tt"><div class="tn"><b>${['Ankit T…','Paani…','KK - M…','Jai Ho…'][i]}</b></div><img src="${thumb(i)}"><div class="tc">${['00:07:47:11','00:07:47:11','00:06:58:18','00:07:01:21'][i]}</div></div>`).join('')}
  ${[0,1,2,3].map(i=>`<div class="tt"><img src="${thumb(i+2)}"><div class="tc">${['Beetel…','Mithoo…','Phir Se…','Ek Dil…'][i]}</div></div>`).join('')}</div></div></div>`;
@@ -14,7 +14,7 @@ function mainHTML() { return `
 <div class="menubar"><span>File</span><span>Application</span><span>Settings</span><span class="win" id="winmenu">Windows</span><span>Help</span><i></i><span class="fmt">1080-50i &nbsp; 16:9</span><i></i><span id="conn" class="conn off">OBS: not connected</span></div>
 <div class="app">
  <div class="r1">
-  <div class="c1">${gfxPanel(['Wipe','Slide','Scale','Flying','Squeeze'],['Checks','Diagonal','Vertical','Horizontal'],0)}${gfxPanel(['Graphics','Video','Titles','Lower thirds'],['Sub 1'],0)}</div>
+  <div class="c1">${gfxPanel(['Wipe','Slide','Scale','Flying','Squeeze'],['Checks','Diagonal','Vertical','Horizontal'],0,'GFX')}${gfxPanel(['Graphics','Video','Titles','Lower thirds'],['Sub 1'],0)}</div>
   <div class="c2">${recPanel()}</div>
   <div class="c3"><div class="pgm"><div class="screen" id="pgm"><img src="${thumb(0)}"><div class="lt"><b>LIVE</b><span>BREAKING NEWS</span><em>NAME HERE<small>Tagline goes here</small></em></div></div><div class="vcol">${ic('vol','vi')}<div class="mt big" data-m="Master"><i></i></div></div></div>
    <div class="seekbar"><u></u></div>
