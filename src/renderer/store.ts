@@ -74,3 +74,9 @@ export const useStore = create<S>((set, get) => ({
     const sc = get().prog; const r = await q('GetSceneItemId', { sceneName: sc, sourceName: n }); if (r) await q('SetSceneItemEnabled', { sceneName: sc, sceneItemId: r.sceneItemId, sceneItemEnabled: on }); },
   setTheme: i => { localStorage.setItem('theme3', String(i)); set({ theme: i }); },
 }));
+
+// Live picture of a scene from OBS (base64 data URL), or undefined when OBS has no video.
+export const grab = async (sourceName: string): Promise<string | undefined> => {
+  if (!client) return undefined;
+  try { const r = await client.request('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: 960, imageCompressionQuality: 70 }); return r.imageData; } catch { return undefined; }
+};

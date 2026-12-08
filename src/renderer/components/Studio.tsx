@@ -1843,6 +1843,16 @@ export default function App() {
 
                       <div className="my-1 border-t border-[#343b47]" />
                       <div className="px-3 py-1 text-[9px] uppercase tracking-wider text-[#8c97a8] font-bold">
+                        Separate Windows
+                      </div>
+                      {(['preview', 'program'] as const).map((v) => (
+                        <button key={v} onClick={() => { window.open(`?view=${v}`, `remix-${v}`, 'popup,width=640,height=380'); setOpenMenu(null); }}
+                          className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b]">
+                          Open {v === 'preview' ? 'Preview' : 'Program'} Window
+                        </button>
+                      ))}
+                      <div className="my-1 border-t border-[#343b47]" />
+                      <div className="px-3 py-1 text-[9px] uppercase tracking-wider text-[#8c97a8] font-bold">
                         Layout Presets
                       </div>
                       <button
