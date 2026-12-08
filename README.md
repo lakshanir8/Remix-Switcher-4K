@@ -47,3 +47,4 @@ License: GPL-3.0-or-later.
 - obs-websocket v5 client and the mock OBS server are in TypeScript (`mock/mock-obs.ts`), with a Vitest test.
 - Old plain HTML/JS version is kept in `legacy/`.
 - Run: `npm install`, `npm run build`, `npm start`. Screenshots: `./shots.sh`.
+- Studio UI merged from the user's own TSX, rebranded and wired to OBS (v0.3-react).

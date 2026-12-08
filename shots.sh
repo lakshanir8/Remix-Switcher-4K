@@ -8,5 +8,4 @@ run launcher "0" 1280 720
 run main720 "$GO" 1280 720
 run main1080 "$GO" 1920 1080
 run main600 "$GO" 1024 600
-run dock720 "new Promise(r=>{document.querySelector('.lbtns .bev').click();setTimeout(()=>{document.querySelector('.dockbtn').click();r(0)},2600)})" 1280 720
 kill $MP; grep -c REQ /tmp/s/mock.log
