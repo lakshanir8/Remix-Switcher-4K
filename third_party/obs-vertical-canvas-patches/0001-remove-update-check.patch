@@ -1,0 +1,19 @@
+--- /tmp/av/obs-vertical-canvas-1.6.8/vertical-canvas.cpp	2026-11-18 18:50:21.000000000 +0530
++++ obs-vertical-canvas/vertical-canvas.cpp	2026-12-09 15:12:44.736260425 +0530
+@@ -710,14 +710,9 @@
+ 	}
+ 	obs_data_array_release(canvas);
+ 
+-	std::string url = "https://api.aitum.tv/plugin/vertical?version=" PROJECT_VERSION;
+-	const char *pguid = config_get_string(obs_frontend_get_app_config(), "General", "InstallGUID");
+-	if (pguid) {
+-		url += "&uuid=";
+-		url += pguid;
+-	}
++	// Remix change: the automatic update check to api.aitum.tv (it sent the plugin version and the OBS install id) was removed.
++	// The plugin now makes no network call by itself. See NOTICE-REMIX.md.
+ 
+-	version_update_info = update_info_create_single("[Vertical Canvas]", "OBS", url.c_str(), version_info_downloaded, nullptr);
+ 
+ 	if (!vendor) {
+ 		vendor = obs_websocket_register_vendor("aitum-vertical-canvas");

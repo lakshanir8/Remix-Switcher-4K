@@ -2,6 +2,7 @@ import { app, BrowserWindow } from 'electron';
 import { join } from 'path';
 import { writeFileSync } from 'fs';
 import { registerObs } from './obs-manager';
+import { registerHardware, registerFitCleanup } from './hardware';
 
 function create() {
   const w = new BrowserWindow({
@@ -22,6 +23,6 @@ function create() {
   }, +(process.env.SHOT_DELAY || 2500)));
 }
 if (process.env.SHOT_ALL) setTimeout(async () => { for (const [i, bw] of BrowserWindow.getAllWindows().entries()) writeFileSync(`${process.env.SHOT_ALL}-${i}.png`, (await bw.webContents.capturePage()).toPNG()); app.quit(); }, 9000);
-registerObs();
+registerObs(); registerHardware(); registerFitCleanup();
 app.whenReady().then(create);
 app.on('window-all-closed', () => app.quit());

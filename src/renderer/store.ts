@@ -11,11 +11,12 @@ export const TRANSITIONS: [string, string][] = [['Cut', 'CUT'], ['Fade', 'FADE']
 export const THEMES = [['bluegrey', 'Studio blue-grey'], ['oled', 'OLED black'], ['glass', 'Glassmorphic']] as const;
 export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 1080] } as const;
 export type ResKey = keyof typeof RES;
+export type Format = '16:9' | '9:16' | 'both';
 
 type S = {
   boot: Boot; openApp: () => void; fixStep: (i: number) => Promise<void>;
   obsNote: string; obsState: string; obsManaged: boolean;
-  online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
+  online: boolean; launched: boolean; res: ResKey; res2: ResKey; format: Format; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
   rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
@@ -33,7 +34,7 @@ const q = (type: string, data: object = {}) => client ? client.request(type, dat
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
-  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: (localStorage.getItem('remix-res') as ResKey) || '1080P', res2: (localStorage.getItem('remix-res2') as ResKey) || '1080P', format: (localStorage.getItem('remix-format') as Format) || '16:9', vertical: localStorage.getItem('remix-format') === '9:16', theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
@@ -59,7 +60,7 @@ export const useStore = create<S>((set, get) => ({
   },
   // Startup check ("mini installer"): live list of steps with info and a real progress bar. Ends in phase ready (no blockers) or blocked.
   start: async () => {
-    const { res, vertical } = get(); const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const { res, res2, format } = get(); const vertical = format === '9:16'; localStorage.setItem('remix-format', format); localStorage.setItem('remix-res', res); localStorage.setItem('remix-res2', res2); const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
     const TOTAL = 30; let n = 0; const steps: BootStep[] = [];
     const push = (label: string, info = '', status: BootStep['status'] = 'run') => { steps.push({ label, info, status }); set({ boot: { steps: [...steps], pct: Math.min(96, Math.round(++n / TOTAL * 100)), phase: 'running' } }); return steps.length - 1; };
     const fin = (i: number, status: BootStep['status'], info?: string) => { steps[i] = { ...steps[i], status, info: info ?? steps[i].info }; set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'running' } }); };
@@ -80,6 +81,12 @@ export const useStore = create<S>((set, get) => ({
     i = push('Video size', `${res}${vertical ? ' vertical' : ''}`); const [w, h] = RES[res];
     const vs = await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
     fin(i, vs === undefined ? 'warn' : 'ok', vs === undefined ? 'OBS refused (is it recording or streaming?)' : `${vertical ? h : w}x${vertical ? w : h}`);
+    if (format === 'both') {
+      const [vw, vh] = RES[res2]; i = push('Vertical canvas (9:16)', `${vh}x${vw} next to ${w}x${h}`);
+      const v = await q('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'version', requestData: {} });
+      if (v === undefined) fin(i, 'warn', 'Vertical canvas plugin not found in OBS. Running 16:9 only. Install the Aitum Vertical plugin (free, GPL v2) to get both.');
+      else { fin(i, 'ok', `Plugin answers (${JSON.stringify(v.responseData?.version ?? v.responseData ?? 'ok').slice(0, 30)}). Canvas size is set in the plugin: ${vh}x${vw}`); }
+    }
     let checks = await preflight();
     // Auto repair: fixes that only touch OBS setup run by themselves, once.
     const auto = [...new Set(checks.filter(c => c.level !== 'ok' && (c.fix === 'setup' || c.fix === 'recq')).map(c => c.fix!))];

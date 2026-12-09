@@ -106,3 +106,9 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,[role=slid
 
 @keyframes softopen { from { opacity: 0; transform: scale(0.985); } to { opacity: 1; transform: none; } }
 .soft-open { animation: softopen 0.9s ease-out; height: 100%; }
+
+.seg{display:flex;gap:6px;align-items:center;margin-top:14px}.segl{color:#9fb0c4;font-size:13px;margin-right:4px}.segb{padding:6px 12px;border-radius:5px;border:1px solid #2a3542;background:#0a0e13;color:#cfd5df;font-size:13px}.segb.on{background:#26425a;border-color:#8fb4d8;color:#fff}
+.fitcard{width:100%;margin-top:14px;padding:10px 12px;border:1px solid #1c2530;border-radius:6px;background:#0a0e13;color:#cfd5df;font-size:12px;display:flex;flex-direction:column;gap:6px}
+.fitrow{display:flex;gap:10px;align-items:center}.fitrow b{min-width:92px;color:#9fb0c4;font-weight:600}.fitrow em{color:#8da0b5;font-style:normal}.fitrow .bev{padding:3px 10px;font-size:12px}
+.fittab{border-collapse:collapse;font-size:12px}.fittab th,.fittab td{border-bottom:1px solid #1c2530;padding:3px 10px;text-align:left}.fittab .ok{color:#9fd0f2}.fittab .bad{color:#f2b179}
+.fitrec{padding:6px 8px;background:#14202c;border-radius:5px}.fitnote{color:#7d8998;font-size:11px}
