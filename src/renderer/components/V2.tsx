@@ -204,6 +204,15 @@ const COLS2 = ['1', '2', 'GFX1', 'GFX2', 'DDR1', 'DDR2', 'MS 1', 'MS 2'];
 const COLS3 = ['1', '2', '3', '4', 'GFX1', 'GFX2', 'DDR1', 'DDR2', 'MS 1', 'MS 2'];
 const MAP2: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', DDR1: 'Media Clip', DDR2: 'Media Sequencer', 'MS 1': 'Input 3', 'MS 2': 'Input 4' };
 const MAP3: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', '3': 'Input 3', '4': 'Input 4', DDR1: 'Media Clip', DDR2: 'Media Sequencer' };
+const glass = (tone: 'g' | 'r' | 'n' | 'd', v3?: boolean): React.CSSProperties => {
+  const base = tone === 'r' ? ['#ff8a7c', '#e0301f', '#ff3b2a'] : tone === 'n' ? ['#7bf08f', '#13a52f', '#22e04a'] : tone === 'd' ? ['#4a5059', '#2e333b', ''] : ['#cfd4da', '#858d98', ''];
+  const rim = tone === 'd' ? '#5a616b' : '#7a828d';
+  return { aspectRatio: '1 / 1', height: '80%', maxWidth: '100%', margin: '0 auto', borderRadius: v3 ? 7 : 4,
+    background: `linear-gradient(135deg, rgba(255,255,255,${tone === 'd' ? .14 : .55}) 0%, rgba(255,255,255,0) 46%, rgba(0,0,0,.18) 54%, rgba(0,0,0,.05) 100%), linear-gradient(180deg, ${base[0]}, ${base[1]})`,
+    border: `${v3 ? 2 : 1}px solid ${rim}`, outline: '1px solid #0d1014',
+    boxShadow: `inset 0 1px 1px rgba(255,255,255,${tone === 'd' ? .2 : .8}), inset 0 -2px 3px rgba(0,0,0,.35), 0 3px 4px rgba(0,0,0,.6)` + (base[2] ? `, 0 0 10px ${base[2]}` : ''),
+    color: tone === 'r' || tone === 'n' ? '#fff' : tone === 'd' ? '#646f7c' : '#1b2028', fontWeight: 700, fontSize: 13 };
+};
 function Bus({ v3 }: { v3?: boolean }) {
   const { prog, prev, preview, program, overlays, toggleOverlay } = useStore();
   const cols = v3 ? COLS3 : COLS2, map = v3 ? MAP3 : MAP2; const [busSel, setBusSel] = useState('A'); const [sw, setSw] = useState(false);
@@ -214,10 +223,10 @@ function Bus({ v3 }: { v3?: boolean }) {
       <span className="w-[38px] text-[12px] text-[#9fb0c4] text-right pr-1 shrink-0">{label}</span>
       <div className="flex-1 grid gap-1.5 h-full" style={grid}>
         {cols.map(c => { const sc = map[c]; const g = gfx[c];
-          if (kind === 'C' || kind === 'D') return <button key={c} className={dim} title="Bus C and D are unwired">{c}</button>;
+          if (kind === 'C' || kind === 'D') return <div key={c} className="flex items-center justify-center h-full min-w-0"><button style={glass('d', v3)} title="Bus C and D are unwired">{c}</button></div>;
           const on = sc ? (kind === 'A' ? prog === sc : prev === sc) : false;
           const onG = g ? !!overlays[g] && kind === 'A' : false;
-          return <button key={c} title={sc || g ? '' : 'unwired'} onClick={() => { if (sc) (kind === 'A' ? program : preview)(sc); else if (g && kind === 'A') toggleOverlay(g); }} className={'h-full w-full rounded-[3px] border border-[#0d1014] text-[13px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,.6),0_2px_3px_rgba(0,0,0,.5)] ' + ((on && kind === 'A') || onG ? 'bg-gradient-to-b from-[#ff6a5c] to-[#c92a2a] text-white' : on ? 'bg-gradient-to-b from-[#5be37a] to-[#1f9e3f] text-white' : 'bg-gradient-to-b from-[#dde3ea] to-[#a3adbb] text-[#1b2028] hover:from-white')}>{c}</button>; })}
+          return <div key={c} className="flex items-center justify-center h-full min-w-0"><button style={glass((on && kind === 'A') || onG ? 'r' : on ? 'n' : 'g', v3)} title={sc || g ? '' : 'unwired'} onClick={() => { if (sc) (kind === 'A' ? program : preview)(sc); else if (g && kind === 'A') toggleOverlay(g); }}>{c}</button></div>; })}
       </div>
     </div>
   );
