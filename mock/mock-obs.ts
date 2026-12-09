@@ -8,7 +8,8 @@ export function startMock(port = 4455, quiet = false) {
   const log: { type: string; data: any }[] = [];
   // Mock scene items / inputs so the Inputs panel can be tested (invented, UI tests only).
   const items: Record<string, { sourceName: string; inputKind: string; sceneItemId: number; sceneItemEnabled: boolean }[]> = {};
-  const inputs: Record<string, { kind: string; settings: any }> = {};
+  const filters: Record<string, any> = {};
+const inputs: Record<string, { kind: string; settings: any }> = {};
   let nid = 10;
   for (const s of ['Input 1', 'Input 2', 'Input 3', 'Input 4']) { items[s] = [{ sourceName: s + ' Video', inputKind: 'color_source_v3', sceneItemId: 1, sceneItemEnabled: true }]; inputs[s + ' Video'] = { kind: 'color_source_v3', settings: {} }; }
   const COL: Record<string, string> = { 'Input 1': '#b5482f', 'Input 2': '#2f7fb5', 'Input 3': '#3b9a5c', 'Input 4': '#8a6bb0' };
@@ -24,10 +25,10 @@ export function startMock(port = 4455, quiet = false) {
       log.push({ type: t, data: r }); if (!quiet) console.log('REQ', t, JSON.stringify(r));
       let out: any = {};
       switch (t) {
-        case 'GetInputKindList': out = { inputKinds: ['decklink-input', 'dshow_input', 'ndi_source', 'color_source_v3', 'ffmpeg_source', 'browser_source'] }; break;
+        case 'GetInputKindList': out = { inputKinds: ['decklink-input', 'dshow_input', 'ndi_source', 'color_source_v3', 'ffmpeg_source', 'browser_source', 'image_source', 'text_gdiplus_v3'] }; break;
         case 'GetInputList': out = { inputs: Object.entries(inputs).filter(([, v]) => !r.inputKind || v.kind === r.inputKind).map(([n, v]) => ({ inputName: n, inputKind: v.kind })) }; break;
         case 'GetSceneItemList': out = { sceneItems: items[r.sceneName] ?? [] }; break;
-        case 'GetInputSettings': out = { inputSettings: inputs[r.inputName]?.settings ?? {}, inputKind: inputs[r.inputName]?.kind }; break;
+        case 'GetInputSettings': if (!inputs[r.inputName]) return send(ws, 7, { requestType: t, requestId: id, requestStatus: { result: false, code: 600, comment: 'no input' } }); out = { inputSettings: inputs[r.inputName]?.settings ?? {}, inputKind: inputs[r.inputName]?.kind }; break;
         case 'SetInputSettings': if (inputs[r.inputName]) inputs[r.inputName].settings = { ...inputs[r.inputName].settings, ...r.inputSettings }; break;
         case 'SetSceneItemEnabled': { const it = (items[r.sceneName] ?? []).find(i => i.sceneItemId === r.sceneItemId); if (it) it.sceneItemEnabled = r.sceneItemEnabled; break; }
         case 'TriggerMediaInputAction': case 'PressInputPropertiesButton': case 'OpenInputInteractDialog': break;
@@ -47,6 +48,13 @@ export function startMock(port = 4455, quiet = false) {
         case 'GetSceneList': out = { currentProgramSceneName: st.prog, currentPreviewSceneName: st.prev, scenes: SCENES.map((s, i) => ({ sceneName: s, sceneIndex: i })) }; break;
         case 'CreateSceneItem': { const id = nid++; (items[r.sceneName] ??= []).push({ sourceName: r.sourceName, inputKind: 'scene', sceneItemId: id, sceneItemEnabled: true }); out = { sceneItemId: id }; break; }
         case 'SetSceneItemTransform': break;
+        case 'GetSceneItemTransform': out = { sceneItemTransform: { sourceWidth: 400, sourceHeight: 200, scaleX: 1, scaleY: 1 } }; break;
+        case 'GetSourceFilter': { const f = filters[r.sourceName + '/' + r.filterName]; if (!f) return send(ws, 7, { requestType: t, requestId: id, requestStatus: { result: false, code: 600, comment: 'no filter' } }); out = { filterEnabled: true, filterSettings: f }; break; }
+        case 'CreateSourceFilter': filters[r.sourceName + '/' + r.filterName] = r.filterSettings ?? {}; break;
+        case 'SetSourceFilterSettings': filters[r.sourceName + '/' + r.filterName] = { ...(filters[r.sourceName + '/' + r.filterName] ?? {}), ...r.filterSettings }; break;
+        case 'SetSourceFilterEnabled': break;
+        case 'GetMediaInputStatus': out = { mediaState: 'OBS_MEDIA_STATE_PLAYING', mediaDuration: 60000, mediaCursor: (Date.now() % 60000) }; break;
+        case 'SetMediaInputCursor': case 'SetInputVolume': break;
         case 'GetRecordDirectory': out = { recordDirectory: '/tmp' }; break;
         case 'GetProfileParameter': out = { parameterValue: '5000' }; break;
         case 'GetInputMute': out = { inputMuted: false }; break;

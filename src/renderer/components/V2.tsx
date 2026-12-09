@@ -1,3 +1,4 @@
+import { LogoTab, TickerTab, ClockTab, MediaSlot } from './GfxTabs';
 import { useVCrop, setVCrop, nudgeVCrop, useVZoom, nudgeVZoom, setVZoom, useVLocked, unlockVCrop, lockVCrop } from '../vcrop';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall, toggleMasterMute, toggleMute } from '../store';
@@ -218,13 +219,13 @@ function Others({ v3 }: { v3?: boolean }) {
       <Tabs list={TABS} cur={tab} set={t => t !== '3D TEXT' && setTab(t)} />
       <div className="flex-1 min-h-0 p-1.5 overflow-hidden">
         {tab === 'AUDIO MIXER' && <div className="h-full flex flex-col gap-1"><div className="flex-1 min-h-0 flex gap-1">{STR.map(x => <Strip key={x.l} x={x} />)}</div><div className="flex items-center gap-2 shrink-0 text-[12px]"><Ico c="◀" f={() => setPage(Math.max(1, page - 1))} /><span className="bg-[#0e1013] border border-[#0d1014] px-3">{page}</span><Ico c="▶" f={() => setPage(page + 1)} /><button className="px-5 py-0.5 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Fade all inputs out, press again to fade back in" onClick={async () => { const ins = STR.filter(z => !z.master); const down = !fadedOut; setFadedOut(down); for (let i = 1; i <= 10; i++) { ins.forEach(z => setVolume(z.inp, down ? (faders[z.inp] ?? 1) * (10 - i) / 10 : (faders[z.inp] ?? 1) * i / 10)); await new Promise(r => setTimeout(r, 100)); } }}>FADE</button></div></div>}
-        {(tab === 'MS 1' || tab === 'MS 2') && (() => { const n = tab === 'MS 1' ? 'Input 3' : 'Input 4'; return <div className="h-full flex gap-3 items-center"><div className="h-full aspect-video overflow-hidden border border-[#0d1014]"><Thumb name={n} /></div><div className="flex flex-col gap-1.5 w-40"><b className="text-[13px]">{n}</b><button className={key + ' !h-7'} onClick={() => preview(n)}>TO PREVIEW</button><button className={key + ' !h-7'} onClick={() => program(n)}>TO PROGRAM</button></div></div>; })()}
-        {tab === 'LOGO' && ovl('Logo')}{tab === 'TICKER' && ovl('Ticker')}
+        {tab === 'MS 1' && <MediaSlot input="Media Clip" />}{tab === 'MS 2' && <MediaSlot input="Media Sequencer" />}
+        {tab === 'LOGO' && <LogoTab />}{tab === 'TICKER' && <TickerTab />}
         {(tab === 'INPUT PREVIEWS' || tab === 'MULTIVIEWER') && <InputsTab names={[...INPUTS]} prog={prog} prev={prev} preview={preview} program={program} Fallback={Thumb} />}
         {tab === 'FX SEQUENCER' && <FxSequencer scenes={[...SRC, 'Replay']} trans={trans} transList={TRANSITIONS} prog={prog} prev={prev} setTrans={setTrans} preview={preview} mix={mix} />}
         {tab === 'SCHEDULER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#9fb0c4]">Take preview to program after a delay (wired, runs while the window is open).</div><div className="flex gap-1.5">{[5, 10, 30, 60].map(sec => <button key={sec} className={key + ' !h-7'} onClick={() => { setJobs(j => [`${new Date(Date.now() + sec * 1000).toLocaleTimeString()}  take ${prev || 'preview'}`, ...j]); setTimeout(() => mix(), sec * 1000); }}>in {sec}s</button>)}</div><div className="flex-1 min-h-0 overflow-auto bg-[#12151a] border border-[#0d1014] p-1 text-[12px]">{jobs.length ? jobs.map((j, k) => <div key={k}>{j}</div>) : 'No jobs yet'}</div></div>}
         {tab === 'OVERLAY' && <div className="h-full grid grid-cols-2 gap-2 content-center">{OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'py-4 rounded-[3px] border border-[#0d1014] font-bold text-[13px] ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{n}{overlays[n] ? ' (on)' : ''}</button>)}</div>}
-        {tab === 'CLOCK' && <div className="h-full flex flex-col items-center justify-center font-mono"><div className="text-[44px]">{new Date(now).toLocaleTimeString([], { hour12: false })}</div><div className="text-[12px] text-[#9fb0c4]">{new Date(now).toDateString()} | REC {hhmmss(rec ? Math.floor((now - recT0) / 1000) : 0)}</div></div>}
+        {tab === 'CLOCK' && <ClockTab />}
         {tab === 'REPLAY' && <ReplayTab />}
         {tab === 'CAPTURE' && (
           <div className="h-full flex gap-2 min-h-0">
