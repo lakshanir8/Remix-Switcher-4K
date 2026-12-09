@@ -23,6 +23,6 @@ export function ReplayTab() {
     </div>
     <div className="text-[11px] text-[#cfd8e3]" data-testid="rp-msg">{msg || (on ? 'Press INSTANT REPLAY: saves the last seconds, loads them in scene "Replay" and puts it on Preview. You air it with CUT or AUTO.' : 'Start the buffer first. It keeps recording the last seconds in the background.')}</div>
     {path && <div className="text-[10px] text-[#8c97a8] truncate" title={path}>Last clip: {path}</div>}
-    <div className="mt-auto text-[10px] text-[#8c97a8]">Uses OBS's own Replay Buffer and a media source, no plugin. Slow motion changes audio pitch (mute the clip if it sounds odd). Creates a scene "Replay" in OBS. Not tested on real OBS, Windows or hardware encoders; the buffer also needs OBS to be allowed to write to the disk.</div>
+    <div className="mt-auto text-[10px] text-[#8c97a8]">OBS Replay Buffer + media source, no plugin. Slow motion changes audio pitch. Adds a scene "Replay". Not tested on real OBS or Windows.</div>
   </div>);
 }
