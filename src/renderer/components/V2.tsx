@@ -300,7 +300,7 @@ function Bus({ v3 }: { v3?: boolean }) {
       </div>
       <div className="flex-1 min-h-0 flex flex-col gap-1 px-2 pb-2">
         <Row label={v3 ? 'S - C' : 'C'} kind="C" /><Row label={v3 ? 'S - D' : 'D'} kind="D" />
-        {v3 && <div className="h-2 text-[11px] text-[#7d8998] flex pl-[42px]">{COLS3.slice(0, 4).map(c => <span key={c} className="flex-1 text-center">9</span>)}<span className="flex-[6]" /></div>}
+        {v3 && <div className="h-2 text-[11px] text-[#7d8998] flex pl-[54px]">{COLS3.slice(0, 4).map(c => <span key={c} className="flex-1 text-center">9</span>)}<span className="flex-[6]" /></div>}
         <Row label={v3 ? '1 - A' : 'A'} kind="A" /><Row label={v3 ? 'T - B' : 'B'} kind="B" />
       </div>
     </div>
@@ -312,7 +312,7 @@ function Lever({ v3 }: { v3?: boolean }) {
   const { mix } = useStore(); const trStart = useStore(s => s.trStart); const rate = useStore(s => s.rate);
   const [p, setP] = useState(0); const [dragging, setDragging] = useState(false); const box = useRef<HTMLDivElement>(null); const drag = useRef(false); const last = useRef(0);
   const reduced = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const H = 46; // handle height in px
+  const H = 34; // handle height in px
   // Follow the real transition: while a transition runs (AUTO, MIX, timed), the handle moves with its progress.
   useEffect(() => { if (!trStart || drag.current) return; let id = 0; const tick = () => { if (drag.current) return; const v = Math.min(1, (Date.now() - trStart) / Math.max(50, rate)); setP(v); if (v < 1) id = requestAnimationFrame(tick); else setTimeout(() => { if (!drag.current) setP(0); }, 200); }; tick(); return () => cancelAnimationFrame(id); }, [trStart, rate]);
   const running = !!trStart && !dragging;
@@ -325,64 +325,88 @@ function Lever({ v3 }: { v3?: boolean }) {
     setP(v); const r = await send(v, true); if (!r.ok && v >= 1) mix();
     setTimeout(() => setP(0), v >= 1 ? 500 : 80); };
   const pct = Math.round(p * 100); const smooth = reduced ? 'none' : (dragging || running ? 'none' : 'top .35s cubic-bezier(.2,.9,.3,1.2)');
+  const st = p >= 0.98 && !running ? 2 : (p > 0.02 || running || dragging) ? 1 : 0;
   return (
-    <div className="absolute top-[1%] bottom-[1%]" style={{ left: v3 ? '62.5%' : '66%', width: '16%' }}>
-      <div className="absolute left-0 top-0 bottom-0 w-[26px] pointer-events-none" data-testid="tlights">
-        {(() => { const st = p >= 0.98 && !running ? 2 : (p > 0.02 || running || dragging) ? 1 : 0; const dot = (on: boolean, c: string, top: string, t: string, ch?: string) => <span title={t} className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 flex items-center justify-center" style={{ top }}>{ch ? <span style={{ color: on ? c : '#4a525c', textShadow: on ? '0 0 6px ' + c : 'none', fontSize: 13 }}>{ch}</span> : <span className="w-[9px] h-[9px] rounded-full" style={{ background: on ? c : '#3a2a2a', boxShadow: on ? '0 0 7px ' + c : 'none', filter: on ? 'none' : 'saturate(.4) brightness(.6)' }} />}</span>;
-          return <>{dot(st === 0, '#e53935', '4%', 'Red: live, no transition running (handle at start)')}{dot(st === 1, '#e8e8e8', '50%', 'Arrow: transition in progress or held between', '▶')}{dot(st === 2, '#3fae5a', '96%', 'Green: transition finished (handle at end)')}</>; })()}</div>
-      <div ref={box} className="absolute left-[28px] right-0 top-0 bottom-0 touch-none select-none" data-testid="tbar" onPointerDown={e => { drag.current = true; setDragging(true); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); const v = at(e); setP(v); send(v, false); }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <div className="absolute left-1/2 -translate-x-1/2 top-[14px] bottom-[6px] w-[9px] rounded-full bg-gradient-to-r from-[#000] via-[#2a2d31] to-[#000] border border-[#050607] shadow-[inset_0_0_3px_#000,0_0_0_1px_#2c323a]" />
-        <div className="absolute left-1/2 -translate-x-1/2 w-[78%] cursor-grab active:cursor-grabbing flex" style={{ height: H, top: `calc((100% - ${H}px) * ${p})`, transition: smooth, filter: (dragging || running) && !reduced ? 'drop-shadow(0 0 7px #5fd0ee)' : 'drop-shadow(0 5px 5px rgba(0,0,0,.7))' }}>
-          <div className="flex-1 rounded-l-[16px] rounded-r-[2px] bg-gradient-to-b from-[#f2f4f6] via-[#aab2bb] to-[#6b747f] border border-[#0d1014] flex items-center justify-center"><span className="text-[10px] font-mono font-bold text-[#1f242c] leading-none">{pct}%</span></div>
-          <div className="w-[3px] bg-[#0d1014]" />
-          <div className="flex-1 rounded-r-[16px] rounded-l-[2px] bg-gradient-to-b from-[#f2f4f6] via-[#aab2bb] to-[#6b747f] border border-[#0d1014]" /></div>
+    <div className="absolute inset-0" data-testid="tlever">
+      <div className="absolute left-0 top-0 bottom-0 w-[22%] pointer-events-none" data-testid="tlights">
+        <span title="Red: live, no transition running (handle at start)" className="absolute left-1/2 -translate-x-1/2 w-[9px] h-[9px] rounded-full" style={{ top: '9%', background: st === 0 ? '#ff4a3a' : '#5a2a26', boxShadow: st === 0 ? '0 0 8px #ff3b2a' : 'none' }} />
+        <span title="Arrow: transition in progress or held between" className="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 text-[15px] leading-none" style={{ top: '50%', color: st === 1 ? '#f4f6f8' : '#6b727b', textShadow: st === 1 ? '0 0 7px #fff' : 'none' }}>▶</span>
+        <span title="Green: transition finished (handle at end)" className="absolute left-1/2 -translate-x-1/2 w-[9px] h-[9px] rounded-full" style={{ bottom: '9%', background: st === 2 ? '#4cd964' : '#244a2c', boxShadow: st === 2 ? '0 0 8px #3be05a' : 'none' }} />
+      </div>
+      <div ref={box} className="absolute left-[22%] right-0 top-0 bottom-0 touch-none select-none" data-testid="tbar" onPointerDown={e => { drag.current = true; setDragging(true); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); const v = at(e); setP(v); send(v, false); }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+        <div className="absolute left-1/2 -translate-x-1/2 top-[18px] bottom-[10px] w-[12px] rounded-full" style={{ background: 'linear-gradient(90deg,#000 0%,#2c2f33 18%,#050505 45%,#000 100%)', boxShadow: '0 0 0 1px #15181c, 0 1px 0 #3a3f46' }} />
+        <div className="absolute left-1/2 -translate-x-1/2 w-[92%] cursor-grab active:cursor-grabbing flex" title={pct + '%'} style={{ height: H, top: `calc((100% - ${H}px) * ${p})`, transition: smooth, filter: (dragging || running) && !reduced ? 'drop-shadow(0 0 8px #5fd0ee)' : 'drop-shadow(0 4px 4px rgba(0,0,0,.7))' }}>
+          <div className="flex-1 rounded-l-[18px] rounded-r-[3px] border border-[#3a3f46]" style={{ background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} />
+          <div className="w-[4px] bg-[#0a0b0d]" />
+          <div className="flex-1 rounded-r-[18px] rounded-l-[3px] border border-[#3a3f46]" style={{ background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} /></div>
       </div>
     </div>
   );
 }
+const GlossBtn = ({ c, f, on, t }: { c: string; f: () => void; on?: boolean; t?: string }) => <div className="rounded-[11px] p-[3px] h-full w-full" style={{ background: on ? 'linear-gradient(#2a8fb0,#1b5f78)' : 'linear-gradient(#5a6068,#2d3136)', boxShadow: on ? '0 0 16px 3px #1fc6f2, 0 0 4px #7fe6ff' : '0 2px 3px rgba(0,0,0,.6)' }}><button title={t} onClick={f} className="w-full h-full rounded-[8px] text-[15px] font-extrabold active:brightness-90" style={on ? { color: '#052733', background: 'linear-gradient(#bff3ff 0%,#4fd3f5 50%,#19a9d4 100%)', boxShadow: 'inset 0 1px 0 #e9fbff' } : { color: '#20252b', background: 'linear-gradient(#f4f5f6 0%,#cfd3d7 45%,#a3a9b0 100%)', boxShadow: 'inset 0 1px 0 #fff' }}>{c}</button></div>;
 function TransCtl({ v3 }: { v3?: boolean }) {
-  const { trans, setTrans, setRate, rate, cut, mix, ftb } = useStore(); const [dve, setDve] = useState(true); const gl = 'w-full h-full rounded-[6px] border border-[#0d1014] text-[14px] font-bold text-[#1d2229] bg-gradient-to-b from-[#e9edf1] via-[#aeb7c0] to-[#7b858f] shadow-[inset_0_1px_0_#fff,0_2px_4px_rgba(0,0,0,.6)] active:brightness-90'; const glOn = 'rounded-[6px] border border-[#0d1014] text-[14px] font-bold text-[#06222c] bg-gradient-to-b from-[#9fe8fb] via-[#35c3ea] to-[#1593b8] shadow-[inset_0_1px_0_#dff8ff,0_0_12px_#27c4f0]'; const [spd, setSpd] = useState(2); const [dir, setDir] = useState(1);
-  const code = v3 ? '000000' : '100000';
-  const sm = (t: string) => <div className="text-[11px] text-[#cfd8e3] text-center mt-0.5">{t}</div>;
-  const rb = <div className="bg-[#0e1013] border border-[#0d1014] text-[#3aa7c9] text-[12px] text-center w-full">{rate >= 1000 ? 2 : 1}</div>;
+  const { setTrans, rate, cut, mix, ftb } = useStore(); const [dve, setDve] = useState(true);
+  const lab = (t: string) => <div className="text-[12px] tracking-wide text-[#c5cbd2] text-center leading-none mb-[3px]">{t}</div>;
+  const rb = <div className="bg-[#0b0c0e] text-[#2fa8dc] text-[15px] text-center h-[24px] leading-[24px] border border-[#050607] shadow-[inset_0_1px_3px_#000]">{rate >= 2000 ? 2 : 1}</div>;
   return (
-    <div className={pnl + ' relative w-full h-full min-h-0'}>
-      {v3 && <div className={bar + ' absolute top-0 inset-x-0 pr-24 truncate'}>TRANSITION CONTROLS</div>}
-      <div className="absolute" style={{ left: '3%', top: v3 ? '12%' : '8%', width: '24%' }}>
-        {!v3 && <div className="text-[11px] text-[#cfd8e3] mb-0.5">TRANSITION</div>}
-        <div className="aspect-[1.3] bg-gradient-to-b from-[#9aa3ad] to-[#59626d] flex items-center justify-center text-[36px] text-[#e9edf2] font-bold">A</div>
-        <div className="mt-1 bg-[#0e1013] border border-[#0d1014] text-center text-[16px] text-[#3a8fd6] font-mono">{code}</div>
-        <div className="text-[11px] text-[#cfd8e3] mt-2">{v3 ? 'DVE SPEED' : 'OVE SPEED'}</div>
-        <div className="grid grid-cols-5 gap-0.5 mt-0 scale-[0.9] origin-top-left">{Array.from({ length: 10 }, (_, i) => <button key={i} onClick={() => { setSpd(i + 1); setRate((i + 1) * 250); }} className={(v3 ? 'rounded-[2px] ' : 'rounded-full ') + 'aspect-square text-[11px] border border-[#0d1014] ' + (spd === i + 1 ? (v3 ? 'bg-[#e8821e]' : 'bg-[#2f8f83]') + ' text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{i + 1}</button>)}</div>
+    <div className="relative w-full h-full min-h-0 flex flex-col bg-[#26292d] border border-[#0d1014] rounded-[3px] text-[#e6ebf2] shadow-[0_3px_8px_rgba(0,0,0,.55)]">
+      <div className="text-center text-[13px] tracking-wider text-[#c5cbd2] bg-[#141618] border-b border-[#08090a] py-0.5 shrink-0">TRANSITION CONTROLS</div>
+      <div className="flex-1 min-h-0 flex">
+        <div className="border-r border-[#0f1113] p-1 overflow-hidden" style={{ width: '28%' }}><TransSetup v3={v3} /></div>
+        <div className="relative px-[3%] py-[2%] flex flex-col justify-between" style={{ width: '32%' }}>
+          <div><div className="flex gap-[8%] h-[46px]"><div className="flex-1"><GlossBtn c="MIX" on={!dve} f={() => { setDve(false); setTrans('Fade'); mix(); }} t="Mix: take with a Fade" /></div><div className="flex-1"><GlossBtn c="DVE" on={dve} f={() => { setDve(true); setTrans('Slide'); mix(); }} t="DVE: take with a Slide transition" /></div></div>
+            <div className="flex gap-[8%] mt-2"><div className="flex-1">{lab('RATE')}{rb}</div><div className="flex-1">{lab('RATE')}{rb}</div></div></div>
+          <div className="flex gap-[8%] h-[46px]"><div className="flex-1"><GlossBtn c="CUT" f={cut} t="Cut" /></div><div className="flex-1"><GlossBtn c="AUTO" f={mix} t="Auto take with the set rate" /></div></div>
+        </div>
+        <div className="relative border-l border-r border-[#0f1113] bg-[#232629]" style={{ width: '22%' }}><Lever v3={v3} /></div>
+        <div className="relative px-[4%] py-[2%] flex flex-col justify-between" style={{ width: '18%' }}>
+          <button title="Use Stinger transition" onClick={() => setTrans('Stinger')} className="self-center w-[44px] h-[36px] mt-2 rounded-[3px] bg-[#3a3d41] text-[#6b7078] text-[20px] leading-none hover:text-[#aab]">🎞</button>
+          <div>{lab('RATE')}{rb}<div className="h-[46px] mt-2"><GlossBtn c="FTB" f={ftb} t="Fade to black" /></div></div>
+        </div>
       </div>
-      <div className="absolute" style={{ left: '32%', top: v3 ? '12%' : '8%', width: '28%' }}>
-        <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={dve ? gl : glOn} onClick={() => { setDve(false); setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => { setDve(true); setTrans('Slide'); mix(); }} title="DVE: take with a Slide (digital video effect) transition" className={dve ? glOn : gl}>DVE</button></div>
-        <div className="grid grid-cols-2 gap-1.5"><div>{sm('RATE')}{rb}</div><div>{sm('RATE')}{rb}</div></div>
-        <div className="text-[11px] text-[#cfd8e3] mt-3">DIRECTION</div>
-        <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => { setDir(i); localStorage.setItem('remix-dir-alt', i === 2 ? '1' : '0'); if (i < 2) obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: i === 0 ? 'left' : 'right' }, overlay: true }); }} title={i < 2 ? 'Direction for Swipe/Slide (OBS setting)' : 'Alternate: flips left and right on every take'} className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<button className="text-[#9fb0c4] text-[12px] ml-1 hover:text-white" title="Up/down direction for Swipe/Slide (click to toggle)" onClick={() => { const u = localStorage.getItem('remix-vdir') !== 'up'; localStorage.setItem('remix-vdir', u ? 'up' : 'down'); obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: u ? 'up' : 'down' }, overlay: true }); }}>↑↓</button></div>
-        <div className="grid grid-cols-2 gap-1.5 h-[34px] mt-2"><button className={gl} onClick={cut}>CUT</button><button className={gl} onClick={mix}>AUTO</button></div>
-      </div>
-      <Lever v3={v3} />
-      <div className="absolute" style={{ right: '3%', width: '13%', top: '8%' }}><Ico c="⚙" t="Set the transition time in milliseconds" f={() => { const v = prompt('Transition time in milliseconds', String(rate)); const n = v ? parseInt(v, 10) : NaN; if (n > 0) setRate(n); }} /><div className="mt-2"><Ico c="🎞" t="Use Stinger transition" f={() => setTrans('Stinger')} /></div></div>
-      <div className="absolute" style={{ right: '2%', width: '15%', bottom: '5%' }}>{sm('RATE')}<div className="mb-1">{rb}</div><div className="h-[34px]"><button className={gl} onClick={ftb}>FTB</button></div></div>
+    </div>
+  );
+}
+
+// Extras moved out of the transition controls panel (Transition tab strip, "Trans Setup").
+function TransSetup({ v3 }: { v3?: boolean }) {
+  const { setRate, rate } = useStore(); const [spd, setSpd] = useState(2); const [dir, setDir] = useState(1);
+  const lab = 'text-[10px] text-[#cfd8e3] leading-none';
+  return (
+    <div className="flex flex-col gap-1 h-full" data-testid="transsetup">
+      <div className="flex gap-1.5 items-start"><div className="w-[52px] h-[38px] bg-gradient-to-b from-[#9aa3ad] to-[#59626d] flex items-center justify-center text-[22px] text-[#e9edf2] font-bold">A</div>
+        <div className="flex-1 min-w-0"><div className="bg-[#0e1013] text-center text-[12px] text-[#3a8fd6] font-mono">{v3 ? '000000' : '100000'}</div>
+          <button className="mt-1 w-full text-[10px] bg-[#2b323c] border border-[#0d1014] text-[#cfd8e3]" title="Set the transition time in milliseconds" onClick={() => { const v = prompt('Transition time in milliseconds', String(rate)); const n = v ? parseInt(v, 10) : NaN; if (n > 0) setRate(n); }}>⚙ {rate} ms</button></div></div>
+      <div><div className={lab}>{v3 ? 'DVE SPEED' : 'OVE SPEED'}</div><div className="grid grid-cols-5 gap-[2px] mt-[2px]">{Array.from({ length: 10 }, (_, i) => <button key={i} onClick={() => { setSpd(i + 1); setRate((i + 1) * 250); }} className={(v3 ? 'rounded-[2px] ' : 'rounded-full ') + 'h-[17px] text-[10px] border border-[#0d1014] ' + (spd === i + 1 ? (v3 ? 'bg-[#e8821e]' : 'bg-[#2f8f83]') + ' text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{i + 1}</button>)}</div></div>
+      <div><div className={lab}>DIRECTION</div><div className="flex gap-[2px] mt-[2px]">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => { setDir(i); localStorage.setItem('remix-dir-alt', i === 2 ? '1' : '0'); if (i < 2) obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: i === 0 ? 'left' : 'right' }, overlay: true }); }} title={i < 2 ? 'Direction for Swipe/Slide (OBS setting)' : 'Alternate: flips left and right on every take'} className={'px-1.5 text-[10px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}
+        <button className="text-[#9fb0c4] text-[12px] ml-1 hover:text-white" title="Up/down direction for Swipe/Slide (click to toggle)" onClick={() => { const u = localStorage.getItem('remix-vdir') !== 'up'; localStorage.setItem('remix-vdir', u ? 'up' : 'down'); obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction_vertical: u ? 'up' : 'down' }, overlay: true }); }}>↑↓</button></div></div>
     </div>
   );
 }
 
 // ---------- Players ----------
 function Player({ n, input, v3 }: { n: number; input: string; v3?: boolean }) {
-  const { prog, prev } = useStore(); const [t, setT] = useState(0); const [lock, setLock] = useState(false); const [loop, setLoop] = useState(true);
-  useEffect(() => { const id = setInterval(async () => { const r = await obsCall('GetMediaInputStatus', { inputName: input }); if (r.ok && typeof r.data.mediaCursor === 'number') setT(r.data.mediaCursor / 1000); }, 1000); return () => clearInterval(id); }, [input]);
-  const b = (c: string, f: () => void, tt: string) => <button title={tt} onClick={f} className="flex-1 text-[12px] text-[#cfd8e3] hover:bg-[#2b323c] rounded-[2px] py-0.5">{c}</button>;
+  const { prog, prev } = useStore(); const [pos, setPos] = useState(0); const [dur, setDur] = useState(0); const [state, setState] = useState(''); const [lock, setLock] = useState(false); const [loop, setLoop] = useState(true);
+  const [vol, setVol] = useState(100); const [muted, setMuted] = useState(false); const [gear, setGear] = useState(false); const [spd, setSpd] = useState(100); const [ndi, setNdi] = useState('');
+  useEffect(() => { let on = true; const poll = async () => { const r = await obsCall('GetMediaInputStatus', { inputName: input }); if (on && r.ok) { if (typeof r.data.mediaCursor === 'number') setPos(r.data.mediaCursor / 1000); if (typeof r.data.mediaDuration === 'number') setDur(r.data.mediaDuration / 1000); setState(String(r.data.mediaState || '').replace('OBS_MEDIA_STATE_', '').toLowerCase()); } }; poll(); const id = setInterval(poll, 500); return () => { on = false; clearInterval(id); }; }, [input]);
+  useEffect(() => { (async () => { const v = await obsCall('GetInputVolume', { inputName: input }); if (v.ok && typeof v.data.inputVolumeMul === 'number') setVol(Math.round(Math.cbrt(v.data.inputVolumeMul) * 100)); const m = await obsCall('GetInputMute', { inputName: input }); if (m.ok) setMuted(!!m.data.inputMuted); const st = await obsCall('GetInputSettings', { inputName: input }); if (st.ok) { const o = st.data.inputSettings || {}; if (typeof o.looping === 'boolean') setLoop(o.looping); if (typeof o.speed_percent === 'number') setSpd(o.speed_percent); } })(); }, [input]);
+  const setSettings = (o: Record<string, unknown>) => obsCall('SetInputSettings', { inputName: input, inputSettings: o, overlay: true });
+  const b = (c: string, f: () => void, tt: string, on?: boolean) => <button title={tt} onClick={f} className={'flex-1 text-[12px] hover:bg-[#2b323c] rounded-[2px] py-0 ' + (on ? 'text-[#3aa7c9]' : 'text-[#cfd8e3]')}>{c}</button>;
+  const ib = (c: string, tt: string, f: () => void, on?: boolean) => <button title={tt} onClick={f} className={'w-[20px] h-[18px] flex items-center justify-center text-[11px] rounded-[2px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3] hover:bg-[#38414d]')}>{c}</button>;
+  const seek = (e: React.PointerEvent<HTMLDivElement>) => { if (lock || dur <= 0) return; const r = e.currentTarget.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); setPos(f * dur); obsCall('SetMediaInputCursor', { inputName: input, mediaCursor: Math.round(f * dur * 1000) }); };
+  const checkNdi = async () => { const r = await obsCall('GetInputKindList', { unversioned: false }); const k: string[] = r.ok ? r.data.inputKinds : []; setNdi(k.some(x => /ndi/i.test(x)) ? 'NDI plugin found in OBS' : 'NDI plugin not found in OBS'); setTimeout(() => setNdi(''), 3500); };
   return (
-    <div className="flex flex-col min-h-0 min-w-0 flex-1">
+    <div className="flex flex-col min-h-0 min-w-0 flex-1 relative">
       <div className={bar}>{'DIGITAL PLAYER ' + n}</div>
       <div className="flex-1 min-h-0 flex gap-1">
-        <div className="flex flex-col gap-1 pt-1"><OpenMedia input="Media Clip" /><Ico c="🔒" t="Lock: blocks this player's transport buttons" on={lock} f={() => setLock(!lock)} /><Ico c="🔊" t="Mute or unmute this player" f={() => toggleMute('Media Clip')} /></div>
+        <div className="grid grid-cols-2 content-start gap-[2px] pt-1 w-[54px] shrink-0">{<OpenMedia input={input} />}{ib(lock ? '🔒' : '🔓', lock ? 'Locked: transport, seek and loop are blocked. Click to unlock' : 'Lock this player (blocks transport, seek and loop)', () => setLock(!lock), lock)}{ib(muted ? '🔇' : '🔊', 'Mute or unmute this player', async () => { await toggleMute(input); const m = await obsCall('GetInputMute', { inputName: input }); if (m.ok) setMuted(!!m.data.inputMuted); })}{ib('⚙', 'Player settings: speed', () => setGear(!gear), gear)}</div>
         <div className={'flex-1 min-w-0 overflow-hidden border-2 ' + (prog === input ? 'border-[#e53935]' : prev === input ? 'border-[#2f9e4f]' : 'border-[#0d1014]')}><Thumb name={input} /></div>
+        <input type="range" min={0} max={100} value={vol} title={'Volume ' + vol + '%'} disabled={lock} onChange={e => { const v = +e.target.value; setVol(v); obsCall('SetInputVolume', { inputName: input, inputVolumeMul: Math.pow(v / 100, 3) }); }} className="w-[12px] shrink-0 accent-[#3aa7c9]" style={{ writingMode: 'vertical-lr', direction: 'rtl' } as React.CSSProperties} />
       </div>
-      <div className={"flex shrink-0 pl-8" + (lock ? " pointer-events-none opacity-40" : "")}>{b('|◀', () => act(input, 'PREVIOUS'), 'Previous')}{b('◀◀', () => act(input, 'RESTART'), 'Restart')}{b('▶', () => act(input, 'PLAY'), 'Play')}{b('❚❚', () => act(input, 'PAUSE'), 'Pause')}{b('▶▶', () => act(input, 'NEXT'), 'Next')}{b('▶|', () => act(input, 'STOP'), 'Stop')}<button onClick={() => setLoop(!loop)} className={'flex-1 text-[12px] ' + (loop ? 'text-[#e8821e]' : 'text-[#5d6978]')} title="Loop (UI only)">⟳</button></div>
-      <div className="text-center font-mono text-[#3aa7c9] text-[14px] bg-[#0e1013] shrink-0">{ff(t)}</div>
+      {gear && <div className="absolute z-20 left-[44px] top-[18px] bg-[#1b2027] border border-[#3a4450] p-1 text-[11px] text-[#cfd8e3] flex items-center gap-1 shadow-lg">Speed{[50, 100, 150, 200].map(v => <button key={v} onClick={() => { setSpd(v); setSettings({ speed_percent: v }); }} className={'px-1 border border-[#0d1014] ' + (spd === v ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c]')}>{v}%</button>)}<button onClick={() => setGear(false)} className="px-1">x</button></div>}
+      <div className={'h-[7px] shrink-0 mx-[56px] my-[2px] bg-[#0e1013] border border-[#0d1014] rounded-full relative ' + (lock ? 'opacity-40' : 'cursor-pointer')} onPointerDown={seek} title="Click to seek"><div className="absolute left-0 top-0 bottom-0 rounded-full bg-gradient-to-r from-[#1f6fa8] to-[#3aa7c9]" style={{ width: (dur > 0 ? Math.min(100, pos / dur * 100) : 0) + '%' }} /></div>
+      <div className={'flex shrink-0 pl-[54px]' + (lock ? ' pointer-events-none opacity-40' : '')}>{b('|◀', () => act(input, 'PREVIOUS'), 'Previous')}{b('◀◀', () => act(input, 'RESTART'), 'Restart')}{b('▶', () => act(input, 'PLAY'), 'Play', state === 'playing')}{b('❚❚', () => act(input, 'PAUSE'), 'Pause', state === 'paused')}{b('▶▶', () => act(input, 'NEXT'), 'Next')}{b('▶|', () => act(input, 'STOP'), 'Stop', state === 'stopped')}<button onClick={() => { const v = !loop; setLoop(v); setSettings({ looping: v }); }} className={'flex-1 text-[12px] ' + (loop ? 'text-[#e8821e]' : 'text-[#5d6978]')} title={'Loop ' + (loop ? 'on' : 'off') + ' (OBS looping setting)'}>⟳</button></div>
+      <div className="flex shrink-0 items-center bg-[#0e1013]"><button onClick={checkNdi} title="Check whether OBS has the NDI plugin (NDI itself is not driven from here)" className="text-[9px] font-bold px-1 ml-1 text-[#8fb3ff] bg-[#1c2a4a] border border-[#0d1014]">NDI</button><span className="flex-1 text-center font-mono text-[#3aa7c9] text-[14px]">{ndi ? <span className="text-[10px] text-[#cfd8e3]">{ndi}</span> : ff(pos)}</span></div>
     </div>
   );
 }
