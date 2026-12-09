@@ -1,4 +1,4 @@
-import { LogoTab, TickerTab, ClockTab, MediaSlot } from './GfxTabs';
+import { LogoTab, TickerTab, ClockTab, MediaSlot, SchedulerTab, OverlayTab } from './GfxTabs';
 import { useVCrop, setVCrop, nudgeVCrop, useVZoom, nudgeVZoom, setVZoom, useVLocked, unlockVCrop, lockVCrop } from '../vcrop';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall, toggleMasterMute, toggleMute } from '../store';
@@ -223,8 +223,8 @@ function Others({ v3 }: { v3?: boolean }) {
         {tab === 'LOGO' && <LogoTab />}{tab === 'TICKER' && <TickerTab />}
         {(tab === 'INPUT PREVIEWS' || tab === 'MULTIVIEWER') && <InputsTab names={[...INPUTS]} prog={prog} prev={prev} preview={preview} program={program} Fallback={Thumb} />}
         {tab === 'FX SEQUENCER' && <FxSequencer scenes={[...SRC, 'Replay']} trans={trans} transList={TRANSITIONS} prog={prog} prev={prev} setTrans={setTrans} preview={preview} mix={mix} />}
-        {tab === 'SCHEDULER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#9fb0c4]">Take preview to program after a delay (wired, runs while the window is open).</div><div className="flex gap-1.5">{[5, 10, 30, 60].map(sec => <button key={sec} className={key + ' !h-7'} onClick={() => { setJobs(j => [`${new Date(Date.now() + sec * 1000).toLocaleTimeString()}  take ${prev || 'preview'}`, ...j]); setTimeout(() => mix(), sec * 1000); }}>in {sec}s</button>)}</div><div className="flex-1 min-h-0 overflow-auto bg-[#12151a] border border-[#0d1014] p-1 text-[12px]">{jobs.length ? jobs.map((j, k) => <div key={k}>{j}</div>) : 'No jobs yet'}</div></div>}
-        {tab === 'OVERLAY' && <div className="h-full grid grid-cols-2 gap-2 content-center">{OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'py-4 rounded-[3px] border border-[#0d1014] font-bold text-[13px] ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{n}{overlays[n] ? ' (on)' : ''}</button>)}</div>}
+        {tab === 'SCHEDULER' && <SchedulerTab />}
+        {tab === 'OVERLAY' && <OverlayTab />}
         {tab === 'CLOCK' && <ClockTab />}
         {tab === 'REPLAY' && <ReplayTab />}
         {tab === 'CAPTURE' && (

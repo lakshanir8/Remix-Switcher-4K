@@ -56,29 +56,51 @@ export async function applyTicker(c: TickerCfg): Promise<string> {
   await obsCall('SetSourceFilterEnabled', { sourceName: TICKER, filterName: 'Scroll', filterEnabled: c.speed > 0 });
   return 'Ticker updated.' + (c.speed > 0 ? '' : ' (speed 0 = still text)');
 }
-// ---------- Clock ----------
-export type ClockCfg = { mode: 'time' | 'countdown' | 'rec' | 'stream'; h24: boolean; secs: boolean; offset: number; target: string; label: string; corner: Corner; size: number };
-export const CLOCK = 'Clock Text';
+// ---------- Production clocks (two clocks, one on-air text source) ----------
+export type PC = { type: 'clock' | 'event' | 'rec' | 'stream'; offset: number; h24: boolean; start: string; end: string; inverted: boolean; prec: 'min' | 'sec' | 'frac' };
+export type PCfg = { a: PC; b: PC; corner: Corner; show: [boolean, boolean] };
+export const CLOCK = 'Prod Clocks';
 const p2 = (n: number) => String(n).padStart(2, '0');
-export const hms = (s: number) => { s = Math.max(0, Math.floor(s)); return p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s / 60) % 60) + ':' + p2(s % 60); };
-export function clockText(c: ClockCfg, now = Date.now()): string {
-  const st = useStore.getState() as any; let t = '';
-  if (c.mode === 'time') { const d = new Date(now + c.offset * 3600000); let h = d.getHours(); const suf = c.h24 ? '' : (h >= 12 ? ' PM' : ' AM'); if (!c.h24) h = h % 12 || 12; t = p2(h) + ':' + p2(d.getMinutes()) + (c.secs ? ':' + p2(d.getSeconds()) : '') + suf; }
-  else if (c.mode === 'countdown') { const [hh, mm] = (c.target || '00:00').split(':').map(Number); const d = new Date(now); d.setHours(hh || 0, mm || 0, 0, 0); const diff = (d.getTime() - now) / 1000; t = (diff < 0 ? '-' : '') + hms(Math.abs(diff)); }
-  else if (c.mode === 'rec') t = hms(st.rec ? (now - st.recT0) / 1000 : 0);
-  else t = hms(st.streamT0 && st.stream ? (now - st.streamT0) / 1000 : 0);
-  return (c.label ? c.label + ' ' : '') + t;
+const dur = (ms: number, prec: PC['prec']) => { const t = Math.max(0, ms); const s = Math.floor(t / 1000); const base = p2(Math.floor(s / 3600)) + ':' + p2(Math.floor(s / 60) % 60); return prec === 'min' ? base : base + ':' + p2(s % 60) + (prec === 'frac' ? '.' + p2(Math.floor((t % 1000) / 10)) : ''); };
+const at = (hhmm: string, now: number) => { const [h, m, s] = (hhmm || '00:00').split(':').map(Number); const d = new Date(now); d.setHours(h || 0, m || 0, s || 0, 0); return d.getTime(); };
+export const PC_AMBER = '#ffb300', PC_GREEN = '#43a047', PC_RED = '#e53935';
+export function pcRender(c: PC, now = Date.now()): { text: string; color?: string } {
+  const st = useStore.getState() as any;
+  if (c.type === 'clock') { const d = new Date(now + c.offset * 3600000); let h = d.getHours(); const suf = c.h24 ? '' : (h >= 12 ? ' PM' : ' AM'); if (!c.h24) h = h % 12 || 12; const ms = d.getMilliseconds();
+    return { text: p2(h) + ':' + p2(d.getMinutes()) + (c.prec !== 'min' ? ':' + p2(d.getSeconds()) : '') + (c.prec === 'frac' ? '.' + p2(Math.floor(ms / 10)) : '') + suf }; }
+  if (c.type === 'rec') return { text: dur(st.rec ? now - st.recT0 : 0, c.prec) };
+  if (c.type === 'stream') return { text: dur(st.stream && st.streamT0 ? now - st.streamT0 : 0, c.prec) };
+  const s = at(c.start, now), e = c.end ? at(c.end, now) : 0;
+  if (now < s) return { text: dur(s - now, c.prec), color: PC_AMBER };
+  if (e) return now < e ? { text: dur(e - now, c.prec), color: PC_GREEN } : { text: dur(now - e, c.prec), color: PC_RED };
+  return { text: dur(now - s, c.prec), color: PC_GREEN };
 }
-let timer: any; let cur: ClockCfg | undefined;
+export const pcSize = (c: PC) => (c.prec === 'min' ? 96 : c.prec === 'sec' ? 80 : 64);
+const lineOf = (c: PC) => pcRender(c).text;
+let timer: any; let cur: PCfg | undefined;
 export const clockRunning = () => !!timer;
-export async function startClock(c: ClockCfg): Promise<string> {
+const lines = (c: PCfg) => [c.show[0] && c.a, c.show[1] && c.b].filter(Boolean) as PC[];
+const stateColor = (c: PCfg) => { const l = lines(c); const ev = l.map(x => pcRender(x)).find(r => r.color); return ev?.color || (l[0]?.inverted ? '#000000' : '#ffffff'); };
+const push = (c: PCfg) => { const l = lines(c); const inv = !!l[0]?.inverted; return obsCall('SetInputSettings', { inputName: CLOCK, inputSettings: { text: l.map(lineOf).join('\n'), color: abgr(stateColor(c)), bk_color: abgr(inv ? '#ffffff' : '#000000'), font: { face: 'Consolas', size: Math.min(...l.map(pcSize)), style: 'Bold' } }, overlay: true }); };
+export async function startClock(c: PCfg): Promise<string> {
   const k = await textKind(); if (!k) return 'This OBS has no text source.';
+  if (!lines(c).length) return 'Turn on at least one clock.';
   const { w, h } = await canvas(); cur = c;
-  const ids = await ensure(CLOCK, k, { text: clockText(c), font: { face: 'Consolas', size: c.size, style: 'Bold' }, color: abgr('#ffffff'), bk_color: abgr('#000000'), bk_opacity: 60 }); if (typeof ids === 'string') return ids;
+  const ids = await ensure(CLOCK, k, { text: ' ', align: 'center', bk_opacity: 100 }); if (typeof ids === 'string') return ids;
   const m = 30; await place(CLOCK, ids, () => ({ alignment: ALIGN[c.corner], positionX: c.corner.includes('L') ? m : c.corner.includes('R') ? w - m : w / 2, positionY: c.corner.includes('T') ? m : c.corner.includes('B') ? h - m : h / 2, boundsType: 'OBS_BOUNDS_NONE', scaleX: 1, scaleY: 1 }));
-  await setShown(CLOCK, true);
-  clearInterval(timer); timer = setInterval(() => { if (cur) obsCall('SetInputSettings', { inputName: CLOCK, inputSettings: { text: clockText(cur) }, overlay: true }); }, 1000);
-  return 'Clock on air. It updates while this app is open.';
+  await push(c); await setShown(CLOCK, true);
+  clearInterval(timer); timer = setInterval(() => { if (cur) push(cur); }, lines(c).some(x => x.prec === 'frac') ? 200 : 1000);
+  return 'Clocks on air as one overlay. Updates while this app is open.';
 }
 export async function stopClock(): Promise<string> { clearInterval(timer); timer = undefined; return setShown(CLOCK, false); }
-export const updateClock = (c: ClockCfg) => { cur = c; };
+export const updateClock = (c: PCfg) => { cur = c; };
+export async function restartClock(c: PCfg) { if (timer) { await startClock(c); } }
+
+// Generic text overlay (Lower third, Score, Next Up): one text source in every scene, with colours and a corner.
+export async function applyText(name: string, text: string, o: { corner: Corner; size: number; fg: string; bg: string }): Promise<string> {
+  const k = await textKind(); if (!k) return 'This OBS has no text source.';
+  const { w, h } = await canvas();
+  const ids = await ensure(name, k, { text: text || ' ', font: { face: 'Arial', size: o.size, style: 'Bold' }, color: abgr(o.fg), bk_color: abgr(o.bg), bk_opacity: 100, align: 'left' }); if (typeof ids === 'string') return ids;
+  const m = 60; await place(name, ids, () => ({ alignment: ALIGN[o.corner], positionX: o.corner.includes('L') ? m : o.corner.includes('R') ? w - m : w / 2, positionY: o.corner.includes('T') ? m : o.corner.includes('B') ? h - m : h / 2, boundsType: 'OBS_BOUNDS_NONE', scaleX: 1, scaleY: 1 }));
+  return name + ' updated.';
+}
