@@ -35,3 +35,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09 18:32,84532365/84535003/84536789/84557665,MS preview, logo/ticker templates+preview, scheduler rundown, overlay editors, two production clocks; mock-tested; not pushed
 2026-12-09 18:36,84568058,vMix checklist table; built FILTERS + PLAYLIST tabs; mock-tested; not pushed
 2026-12-09 18:43,84597782/84602338/84604628-84610188,T-bar redo; tab bar slide; dummy controls wired (bus C/D, On Bus, option icons, refresh, T-bar gear/film, lock, dual, alt dir); mock only; not pushed
+2026-12-09 18:52,84655455,T-bar + transition controls restyled to reference; lights red/arrow/green from handle state; mock only; not pushed
