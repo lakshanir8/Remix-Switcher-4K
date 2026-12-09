@@ -12,7 +12,7 @@
     "test": "vitest run",
     "mock": "tsx mock/mock-obs.ts",
     "fetch-obs": "node scripts/fetch-obs.mjs win",
-    "dist:win": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64",
+    "dist:win": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64 --publish never",
     "docs:keys": "tsx scripts/gen-shortcut-docs.mts",
     "check:structure": "node scripts/check-structure.mjs"
   },
