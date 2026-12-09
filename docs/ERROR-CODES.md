@@ -10,6 +10,7 @@ These are matched from Pre-Flight check results, which read real OBS answers. Te
 | RMX-OBS-001 | OBS program files not found or damaged. | The bundled OBS folder is missing, or it failed its file check. | Reinstall Remix, or point REMIX_OBS_DIR at a good OBS folder. |
 | RMX-OBS-002 | This OBS is not the bundled one, so its files were not checked. | You are using your own OBS that was already running. | Fine for most uses. For the checked build, close OBS and press Retry so Remix starts its own. |
 | RMX-WS-001 | Remix cannot talk to OBS. | OBS is not running, its WebSocket server is off, the port is busy, or OBS is frozen. | Press Restart OBS. With your own OBS: Tools > WebSocket Server Settings > Enable, port 4455. |
+| RMX-GEN-001 | A check could not finish. | OBS answered in a form Remix did not expect, or did not answer. | Press Try again. If it repeats, restart OBS from Pre-Flight. |
 | RMX-OBS-003 | OBS is too old. | Remix needs OBS 28 or newer. | Update OBS, or use the bundled one. |
 | RMX-SET-001 | Some Remix scenes, inputs or overlays are missing in OBS. | First run, a different scene collection, or OBS refused a change. | Press Fix it. It only adds items and never deletes. |
 | RMX-VID-001 | OBS refused the video size. | OBS is recording or streaming, so the size is locked. | Stop recording or streaming, then Retry. |

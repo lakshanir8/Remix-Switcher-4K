@@ -8,7 +8,7 @@ export const COL: Record<Level, string> = { ok: '#3be34b', warn: '#f2ba36', bloc
 export const MARK: Record<Level, string> = { ok: 'OK', warn: 'CHECK', block: 'BLOCK' };
 const SCENES = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip', 'Media Sequencer'];
 
-export async function preflight(): Promise<Check[]> { return (await rawPreflight()).map(annotate); }
+export async function preflight(): Promise<Check[]> { try { return (await rawPreflight()).map(annotate); } catch (e) { console.error('[remix] preflight crashed', e); return [{ level: 'block', label: 'Pre-Flight could not finish', note: 'OBS gave an answer Remix could not read. Technical detail is in the log.', help: 'Press Try again. If it repeats, restart OBS.' }]; } }
 
 // Repairs only touch app/OBS setup (scenes, sources, OBS profile settings, the OBS process). Never project files, recordings or exports.
 const FIXES: [RegExp, Pick<Check, 'fix' | 'help'>][] = [
