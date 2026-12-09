@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { obsCall } from '../store';
-import { STREAM_PRESETS, BR_MIN, BR_MAX } from '../obs/presets';
+import { BR_MIN, BR_MAX } from '../obs/presets';
+import { PLATFORMS, findPreset } from '../obs/platforms';
 
 // Topbar "Stream" popup: Stream 1 (address, key, bitrate) is sent to OBS. Stream 2 is saved here only (OBS has one stream output).
 // Keys are encrypted by the OS through the main process. The key never goes into localStorage, logs or the page text.
@@ -9,7 +10,7 @@ const mem: Record<string, string> = {};
 const kGet = async (n: string) => { if (sec) { const r = await sec.get(n); if (r?.ok) return String(r.value || ''); } return mem[n] ?? ''; };
 const kSet = async (n: string, v: string): Promise<string> => { mem[n] = v; if (!sec) return 'Kept in memory for this session only (no OS encryption here).'; const r = await sec.set(n, v); return r?.ok ? 'Key saved encrypted on this PC.' : 'Not saved to disk (' + (r?.reason || 'unknown') + '). Kept in memory for this session only.'; };
 type S = { url: string; key: string; kbps: number; preset: string };
-const blank = (): S => ({ url: '', key: '', kbps: 5000, preset: 'safe' });
+const blank = (): S => ({ url: '', key: '', kbps: 5000, preset: '' });
 const load = (n: 1 | 2): Omit<S, 'key'> => { try { return { ...blank(), ...JSON.parse(localStorage.getItem('remix-stream' + n) || '{}') }; } catch { return blank(); } };
 const saveMeta = (n: 1 | 2, s: S) => localStorage.setItem('remix-stream' + n, JSON.stringify({ url: s.url, kbps: s.kbps, preset: s.preset }));
 export function StreamSettings() {
@@ -26,13 +27,17 @@ export function StreamSettings() {
     const st = await obsCall('GetStreamStatus'); if (st.ok && st.data.outputActive) { setBusy(false); return note(0, 'OBS is streaming now. Stop the stream, then apply again. (' + k + ')'); }
     const a = await obsCall('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server: v.url.trim(), key: v.key, use_auth: false } });
     const b = await obsCall('SetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'VBitrate', parameterValue: String(Math.round(v.kbps)) });
-    note(0, (a.ok && b.ok ? 'Sent to OBS: address, key and ' + Math.round(v.kbps) + ' kbps. ' : 'OBS refused: ' + (!a.ok ? a.err : !b.ok ? (b as any).err : '') + '. ') + k); setBusy(false);
+        let vm = ''; const fp = findPreset(v.preset)?.p; if (fp) { const rs = await obsCall('GetRecordStatus'); if (rs.ok && rs.data.outputActive) vm = ' Recording is running, so size and fps were not changed.'; else { const r = await obsCall('SetVideoSettings', { outputWidth: fp.w, outputHeight: fp.h, fpsNumerator: fp.fps, fpsDenominator: 1 }); vm = r.ok ? ` Size ${fp.w}x${fp.h} at ${fp.fps} fps sent.` : ' OBS refused size/fps: ' + (r as any).err; } }
+    note(0, (a.ok && b.ok ? 'Sent to OBS: address, key and ' + Math.round(v.kbps) + ' kbps.' + vm + ' ' : 'OBS refused: ' + (!a.ok ? a.err : !b.ok ? (b as any).err : '') + '. ') + k); setBusy(false);
   };
   const box = 'w-full border border-[#0d1014] bg-[#12161b] px-1.5 py-1 text-[12px] text-[#e6ebf2]';
   const sect = (i: 0 | 1) => { const v = s[i]; return (<div className="rounded border border-[#0d1014] bg-[#1b2027] p-3" data-testid={'stream-' + (i + 1)}>
     <div className="mb-1 text-[13px] font-bold">Stream {i + 1} {i === 1 && <span className="ml-1 text-[11px] font-normal text-[#e6c53a]">saved here only, not sent to OBS yet</span>}</div>
-    <div className="text-[11px] text-[#9fb0c4]">Format (bitrate guide)</div>
-    <select className={box} value={v.preset} onChange={e => { const p = STREAM_PRESETS.find(x => x.id === e.target.value); up(i, { preset: e.target.value, ...(p ? { kbps: p.vbitrate } : {}) }); }} data-testid={'st-preset-' + (i + 1)}>{STREAM_PRESETS.map(p => <option key={p.id} value={p.id}>{p.label} ({p.vbitrate} kbps)</option>)}</select>
+    <div className="text-[11px] text-[#9fb0c4]">Platform and preset (figures from the platform's own guide)</div>
+    {(() => { const f = findPreset(v.preset); const plat = f?.plat.id ?? ''; const P = PLATFORMS.find(x => x.id === plat); return (<>
+      <div className="flex gap-1.5"><select className={box + ' !w-[110px]'} value={plat} onChange={e => { const pl = PLATFORMS.find(x => x.id === e.target.value); const q = pl?.presets[0]; up(i, q ? { preset: q.id, kbps: q.kbps } : { preset: '' }); }} data-testid={'st-plat-' + (i + 1)}><option value="">Custom</option>{PLATFORMS.map(x => <option key={x.id} value={x.id}>{x.label}</option>)}</select>
+      <select className={box} disabled={!P} value={v.preset} onChange={e => { const q = findPreset(e.target.value)?.p; up(i, { preset: e.target.value, ...(q ? { kbps: q.kbps } : {}) }); }} data-testid={'st-preset-' + (i + 1)}>{P ? P.presets.map(q => <option key={q.id} value={q.id}>{q.label}</option>) : <option>Type your own bitrate below</option>}</select></div>
+      {P && <div className="mt-1 text-[10px] text-[#8c97a8]" data-testid={'st-src-' + (i + 1)}>Source: {P.src}. {P.note} {f && <>Picks {f.p.w}x{f.p.h} at {f.p.fps} fps{i === 0 ? ' (sent to OBS on Apply)' : ''}.</>}</div>}</>); })()}
     <div className="mt-1.5 text-[11px] text-[#9fb0c4]">Stream address</div>
     <input className={box} placeholder="rtmp://host/app" value={v.url} onChange={e => up(i, { url: e.target.value })} data-testid={'st-url-' + (i + 1)} />
     <div className="mt-1.5 text-[11px] text-[#9fb0c4]">Stream key (secret)</div>
