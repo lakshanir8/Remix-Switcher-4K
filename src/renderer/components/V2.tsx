@@ -45,11 +45,18 @@ function Gallery({ v3 }: { v3?: boolean }) {
   const { trans, setTrans, setRate, prev, prog, preview, toggleOverlay, overlays } = useStore();
   const [tab, setTab] = useState('Transition'); const [chip, setChip] = useState(v3 ? 'Portrait' : 'SOURCES'); const [list, setList] = useState(v3 ? 'Event 1' : '3 Live'); const [size, setSize] = useState(50); const [q, setQ] = useState('');
   const chips = v3 ? ['Graphic', 'Image', 'Video', 'Portrait'] : ['Library', 'WIPE', 'TRANSITION', '3D', 'GRAPHICS', 'SOURCES', 'TITLES', 'OTHER'];
-  const lists = v3 ? ['Library', 'Event 1'] : ['2 Live', '3 Live', '4 Live', '5 Sources', '6 Sources', '5-Src PiP', '6-Src PiP'];
+  const lists = v3 ? ['Library', 'Event 1'] : ['★ Favourites', 'Stingers', '2 Live', '3 Live', '4 Live', '5 Sources', '6 Sources', '5-Src PiP', '6-Src PiP'];
+  const FAVL = '★ Favourites', STL = 'Stingers';
+  const [fav, setFav] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('remix-fav') || '[]'); } catch { return []; } });
+  const [stp, setStp] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem('remix-stingers') || '["","","",""]'); } catch { return ['', '', '', '']; } });
+  const [gmsg, setGmsg] = useState('');
+  const toggleFav = (code: string) => { const n = fav.includes(code) ? fav.filter(c => c !== code) : fav.length >= 4 ? fav : [...fav, code]; if (n === fav) setGmsg('4 favourites max. Right-click a favourite to remove it.'); else setGmsg(''); setFav(n); localStorage.setItem('remix-fav', JSON.stringify(n)); };
+  const setStinger = (k: number, v: string) => { const n = stp.map((x, i) => i === k ? v : x); setStp(n); localStorage.setItem('remix-stingers', JSON.stringify(n)); };
+  const playStinger = async (k: number) => { if (!stp[k].trim()) return setGmsg('Type the video file path for stinger ' + (k + 1) + ' first.'); setTrans('Stinger'); const r = await obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { path: stp[k].trim() }, overlay: true }); setGmsg(r.ok ? 'Stinger ' + (k + 1) + ' set. Press CUT/AUTO. (Uses the OBS Stinger transition; its cut point stays as set in OBS.)' : 'OBS refused: ' + r.err); };
   const cols = Math.max(2, Math.round(7 - size / 20));
   // Tiles: 7 real OBS transitions + 8 timed fades (all wired).
   const tiles = TCODES.map((code, i) => i < 7 ? { code, label: TRANSITIONS[i][1], go: () => setTrans(TRANSITIONS[i][0]), on: trans === TRANSITIONS[i][0] } : { code, label: `FADE ${[100, 200, 300, 400, 600, 800, 1200, 2000][i - 7]} ms`, go: () => { setTrans('Fade'); setRate([100, 200, 300, 400, 600, 800, 1200, 2000][i - 7]); }, on: false });
-  const shown = tiles.filter(t => !q || (t.label + t.code).toLowerCase().includes(q.toLowerCase())).filter((_, i) => v3 || chip === 'SOURCES' || chip === 'Library' || (GRP[chip] || []).includes(i));
+  const shown = tiles.filter(t => !q || (t.label + t.code).toLowerCase().includes(q.toLowerCase())).filter((t, i) => v3 || (list === '★ Favourites' ? fav.includes(t.code) : (chip === 'SOURCES' || chip === 'Library' || (GRP[chip] || []).includes(i))));
   const srcTiles = SRC.filter(n => !q || n.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className={pnl + ' flex flex-col min-h-0 min-w-0 w-full h-full'}>
@@ -68,8 +75,10 @@ function Gallery({ v3 }: { v3?: boolean }) {
           {lists.map(l => <button key={l} onClick={() => setList(l)} title="Preset lists are unwired" className={'text-left px-1.5 py-0.5 ' + (list === l ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{l}</button>)}
         </div>
         <div className="flex-1 min-w-0 min-h-0 overflow-auto p-1.5 grid gap-1.5 content-start bg-[#181c22]" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
-          {(tab === 'Transition' && !v3) && shown.map((t, i) => <div key={t.code} className="aspect-[1.4]"><TransTile i={i} code={t.code} on={t.on} label={t.label} pick={t.go} /></div>)}
+          {(tab === 'Transition' && !v3 && list !== 'Stingers') && shown.map((t) => <div key={t.code} className="aspect-[1.4] relative" onContextMenu={e => { e.preventDefault(); toggleFav(t.code); }}>{fav.includes(t.code) && <span className="absolute right-1 top-0.5 text-[13px] text-[#f2ba36] pointer-events-none z-10">★</span>}<TransTile i={tiles.findIndex(x => x.code === t.code)} code={t.code} on={t.on} label={t.label} pick={t.go} /></div>)}
           {(tab === 'Media' || v3) && srcTiles.map(n => <button key={n} onClick={() => preview(n)} className={'text-left flex flex-col aspect-[1.1] border-2 overflow-hidden ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#f2ba36]' : 'border-[#0d1014]')}><span className="text-[11px] bg-[#2b323c] px-1 truncate">{n}</span><span className="flex-1 min-h-0"><Thumb name={n} /></span><span className="text-[11px] text-[#9fb0c4] bg-[#20262e] px-1">{prog === n ? 'PGM' : prev === n ? 'PVW' : 'source'}</span></button>)}
+          {(tab === 'Transition' && !v3 && list === 'Stingers') && <div className="col-span-full flex flex-col gap-1" data-testid="stingers">{stp.map((v, k) => <div key={k} className="flex gap-1 items-center"><button className="w-[88px] bg-[#2f8f83] text-[12px] py-1" onClick={() => playStinger(k)} data-testid={'stinger-' + k}>STINGER {k + 1}</button><input className="flex-1 min-w-0 bg-[#12161b] border border-[#0d1014] text-[11px] px-1.5 py-1" placeholder="Video file path, e.g. C:\\Stingers\\wipe.webm" value={v} onChange={e => setStinger(k, e.target.value)} /></div>)}</div>}
+          {gmsg && <div className="col-span-full text-[10px] text-[#8c97a8]" data-testid="gmsg">{gmsg}</div>}
           {tab === 'Dual' && <div className="col-span-full"><Ph label="DUAL TRANSITIONS (UNWIRED)" /></div>}
         </div>
       </div>

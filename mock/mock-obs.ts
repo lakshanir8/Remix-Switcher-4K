@@ -52,6 +52,7 @@ export function startMock(port = 4455, quiet = false) {
         case 'TriggerStudioModeTransition': { const p = st.prog; st.prog = st.prev; st.prev = p;
           setTimeout(() => { all('CurrentProgramSceneChanged', { sceneName: st.prog }); all('CurrentPreviewSceneChanged', { sceneName: st.prev }); }, st.trans === 'Cut' ? 0 : st.dur); break; }
         case 'SetCurrentSceneTransition': st.trans = r.transitionName; break;
+        case 'SetCurrentSceneTransitionSettings': break;
         case 'SetCurrentSceneTransitionDuration': st.dur = r.transitionDuration; break;
         case 'StartStream': st.stream = true; all('StreamStateChanged', { outputActive: true }); break;
         case 'StopStream': st.stream = false; all('StreamStateChanged', { outputActive: false }); break;
