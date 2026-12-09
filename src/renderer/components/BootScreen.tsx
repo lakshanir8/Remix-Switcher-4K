@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import { codeFor } from '../errors';
+import { Hero, Mark } from '../art/Art';
 
 // Startup screen. Calm, one column, thin progress. Progress is real: finished checks / planned checks.
-const FONT = '-apple-system, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
+const FONT = 'Inter, -apple-system, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
 const TONE = { ok: '#5ec27a', warn: '#e8b04a', block: '#f0645a', run: '#7f8b99' } as const;
 const Dot = ({ s }: { s: keyof typeof TONE }) => s === 'run'
   ? <span className="inline-block h-[14px] w-[14px] animate-spin rounded-full border-2 border-[#3a4552] border-t-[#9fb4c9]" />
@@ -25,6 +26,22 @@ export function BootScreen() {
   const sub = running ? (cur ? cur.label : 'Starting') : bad ? `${bad} item${bad > 1 ? 's' : ''} to look at. ${n('ok')} checks passed.` : `All ${n('ok')} checks passed.`;
   const accent = boot.phase === 'blocked' ? TONE.block : bad ? TONE.warn : running ? '#9fb4c9' : TONE.ok;
   const shown = boot.steps.map((s, i) => ({ s, i })).filter(({ s }) => all || running || s.status === 'warn' || s.status === 'block' || s.status === 'run');
+  if (running) {
+    // Launch splash: big title left, artwork right, real loading lines bottom-left, thin real progress along the bottom.
+    const lines = boot.steps.slice(-4);
+    return (
+      <div className="fixed inset-0 z-[200] overflow-hidden" role="status" aria-live="polite" data-testid="bootscreen" style={{ fontFamily: FONT, background: '#0b0f14', color: '#e9eef4' }}>
+        <Hero className="absolute inset-0 h-full w-full opacity-90 [animation:remix-drift_14s_ease-in-out_infinite_alternate]" />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#0b0f14 8%,rgba(11,15,20,.55) 48%,rgba(11,15,20,0) 80%)' }} />
+        <div className="absolute left-[8vw] top-[20vh] [animation:remix-rise_0.9s_ease-out_both]"><Mark size={44} />
+          <h1 className="mt-6 text-[56px] font-semibold leading-none tracking-[-0.03em]">Remix Switcher</h1><div className="mt-2 text-[20px] text-[#7f8b99]">v0.3 test build</div></div>
+        <div className="absolute bottom-[9vh] left-[8vw] w-[460px] max-w-[84vw] font-mono text-[11px] uppercase leading-[18px] tracking-[0.12em] text-[#8da0b5]">
+          {lines.map((l, k) => <div key={l.label + k} style={{ opacity: 0.35 + 0.65 * (k + 1) / lines.length }}>{l.status === 'run' ? 'Loading ' : ''}{l.label}</div>)}
+        </div>
+        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10"><div className="h-full transition-[width] duration-500 ease-out" style={{ width: boot.pct + '%', background: accent }} /></div>
+        <button className="absolute bottom-[7vh] right-[6vw] rounded-full border border-white/15 px-5 py-1.5 text-[13px] text-[#9aa7b6]" onClick={openApp}>Skip</button>
+      </div>);
+  }
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center" role="status" aria-live="polite" data-testid="bootscreen"
       style={{ fontFamily: FONT, background: 'radial-gradient(1200px 700px at 50% 30%, #1a222c 0%, #0b0f14 70%)', color: '#e9eef4' }}>

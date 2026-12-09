@@ -94,7 +94,9 @@ function Monitors({ v3 }: { v3?: boolean }) {
   return (
     <div className={pnl + ' w-full h-full flex flex-col gap-1 p-1 min-h-0'}>
       {v3 && <div className={bar + ' -m-1 mb-0'}>PROGRAM</div>}
-      <div className="flex gap-1 shrink-0"><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /></div>
+      {s.format === '16:9' && <div className="flex gap-1 shrink-0"><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /></div>}
+      {s.format === '9:16' && <div className="flex justify-center gap-1 shrink-0 h-[300px]" data-testid="vertical-only"><div className="h-full" style={{ width: 300 * 9 / 16 + 8 }}><Feed kind="preview" scene={s.prev} online={s.online} vertical /></div><div className="h-full" style={{ width: 300 * 9 / 16 + 8 }}><Feed kind="program" scene={s.prog} online={s.online} vertical /></div></div>}
+      {s.format === 'both' && <div className="grid gap-1 shrink-0" data-testid="both-layout" style={{ gridTemplateColumns: '3fr 3fr 0.95fr 0.95fr' }}><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /><Feed kind="preview" scene={s.prev} online={s.online} vertical /><Feed kind="program" scene={s.prog} online={s.online} vertical /></div>}
       <div className="flex-1 min-h-0"><Ph /></div>
       <Transport player={pl} setPlayer={setPl} />
     </div>
