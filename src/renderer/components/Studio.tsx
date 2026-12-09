@@ -71,6 +71,8 @@ interface SourceChannel {
   type: 'camera' | 'media';
   volume: number; // 0 to 100
   muted: boolean;
+  auto?: boolean; // AUTO: audible only while this source is on program
+  gainDb?: number; // input gain 0 to 24 dB
   isPlaying?: boolean;
   isLooping?: boolean;
   durationSec?: number;
@@ -804,6 +806,7 @@ export default function App() {
 
   const [openMenu, setOpenMenu] = useState<MenuName | null>(null);
   const [activeModal, setActiveModal] = useState<ModalName | null>(null);
+  const [audioMenu, setAudioMenu] = useState<{ id: SourceId; x: number; y: number } | null>(null);
   const [toast, setToast] = useState<{ message: string; id: number } | null>(null);
   const [controlsLocked, setControlsLocked] = useState<boolean>(false);
 
@@ -861,7 +864,7 @@ export default function App() {
   const OBS_NAME: Record<SourceId, string> = { input1: 'Input 1', input2: 'Input 2', input3: 'Input 3', input4: 'Input 4', mediaClip: 'Media Clip', mediaSeq: 'Media Sequencer' };
   const OBS_ID = Object.fromEntries(Object.entries(OBS_NAME).map(([k, v]) => [v, k])) as Record<string, SourceId>;
   const OBS_TRANS: Record<string, string> = { 'MIX': 'Fade', 'LEFT SLIDE': 'Slide', 'RIGHT SLIDE': 'Slide', 'WIPE': 'Luma Wipe', 'CHECKS': 'Luma Wipe', 'DIAGONAL': 'Luma Wipe', 'SCALE': 'Stinger', 'SQUEEZE': 'Swipe' };
-  const sentVol = useRef<Record<string, number>>({});
+  const sentVol = useRef<Record<string, string>>({});
   // Only user changes are sent to OBS. The first run of each effect (page load) is skipped so OBS settings are never changed silently.
   const useUserEffect = (fn: () => void, deps: unknown[]) => { const first = useRef(true); useEffect(() => { if (first.current) { first.current = false; return; } fn(); }, deps); }; // eslint-disable-line
   useEffect(() => { const i = OBS_ID[obs.prev]; if (i) setPreviewId(i); const g = OBS_ID[obs.prog]; if (g) setProgramId(g); }, []); // eslint-disable-line
@@ -875,7 +878,8 @@ export default function App() {
   useUserEffect(() => { if (obs.online && isStreaming !== obs.stream) obs.toggleStream(); }, [isStreaming]); // eslint-disable-line
   useEffect(() => { if (obs.stream !== isStreaming) setIsStreaming(obs.stream); }, [obs.stream]); // eslint-disable-line
   useUserEffect(() => { if (obs.online && isRecPaused !== obs.paused && isRecording) obs.togglePause(); }, [isRecPaused]); // eslint-disable-line
-  useEffect(() => { if (!obs.online) return; channels.forEach((c) => { if (sentVol.current[c.id] !== undefined && sentVol.current[c.id] !== c.volume) obs.setVolume(OBS_NAME[c.id], c.muted ? 0 : c.volume / 100); sentVol.current[c.id] = c.volume; }); }, [channels, obs.online]); // eslint-disable-line
+  // Mute, AUTO, gain and fader go to OBS only when the user changes them (first pass just records the state).
+  useEffect(() => { if (!obs.online) return; channels.forEach((c) => { const eff = c.muted || (!!c.auto && c.id !== programId); const sig = `${eff}|${c.volume}|${c.gainDb || 0}`; const prev = (sentVol.current as Record<string, unknown>)[c.id]; if (prev !== undefined && prev !== sig) obs.setAudio(OBS_NAME[c.id], eff, c.volume / 100, c.gainDb || 0); (sentVol.current as Record<string, unknown>)[c.id] = sig; }); }, [channels, programId, obs.online]); // eslint-disable-line
   useUserEffect(() => { if (!obs.online) return; (['logo', 'ticker'] as const).forEach((k) => { const n = k === 'logo' ? 'Logo' : 'Ticker'; if (!!obs.overlays[n] !== overlays[k]) obs.toggleOverlay(n); }); }, [overlays.logo, overlays.ticker]); // eslint-disable-line
 
   const showToast = useCallback((message: string) => {
@@ -1098,13 +1102,13 @@ export default function App() {
         let pgmSignal = 0;
         channels.forEach((ch, idx) => {
           const isMediaStopped = ch.type === 'media' && !ch.isPlaying;
-          const afvMuted = audioSettings.afv && ch.id !== programId;
+          const afvMuted = (audioSettings.afv || !!ch.auto) && ch.id !== programId;
           if (ch.muted || isMediaStopped || ch.volume === 0 || afvMuted) {
             next[ch.id] = 0;
           } else {
             const ml = musicLevel(ch.id as never);
             const wave = ml !== undefined ? 0.12 + 0.88 * ml : 0.65 + 0.35 * Math.sin(Date.now() * 0.008 + idx * 1.9) * Math.random();
-            next[ch.id] = Math.min(100, Math.round(ch.volume * wave));
+            next[ch.id] = Math.min(100, Math.round(ch.volume * wave * Math.pow(10, (ch.gainDb || 0) / 40)));
           }
           if (ch.id === programId) {
             pgmSignal = next[ch.id];
@@ -1416,6 +1420,18 @@ export default function App() {
     );
   }, [searchQuery]);
 
+  const getProject = () => ({ app: 'remix-switcher', version: 1, savedAt: new Date().toISOString(), channels: channels.map((c) => ({ id: c.id, volume: c.volume, muted: c.muted, auto: !!c.auto, gainDb: c.gainDb || 0 })), selectedTransition, transitionSpeed, transitionDurations, masterVolume, masterMuted, script: localStorage.getItem('remix-script') || '' });
+  const applyProject = (o: any): string => {
+    if (!o || o.app !== 'remix-switcher' || !Array.isArray(o.channels)) return 'Not a Remix Switcher project file.';
+    setChannels((prev) => prev.map((c) => { const n = o.channels.find((x: any) => x.id === c.id); return n ? { ...c, volume: Math.min(100, Math.max(0, +n.volume || 0)), muted: !!n.muted, auto: !!n.auto, gainDb: Math.min(24, Math.max(0, +n.gainDb || 0)) } : c; }));
+    if (o.selectedTransition) setSelectedTransition(o.selectedTransition);
+    if (o.transitionSpeed) setTransitionSpeed(o.transitionSpeed);
+    if (o.transitionDurations) setTransitionDurations(o.transitionDurations);
+    if (typeof o.masterVolume === 'number') setMasterVolume(o.masterVolume);
+    if (typeof o.masterMuted === 'boolean') setMasterMuted(o.masterMuted);
+    if (typeof o.script === 'string') localStorage.setItem('remix-script', o.script);
+    return '';
+  };
   const updateChannel = (id: SourceId, patch: Partial<SourceChannel>) => {
     if (controlsLocked) {
       showToast('Controls are locked — unlock via File menu');
@@ -1968,7 +1984,22 @@ export default function App() {
           </nav>
         </div>
 
-        <TopTools recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} />
+        {audioMenu && (() => { const ch = channels.find((c) => c.id === audioMenu.id)!; const mode = ch.muted ? 'MUTE' : ch.auto ? 'AUTO' : 'ON';
+          return (
+            <div className="fixed inset-0 z-[90]" onClick={() => setAudioMenu(null)} onContextMenu={(e) => { e.preventDefault(); setAudioMenu(null); }}>
+              <div className="absolute w-44 bg-[#242932] border border-[#12151a] rounded-[3px] shadow-[0_8px_24px_rgba(0,0,0,0.65)] p-2 text-[11px] text-[#dce3ec]" style={{ left: Math.min(audioMenu.x, window.innerWidth - 190), top: Math.max(8, audioMenu.y - 120) }} onClick={(e) => e.stopPropagation()}>
+                <div className="font-bold mb-1">{ch.label} audio</div>
+                <div className="flex gap-1 mb-2">
+                  {([['AUTO', { auto: true, muted: false }], ['ON', { auto: false, muted: false }], ['MUTE', { muted: true }]] as const).map(([m, patch]) => (
+                    <button key={m} onClick={() => updateChannel(ch.id, patch as Partial<SourceChannel>)} className={`flex-1 h-5 rounded-[2px] font-bold ${mode === m ? 'bg-[#f2ba36] text-[#1a1e24]' : 'bg-[#3a414d] hover:bg-[#4a5260]'}`}>{m}</button>
+                  ))}
+                </div>
+                <div className="flex justify-between text-[10px] text-[#aeb7c4]"><span>Gain</span><span>+{ch.gainDb || 0} dB</span></div>
+                <input type="range" min={0} max={24} step={1} value={ch.gainDb || 0} onChange={(e) => updateChannel(ch.id, { gainDb: +e.target.value })} className="w-full accent-[#f2ba36]" />
+                <div className="text-[9px] text-[#8c97a8] mt-1">AUTO: on only while this source is on program.</div>
+              </div>
+            </div>); })()}
+        <TopTools project={{ get: getProject, set: applyProject }} recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} />
         <div className="flex items-center gap-5 text-[10px] text-[#aeb7c4]">
           <span className="font-mono tracking-wide">
             {videoStandard} &nbsp; {aspectRatio}
@@ -2695,9 +2726,10 @@ export default function App() {
                     </div>
                     <button
                       onClick={() => updateChannel(ch.id, { muted: !ch.muted })}
-                      title="Toggle Channel Mute"
+                      onContextMenu={(e) => { e.preventDefault(); setAudioMenu({ id: ch.id, x: e.clientX, y: e.clientY }); }}
+                      title="Click: mute. Right-click: AUTO / ON / MUTE and gain"
                       className={`w-2.5 h-2.5 rounded-full mt-0.5 ${
-                        ch.muted ? 'bg-[#e53935]' : 'bg-[#f2ba36]'
+                        ch.muted ? 'bg-[#e53935]' : ch.auto ? 'bg-[#38bdf8]' : 'bg-[#f2ba36]'
                       }`}
                     />
                   </div>

@@ -17,7 +17,7 @@ type S = {
   preview: (s: string) => void; program: (s: string) => void; cut: () => void; mix: () => void; ftb: () => void;
   setTrans: (t: string) => void; setRate: (ms: number) => void;
   toggleRec: () => void; togglePause: () => void; toggleStream: () => void;
-  setVolume: (input: string, f: number) => void; toggleOverlay: (n: string) => void;
+  setVolume: (input: string, f: number) => void; setAudio: (input: string, mute: boolean, f: number, gainDb: number) => void; toggleOverlay: (n: string) => void;
   setTheme: (i: number) => void; set: (p: Partial<S>) => void;
 };
 // Meter levels live outside the main store so 10 updates a second do not re-render everything.
@@ -70,6 +70,8 @@ export const useStore = create<S>((set, get) => ({
   togglePause: () => { const p = get().paused; q(p ? 'ResumeRecord' : 'PauseRecord').then(() => set({ paused: !p })); },
   toggleStream: () => { q(get().stream ? 'StopStream' : 'StartStream'); },
   setVolume: (input, f) => { set(s => ({ faders: { ...s.faders, [input]: f } })); q('SetInputVolume', { inputName: input, inputVolumeDb: dbOf(f) }); },
+  // Mute and level in one call. gainDb (0 to 24) is added to the fader level and capped at OBS's +26 dB limit.
+  setAudio: (input, mute, f, gainDb) => { q('SetInputMute', { inputName: input, inputMuted: mute }); q('SetInputVolume', { inputName: input, inputVolumeDb: Math.min(26, dbOf(f) + gainDb) }); },
   toggleOverlay: async n => { const on = !get().overlays[n]; set(s => ({ overlays: { ...s.overlays, [n]: on } }));
     const sc = get().prog; const r = await q('GetSceneItemId', { sceneName: sc, sourceName: n }); if (r) await q('SetSceneItemEnabled', { sceneName: sc, sceneItemId: r.sceneItemId, sceneItemEnabled: on }); },
   setTheme: i => { localStorage.setItem('theme3', String(i)); set({ theme: i }); },
