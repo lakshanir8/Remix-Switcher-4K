@@ -90,9 +90,21 @@ function Transport({ player, setPlayer }: { player: number; setPlayer: (n: numbe
     </div>
   );
 }
+function ScreenBtn() {
+  const [list, setList] = useState<{ id: number; label: string; primary: boolean }[]>([]); const [open, setOpen] = useState(false); const [msg, setMsg] = useState('');
+  const api = (window as any).remixScreens;
+  const toggle = async () => { if (!open) setList(await api?.list?.().catch(() => []) ?? []); setOpen(!open); setMsg(''); };
+  const go = async (id: number, view: string) => { const r = await api?.open?.(id, view); setMsg(r?.ok ? 'Opened. Press Esc on that screen to close.' : 'Could not open: ' + (r?.error || 'not available')); };
+  if (!api) return null;
+  return <div className="relative shrink-0"><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b] text-[11px] text-[#9fb0c4] whitespace-nowrap" title="Show Preview or Program full screen on another monitor" data-testid="screen-btn" onClick={toggle}>2nd screen</button>
+    {open && <div className="absolute right-0 top-full z-50 mt-0.5 w-[260px] bg-[#222831] border border-[#0d1014] shadow-xl p-2 text-[12px] text-[#cfd8e3]" data-testid="screen-menu">
+      {list.length < 2 && <div className="mb-1 text-[#e6c53a]">Only one screen found. Plug in or extend a second display (Windows: Win+P, Extend).</div>}
+      {list.map(d => <div key={d.id} className="mb-1 flex items-center gap-1"><span className="flex-1 truncate">{d.label}</span><button className="px-1.5 bg-[#2b323c] border border-[#0d1014]" onClick={() => go(d.id, 'preview')}>Preview</button><button className="px-1.5 bg-[#2b323c] border border-[#0d1014]" onClick={() => go(d.id, 'program')}>Program</button></div>)}
+      {msg && <div className="text-[#9fb0c4]">{msg}</div>}</div>}</div>;
+}
 function VCropBar() {
   const c = useVCrop(); const z = useVZoom();
-  return <div className="flex items-center gap-1.5 shrink-0 px-1 text-[11px] text-[#9fb0c4]" data-testid="vcrop"><span className="whitespace-nowrap">9:16 crop</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop left" onClick={() => nudgeVCrop(-10)}>{'\u25c0'}</button><input type="range" min={0} max={100} value={c} onChange={e => setVCrop(+e.target.value)} aria-label="Vertical crop position" className="flex-1 min-w-0 accent-[#3aa7c9]" /><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop right" onClick={() => nudgeVCrop(10)}>{'\u25b6'}</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => { setVCrop(50); setVZoom(1); }}>Center</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom out" onClick={() => nudgeVZoom(-0.1)}>-</button><span className="w-9 text-center">{Math.round(z * 100)}%</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom in" onClick={() => nudgeVZoom(0.1)}>+</button><span className="text-[#7d8998] whitespace-nowrap">preview only</span></div>;
+  return <div className="flex items-center gap-1.5 shrink-0 px-1 text-[11px] text-[#9fb0c4]" data-testid="vcrop" title="Preview only. Drag a vertical monitor to move, wheel to zoom. Alt+, Alt+. Alt+/ Alt+= Alt+- Alt+0"><span className="whitespace-nowrap">9:16</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop left" onClick={() => nudgeVCrop(-10)}>{'\u25c0'}</button><input type="range" min={0} max={100} value={c} onChange={e => setVCrop(+e.target.value)} aria-label="Vertical crop position" className="flex-1 min-w-[60px] accent-[#3aa7c9]" /><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop right" onClick={() => nudgeVCrop(10)}>{'\u25b6'}</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => { setVCrop(50); setVZoom(1); }}>Center</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom out" onClick={() => nudgeVZoom(-0.1)}>-</button><span className="w-9 text-center">{Math.round(z * 100)}%</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom in" onClick={() => nudgeVZoom(0.1)}>+</button><ScreenBtn /></div>;
 }
 function Monitors({ v3 }: { v3?: boolean }) {
   const s = useStore(); const [pl, setPl] = useState(0);
@@ -100,7 +112,7 @@ function Monitors({ v3 }: { v3?: boolean }) {
     <div className={pnl + ' w-full h-full flex flex-col gap-1 p-1 min-h-0'}>
       {v3 && <div className={bar + ' -m-1 mb-0'}>PROGRAM</div>}
       {s.format === '16:9' && <div className="flex gap-1 shrink-0"><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /></div>}
-      {s.format !== '16:9' && <VCropBar />}
+      {s.format !== '16:9' ? <VCropBar /> : <div className="flex justify-end shrink-0 px-1"><ScreenBtn /></div>}
       {s.format === '9:16' && <div className="flex justify-center gap-1 shrink-0 h-[300px]" data-testid="vertical-only"><div className="h-full" style={{ width: 300 * 9 / 16 + 8 }}><Feed kind="preview" scene={s.prev} online={s.online} vertical /></div><div className="h-full" style={{ width: 300 * 9 / 16 + 8 }}><Feed kind="program" scene={s.prog} online={s.online} vertical /></div></div>}
       {s.format === 'both' && <div className="grid gap-1 shrink-0" data-testid="both-layout" style={{ gridTemplateColumns: '270px 1fr' }}><div className="flex flex-col gap-1 min-w-0" data-testid="both-horizontal"><Feed kind="program" scene={s.prog} online={s.online} /><Feed kind="preview" scene={s.prev} online={s.online} /></div><div className="flex gap-1 min-w-0 items-stretch" data-testid="both-vertical"><div className="flex flex-col" style={{ width: 190 }}><Feed kind="program" scene={s.prog} online={s.online} vertical fill /></div><div className="flex flex-col" style={{ width: 190 }}><Feed kind="preview" scene={s.prev} online={s.online} vertical fill /></div></div></div>}
       <div className="flex-1 min-h-0"><Ph /></div>

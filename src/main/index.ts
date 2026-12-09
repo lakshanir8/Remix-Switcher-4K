@@ -1,8 +1,23 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, screen, ipcMain } from 'electron';
 import { join } from 'path';
 import { writeFileSync } from 'fs';
 import { registerObs } from './obs-manager';
 import { registerHardware, registerFitCleanup } from './hardware';
+
+// Second-screen output: open the Preview or Program monitor full screen on another display.
+function registerScreens() {
+  ipcMain.handle('screen:list', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Screen ${i + 1} (${d.size.width}x${d.size.height})${d.id === screen.getPrimaryDisplay().id ? ' main' : ''}`, primary: d.id === screen.getPrimaryDisplay().id })));
+  ipcMain.handle('screen:open', (_e, displayId: number, view: string) => {
+    if (view !== 'preview' && view !== 'program') return { ok: false, error: 'bad view' };
+    const d = screen.getAllDisplays().find(x => x.id === displayId); if (!d) return { ok: false, error: 'screen not found' };
+    const w = new BrowserWindow({ x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height, fullscreen: true, backgroundColor: '#000', title: 'Remix ' + view, autoHideMenuBar: true,
+      webPreferences: { autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true, preload: join(__dirname, '../preload/preload.js') } });
+    w.webContents.on('before-input-event', (_ev, i) => { if (i.type === 'keyDown' && i.key === 'Escape') w.close(); });
+    if (process.env.ELECTRON_RENDERER_URL) w.loadURL(process.env.ELECTRON_RENDERER_URL + '?view=' + view);
+    else w.loadFile(join(__dirname, '../renderer/index.html'), { query: { view } });
+    return { ok: true };
+  });
+}
 
 function create() {
   const w = new BrowserWindow({
@@ -23,6 +38,6 @@ function create() {
   }, +(process.env.SHOT_DELAY || 2500)));
 }
 if (process.env.SHOT_ALL) setTimeout(async () => { for (const [i, bw] of BrowserWindow.getAllWindows().entries()) writeFileSync(`${process.env.SHOT_ALL}-${i}.png`, (await bw.webContents.capturePage()).toPNG()); app.quit(); }, 9000);
-registerObs(); registerHardware(); registerFitCleanup();
+registerObs(); registerHardware(); registerFitCleanup(); registerScreens();
 app.whenReady().then(create);
 app.on('window-all-closed', () => app.quit());
