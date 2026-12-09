@@ -37,3 +37,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09 18:43,84597782/84602338/84604628-84610188,T-bar redo; tab bar slide; dummy controls wired (bus C/D, On Bus, option icons, refresh, T-bar gear/film, lock, dual, alt dir); mock only; not pushed
 2026-12-09 18:52,84655455,T-bar + transition controls restyled to reference; lights red/arrow/green from handle state; mock only; not pushed
 2026-12-09 18:56,84669371/84661187,transition panel rebuilt to reference (extras kept in left strip); media players panel rebuilt; mock only; not pushed
+2026-12-09 19:05,84666356/84669371/84693053/84695247/84696693,CAPTURE tab built (still+record+log+info); transition controls to reference geometry, extras moved to Trans Setup tab; players flat icons + header; comparison images; mock only; not pushed
