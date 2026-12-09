@@ -1,4 +1,5 @@
 import { MonitorTest } from './MonitorTest';
+import { DeviceCheck } from './DeviceCheck';
 import { useEffect, useState } from 'react';
 import { startBlackbox, bbDump, bbCounts, bbRecent, bbEvent } from '../blackbox';
 import { useStore, obsCall, INPUTS, MEDIA, runSetup, setObsPassword, obsNeedsPassword } from '../store';
@@ -73,6 +74,7 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
         <button className={btn} onClick={() => { setMsg(''); setModal('project'); }} title="Save or open a project file">Project</button>
         <button className={btn} onClick={() => { setMsg(''); setModal('box'); }} title="Incident blackbox: last 60 s of status">Blackbox</button>
         <MonitorTest btn={btn} />
+        <DeviceCheck btn={btn} />
         <button className={btn} onClick={fs} title="Fullscreen">Fullscreen</button>
       </div>
       {modal && (
