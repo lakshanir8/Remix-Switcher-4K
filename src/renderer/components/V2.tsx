@@ -429,7 +429,7 @@ export default function V2({ v3 }: { v3?: boolean }) {
       <header className="absolute left-0 top-0 right-0 h-[3.1%] bg-gradient-to-b from-[#323945] to-[#262c35] shadow-[0_2px_6px_rgba(0,0,0,.5)] flex items-center gap-2 px-2 text-[12px]">
         <img src={logo} className="h-5" /><Menu />
         <TopTools project={project as any} recSeconds={s.rec ? Math.floor((n - s.recT0) / 1000) : 0} streamSeconds={s.stream ? Math.floor((n - s.streamT0) / 1000) : 0} isRecording={s.rec} isStreaming={s.stream} />
-        <span className="flex-1" />{unlocked && <span className="text-[#3aa7c9] whitespace-nowrap" data-testid="unlocked-badge">LAYOUT UNLOCKED: drag the blue lines</span>}<span className="text-[#9fb0c4] whitespace-nowrap">Remix Switcher {v3 ? 'V3' : 'V2'} | {s.res} {s.vertical ? '9:16' : '16:9'}</span>
+        <span className="flex-1" />{unlocked && <span className="text-[#3aa7c9] whitespace-nowrap" data-testid="unlocked-badge">LAYOUT UNLOCKED: drag the blue lines</span>}<span className="text-[#9fb0c4] whitespace-nowrap">{v3 ? 'V3' : 'V2'} | {s.res} {s.vertical ? '9:16' : '16:9'}</span>
       </header>
       <Box r={L.browser}><Gallery v3={v3} /></Box>
       <Box r={L.mon}><Monitors v3={v3} /></Box>

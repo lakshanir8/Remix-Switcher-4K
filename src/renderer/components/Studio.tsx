@@ -1,5 +1,6 @@
 import logoUrl from '../assets/logo-c.svg';
-import { useStore } from '../store';
+import { useStore, useLevels } from '../store';
+import { useDiskLeft } from '../obs/disk';
 import { Feed } from './Feed';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
@@ -787,7 +788,7 @@ export default function App() {
   const [isRecPaused, setIsRecPaused] = useState<boolean>(false);
   const [recSeconds, setRecSeconds] = useState<number>(0);
   const [recScrub, setRecScrub] = useState<number>(28);
-  const [clipCounter, setClipCounter] = useState<number>(104);
+  const disk = useDiskLeft();
 
   const [streamPlatform, setStreamPlatform] = useState<'youtube' | 'facebook'>('facebook');
   const [isStreaming, setIsStreaming] = useState<boolean>(false);
@@ -1110,8 +1111,11 @@ export default function App() {
             next[ch.id] = 0;
           } else {
             const ml = musicLevel(ch.id as never);
-            const wave = ml !== undefined ? 0.12 + 0.88 * ml : 0.65 + 0.35 * Math.sin(Date.now() * 0.008 + idx * 1.9) * Math.random();
-            next[ch.id] = Math.min(100, Math.round(ch.volume * wave * Math.pow(10, (ch.gainDb || 0) / 40)));
+            // Real level from OBS (same source as the V2/V3 meters). No OBS = no signal, never a made-up wave.
+            const real = useLevels.getState().lv[OBS_NAME[ch.id as SourceId]];
+            if (real !== undefined) next[ch.id] = Math.min(100, Math.round(real * 140));
+            else if (ml !== undefined) next[ch.id] = Math.min(100, Math.round(ch.volume * (0.12 + 0.88 * ml)));
+            else next[ch.id] = 0;
           }
           if (ch.id === programId) {
             pgmSignal = next[ch.id];
@@ -1596,7 +1600,7 @@ export default function App() {
       {/* TOP MENU BAR (#2a2f37)                                               */}
       {/* ==================================================================== */}
       <header className="h-7 bg-[#2a2f37] border-b border-[#191d24] px-2 flex items-center justify-between shrink-0 relative z-40">
-        <div className="flex items-center gap-3" ref={menuBarRef}>
+        <div className="flex items-center gap-3 shrink-0" ref={menuBarRef}>
           {/* App icon: own logo */}
           <img src={logoUrl} alt="" className="w-5 h-5" />
 
@@ -2052,15 +2056,16 @@ export default function App() {
                 <div className="text-[9px] text-[#8c97a8] mt-1">AUTO: on only while this source is on program.</div>
               </div>
             </div>); })()}
-        <TopTools project={{ get: getProject, set: applyProject }} recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} />
-        <div className="flex items-center gap-5 text-[10px] text-[#aeb7c4]">
-          <span className="font-mono tracking-wide">
+        <div className="min-w-0 flex-1 overflow-x-auto px-2 [scrollbar-width:none]">
+          <div className="min-w-max flex justify-center"><TopTools project={{ get: getProject, set: applyProject }} recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} /></div>
+        </div>
+        <div className="flex items-center gap-3 text-[10px] text-[#aeb7c4] whitespace-nowrap">
+          <span className="font-mono tracking-wide whitespace-nowrap shrink-0">
             {videoStandard} &nbsp; {aspectRatio}
           </span>
-          <span>GPL-3.0 • free and open source</span>
           <div className="flex items-center gap-1 ml-2">
             <button
-              onClick={() => showToast('Minimize (Electron window hook)')}
+              onClick={() => (window as any).remixWin?.minimize()}
               className="w-4 h-4 bg-[#c7cdd6] text-[#1f242c] rounded-[2px] flex items-center justify-center hover:bg-white"
             >
               <Minus size={10} strokeWidth={3} />
@@ -2072,7 +2077,7 @@ export default function App() {
               <Maximize2 size={9} strokeWidth={2.5} />
             </button>
             <button
-              onClick={() => showToast('Close (Electron window hook)')}
+              onClick={() => (window as any).remixWin?.close() ?? window.close()}
               className="w-4 h-4 bg-[#c7cdd6] text-[#1f242c] rounded-[2px] flex items-center justify-center hover:bg-[#e53935] hover:text-white"
             >
               <X size={10} strokeWidth={3} />
@@ -2460,7 +2465,7 @@ export default function App() {
               <div className="flex items-center gap-1.5 text-[#aeb7c4]">
                 <Folder size={13} />
                 <span className="text-[10px] text-[#d5dce6]">
-                  Recording_file_name_001{recFormat}
+                  {disk.dir ? disk.dir.split(/[\\/]/).filter(Boolean).pop() + ' (folder)' : 'OBS names the file'}
                 </span>
               </div>
             </div>
@@ -2518,23 +2523,8 @@ export default function App() {
 
           {/* Bottom Counter Row */}
           <div className="flex items-center justify-end gap-4 px-1 text-[10px] text-[#aeb7c4] shrink-0">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setClipCounter((c) => Math.max(1, c - 1))}
-                className="text-[#4fc3f7] hover:text-white"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="font-mono text-[#4fc3f7] font-semibold">{clipCounter}/130</span>
-              <button
-                onClick={() => setClipCounter((c) => Math.min(130, c + 1))}
-                className="text-[#4fc3f7] hover:text-white"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
             <span className="font-mono">
-              Rem: <span className="text-[#4fc3f7]">01:08:00</span>
+              Rem: <span className="text-[#4fc3f7]" title={disk.long}>{disk.short}</span>
             </span>
           </div>
         </main>

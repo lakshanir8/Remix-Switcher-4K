@@ -7,3 +7,4 @@ contextBridge.exposeInMainWorld('remixSecrets', { available: () => ipcRenderer.i
 
 contextBridge.exposeInMainWorld('remixFiles', { path: (f: File) => { try { return webUtils.getPathForFile(f); } catch { return ''; } } });
 contextBridge.exposeInMainWorld('remixDisk', { free: (dir: string) => ipcRenderer.invoke('disk:free', dir) });
+contextBridge.exposeInMainWorld('remixWin', { minimize: () => ipcRenderer.invoke('win:minimize'), close: () => ipcRenderer.invoke('win:close') });
