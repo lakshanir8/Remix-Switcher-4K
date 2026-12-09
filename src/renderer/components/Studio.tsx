@@ -1,5 +1,6 @@
 import logoUrl from '../assets/logo-c.svg';
 import { useStore } from '../store';
+import { Feed } from './Feed';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
   Play,
@@ -2349,26 +2350,10 @@ export default function App() {
             )}
 
             {/* Main Program Monitor Canvas */}
-            <div className="flex-1 min-w-0 self-start h-[37.1vh] bg-[#12151a] border-2 border-[#232830] rounded-[2px] relative overflow-hidden flex items-center justify-center shadow-inner">
-              <canvas
-                ref={programCanvasRef}
-                width={640}
-                height={360}
-                className={
-                  aspectRatio === '4:3'
-                    ? 'h-full aspect-[4/3] object-cover bg-black border-x border-[#2b313b]'
-                    : 'w-full h-full object-contain bg-black'
-                }
-              />
-              {/* Subtle On-Air Tally Indicator */}
-              <div className="absolute top-1.5 right-1.5 flex items-center gap-1.5 pointer-events-none">
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#e53935]/90 text-white text-[9px] font-bold tracking-wider shadow">
-                  PGM: {channels.find((c) => c.id === programId)?.shortLabel}
-                </span>
-                <span className="px-1.5 py-0.5 rounded-[2px] bg-[#f2ba36]/90 text-[#111] text-[9px] font-bold tracking-wider shadow">
-                  PVW: {channels.find((c) => c.id === previewId)?.shortLabel}
-                </span>
-              </div>
+            <div className="flex-1 min-w-0 self-start h-[37.1vh] flex gap-[0.6vw]">
+              <Feed kind="preview" scene={obs.prev} online={obs.online} />
+              <Feed kind="program" scene={obs.prog} online={obs.online} />
+              <canvas ref={programCanvasRef} width={640} height={360} className="hidden" />
             </div>
 
             {/* Right Master Audio Fader + Stereo VU Meter */}
