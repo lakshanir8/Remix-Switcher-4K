@@ -1,4 +1,6 @@
 node_modules
 out
-build/
+build/*
+!build/icon.png
+!build/icon.ico
 dist/
