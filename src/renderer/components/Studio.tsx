@@ -1,4 +1,4 @@
-import logoUrl from '../assets/logo-c.svg';
+import { logoUrl } from '../brand';
 import { useStore, useLevels } from '../store';
 import { useDiskLeft } from '../obs/disk';
 import { Feed } from './Feed';

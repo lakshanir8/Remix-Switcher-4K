@@ -14,7 +14,8 @@
     "fetch-obs": "node scripts/fetch-obs.mjs win",
     "dist:win": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64 --publish never",
     "docs:keys": "tsx scripts/gen-shortcut-docs.mts",
-    "check:structure": "node scripts/check-structure.mjs"
+    "check:structure": "node scripts/check-structure.mjs",
+    "logo": "node scripts/sync-logo.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -69,7 +70,8 @@
     ],
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "signAndEditExecutable": false,
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": true,

@@ -30,6 +30,7 @@ function create() {
   const w = new BrowserWindow({
     width: +(process.env.W || 1280), height: +(process.env.H || 720), minWidth: 800, minHeight: 450,
     backgroundColor: '#3c4353', title: 'Remix Switcher', autoHideMenuBar: true,
+    ...(existsSync(join(__dirname, '../../build/icon.png')) ? { icon: join(__dirname, '../../build/icon.png') } : {}),
     webPreferences: { autoplayPolicy: 'no-user-gesture-required', contextIsolation: true, sandbox: true, preload: join(__dirname, '../preload/preload.js') },
   });
   if (process.env.ELECTRON_RENDERER_URL) w.loadURL(process.env.ELECTRON_RENDERER_URL);

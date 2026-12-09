@@ -10,7 +10,7 @@ import { InputsTab } from './InputsTab';
 import { ReplayTab } from './ReplayTab';
 import { FxSequencer } from './FxSequencer';
 import { applyLayout, LAYOUTS } from '../obs/layouts';
-import logo from '../assets/logo-c.svg';
+import { logoUrl as logo } from '../brand';
 
 // V2 (classic 4-bus layout) and V3 (gallery + other-controls layout). UI test variants.
 // Wired = talks to OBS. Items marked "unwired" are drawn as in the reference but do nothing yet.
@@ -331,6 +331,7 @@ function Lever({ v3 }: { v3?: boolean }) {
         <div data-el="handle" className="absolute -translate-x-1/2 cursor-grab active:cursor-grabbing flex" title={pct + '%'} style={{ left: '50%', width: '59.5%', height: '8.0%', top: `${3.9 + 84.4 * p}%`, transition: smooth, filter: (dragging || running) && !reduced ? 'drop-shadow(0 0 8px #5fd0ee)' : 'drop-shadow(0 4px 4px rgba(0,0,0,.7))' }}>
           <div className="flex-1 rounded-l-[16px] rounded-r-[2px] border border-[#3a3f46]" style={{ clipPath: 'polygon(0 0,100% 12%,100% 88%,0 100%)', background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} />
           <div className="w-[4px] bg-[#0a0b0d]" />
+          <span data-el="badge" title="Logo badge (one logo file: src/renderer/brand/logo.svg)" className="absolute pointer-events-none rounded-full flex items-center justify-center" style={{ left: '50%', top: '50%', width: '34%', aspectRatio: '1 / 1', transform: 'translate(-50%,-50%)', background: 'radial-gradient(circle at 35% 30%,#2a2e34,#0b0c0e)', boxShadow: '0 0 0 1.5px #4a5058, inset 0 1px 2px rgba(255,255,255,.25)' }}><img src={logo} alt="" draggable={false} style={{ width: '72%', height: '72%' }} /></span>
           <div className="flex-1 rounded-r-[16px] rounded-l-[2px] border border-[#3a3f46]" style={{ clipPath: 'polygon(0 12%,100% 0,100% 100%,0 88%)', background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} /></div>
       </div>
     </div>

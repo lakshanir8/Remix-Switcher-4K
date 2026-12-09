@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore, grab } from '../store';
 import { sceneToStock, stockVideoUrl } from '../stock';
-import logo from '../assets/logo-c.svg';
+import { logoUrl as logo } from '../brand';
 
 // A separate window that shows one OBS bus: 'preview' or 'program'. Frames come from OBS
 // (GetSourceScreenshot). When OBS has no video (mock or sources off) it shows a placeholder picture.

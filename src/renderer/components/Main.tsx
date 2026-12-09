@@ -3,7 +3,7 @@ import * as Slider from '@radix-ui/react-slider';
 import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, THEMES } from '../store';
 import { thumb } from '../art';
 import { Icon } from './Icon';
-import logo from '../assets/logo-c.svg';
+import { logoUrl as logo } from '../brand';
 
 const hms = (ms: number) => new Date(Math.max(0, ms)).toISOString().substr(11, 8);
 function useClock(t0: number, on: boolean) { const [, f] = useState(0); useEffect(() => { if (!on) return; const i = setInterval(() => f(x => x + 1), 500); return () => clearInterval(i); }, [on]); return on && t0 ? hms(Date.now() - t0) : '00:00:00'; }

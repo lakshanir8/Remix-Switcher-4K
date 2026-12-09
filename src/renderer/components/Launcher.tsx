@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useState, useEffect } from 'react';
 import { useStore, RES, ResKey, Format, Enc, ENC_LABEL, autoEnc } from '../store';
 import { fitTest, recommend, Fit } from '../fit';
-import logo from '../assets/logo-c.svg';
+import { logoUrl as logo } from '../brand';
 const MP = (k: ResKey) => RES[k][0] * RES[k][1] / 1e6;
 function UpdateCheck() {
   const [on, setOn] = useState(localStorage.getItem('remix-aitum-update') !== '0'); const [msg, setMsg] = useState('');
