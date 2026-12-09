@@ -7,6 +7,7 @@ import { registerHardware, registerFitCleanup } from './hardware';
 // Second-screen output: open the Preview or Program monitor full screen on another display.
 function registerScreens() {
   ipcMain.handle('screen:list', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Screen ${i + 1} (${d.size.width}x${d.size.height})${d.id === screen.getPrimaryDisplay().id ? ' main' : ''}`, primary: d.id === screen.getPrimaryDisplay().id })));
+  ipcMain.handle('screen:detect', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, n: i + 1, primary: d.id === screen.getPrimaryDisplay().id, label: d.label || '', w: d.size.width, h: d.size.height, scale: d.scaleFactor, pw: Math.round(d.size.width * d.scaleFactor), ph: Math.round(d.size.height * d.scaleFactor), hz: d.displayFrequency || 0, x: d.bounds.x, y: d.bounds.y, rotation: d.rotation, internal: !!d.internal, depth: d.colorDepth, hdr: !!(d as any).colorSpace && /hdr|2020|pq|hlg/i.test(String((d as any).colorSpace)) })));
   ipcMain.handle('screen:open', (_e, displayId: number, view: string) => {
     if (view !== 'preview' && view !== 'program') return { ok: false, error: 'bad view' };
     const d = screen.getAllDisplays().find(x => x.id === displayId); if (!d) return { ok: false, error: 'screen not found' };
