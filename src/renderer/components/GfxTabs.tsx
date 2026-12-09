@@ -144,3 +144,15 @@ export function PlaylistTab() {
       <div className="flex gap-1 flex-wrap"><button className={btn} onClick={() => ref.current?.click()}>Add files</button><button className={s.running ? on : btn} onClick={async () => setM(s.running ? (PL.stop(), 'Stopped.') : await PL.play())}>{s.running ? 'STOP' : 'PLAY'}</button><button className={btn} onClick={PL.next}>Next</button></div>
       <Lab t="Loop"><input type="checkbox" checked={s.loop} onChange={e => PL.setLoop(e.target.checked)} /></Lab><Msg m={m || 'Plays through the Media Sequencer input. Seconds 0 = until the file ends.'} /></div></div>;
 }
+
+// Round trip: take the preview to program with transition 1, hold, then go back to the old program with transition 2.
+const TR2 = ['Cut', 'Fade', 'Slide', 'Swipe', 'Stinger', 'Luma Wipe'];
+export function DualTake() {
+  const [a, setA] = useState('Slide'); const [b, setB] = useState('Fade'); const [hold, setHold] = useState(5); const [m, setM] = useState(''); const [busy, setBusy] = useState(false);
+  const go = async () => { const st = useStore.getState() as any; if (!st.prev || !st.prog) return setM('Need a preview and a program.'); setBusy(true); const back = st.prog; setM('Taking ' + st.prev + ' with ' + a + '...');
+    st.setTrans(a); await new Promise(r => setTimeout(r, 200)); st.mix(); await new Promise(r => setTimeout(r, hold * 1000 + (st.rate || 500)));
+    setM('Going back to ' + back + ' with ' + b + '...'); st.preview(back); st.setTrans(b); await new Promise(r => setTimeout(r, 300)); st.mix(); setBusy(false); setM('Done.'); };
+  return <div className="flex flex-col gap-2 p-2 text-[12px] text-[#cfd8e3]"><b>Dual take (round trip)</b>
+    <div className="flex gap-2 items-center flex-wrap"><Lab t="Go with"><select className={inp} value={a} onChange={e => setA(e.target.value)}>{TR2.map(x => <option key={x}>{x}</option>)}</select></Lab><Lab t="Hold seconds"><input className={inp + ' w-12'} type="number" min={1} value={hold} onChange={e => setHold(+e.target.value)} /></Lab><Lab t="Come back with"><select className={inp} value={b} onChange={e => setB(e.target.value)}>{TR2.map(x => <option key={x}>{x}</option>)}</select></Lab></div>
+    <div className="flex gap-2 items-center"><button className={busy ? on : btn} disabled={busy} onClick={go}>TAKE ROUND TRIP</button><Msg m={m || 'Takes Preview to Program, waits, then returns to the old Program.'} /></div></div>;
+}

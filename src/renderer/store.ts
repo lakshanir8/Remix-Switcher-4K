@@ -23,7 +23,7 @@ type S = {
   obsNote: string; obsState: string; obsManaged: boolean;
   online: boolean; launched: boolean; res: ResKey; res2: ResKey; format: Format; enc: Enc; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
-  rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
+  trStart: number; rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
   start: (url?: string) => Promise<void>; connect: (url?: string) => Promise<void>;
   preview: (s: string) => void; program: (s: string) => void; cut: () => void; mix: () => void; ftb: () => void;
@@ -40,7 +40,7 @@ const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
   boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: (localStorage.getItem('remix-res') as ResKey) || '1080P', res2: (localStorage.getItem('remix-res2') as ResKey) || '1080P', format: (localStorage.getItem('remix-format') as Format) || '16:9', enc: (localStorage.getItem('remix-enc') as Enc) || 'auto', vertical: localStorage.getItem('remix-format') === '9:16', theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
-  prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
+  prog: '', prev: '', trans: 'Fade', rate: 500, trStart: 0, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
   connect: async (url = new URLSearchParams(location.search).get('ws') || 'ws://127.0.0.1:4455') => {
@@ -51,6 +51,8 @@ export const useStore = create<S>((set, get) => ({
     const mine = new ObsClient(url, (t, d) => {
       if (t === 'CurrentProgramSceneChanged') set({ prog: d.sceneName });
       else if (t === 'CurrentPreviewSceneChanged') set({ prev: d.sceneName });
+      else if (t === 'SceneTransitionStarted') set({ trStart: Date.now() });
+      else if (t === 'SceneTransitionEnded') set({ trStart: 0 });
       else if (t === 'StreamStateChanged') set({ stream: d.outputActive, streamT0: d.outputActive ? Date.now() : 0 });
       else if (t === 'RecordStateChanged') set({ rec: d.outputActive, paused: false, recT0: d.outputActive ? Date.now() : 0 });
       else if (t === 'InputVolumeMeters') { const lv: Record<string, number> = {}; for (const i of d.inputs) lv[i.inputName] = Math.max(0, ...i.inputLevelsMul.map((c: number[]) => c[0] || 0)); useLevels.setState({ lv }); }
@@ -110,7 +112,7 @@ export const useStore = create<S>((set, get) => ({
   openApp: () => set({ launched: true, boot: { steps: [], pct: 0, phase: 'idle' } }),
   preview: s => { q('SetCurrentPreviewScene', { sceneName: s }); },
   program: s => { q('SetCurrentProgramScene', { sceneName: s }); },
-  mix: () => { q('TriggerStudioModeTransition'); },
+  mix: () => { if (localStorage.getItem('remix-dir-alt') === '1') { const d = localStorage.getItem('remix-dir-last') === 'left' ? 'right' : 'left'; localStorage.setItem('remix-dir-last', d); q('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: d }, overlay: true }); } set({ trStart: Date.now() }); setTimeout(() => set({ trStart: 0 }), get().rate + 300); q('TriggerStudioModeTransition'); },
   cut: async () => { const t = get().trans; await q('SetCurrentSceneTransition', { transitionName: 'Cut' }); await q('TriggerStudioModeTransition'); q('SetCurrentSceneTransition', { transitionName: t }); },
   ftb: () => { q('SetCurrentProgramScene', { sceneName: 'Black' }); },
   setTrans: t => { set({ trans: t }); q('SetCurrentSceneTransition', { transitionName: t }); },
