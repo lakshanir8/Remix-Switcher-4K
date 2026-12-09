@@ -10,7 +10,7 @@ export function InputsTab({ names, prog, prev, preview, Fallback }: { names: str
   useEffect(() => { let on = true; readStream(sel).then(r => { if (on) { setSi(r); setUrl(r.url); } }); return () => { on = false; }; }, [sel]);
   const field = 'border border-[#0d1014] bg-[#12161b] text-[11px] text-[#e6ebf2] px-1.5 h-[22px]'; const b = 'border border-[#0d1014] bg-[#2b323c] hover:bg-[#363f4b] text-[11px] px-2 h-[22px] whitespace-nowrap';
   return (<div className="h-full flex flex-col gap-1" data-testid="inputs-tab">
-    <div className="flex-1 min-h-0 grid grid-cols-3 gap-1">{names.map(n => <div key={n} className={'relative overflow-hidden border-2 cursor-pointer ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#2f9e4f]' : 'border-[#0d1014]')} onClick={() => preview(n)} data-testid="input-tile">
+    <div className="flex-1 min-h-0 grid grid-cols-4 gap-1">{names.map(n => <div key={n} className={'relative overflow-hidden border-2 cursor-pointer ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#2f9e4f]' : 'border-[#0d1014]')} onClick={() => preview(n)} data-testid="input-tile">
       {img[n] ? <img src={img[n]} className="w-full h-full object-cover" draggable={false} /> : <Fallback name={n} />}
       <span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{n}</span>
       <span className="absolute left-1 top-1 inline-block h-[7px] w-[7px] rounded-full" style={{ background: img[n] ? '#3be34b' : '#6b7684' }} title={img[n] ? 'live picture from OBS' : 'no picture from OBS'} />
