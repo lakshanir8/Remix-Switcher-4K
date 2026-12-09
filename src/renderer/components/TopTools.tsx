@@ -56,7 +56,7 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
   const stopRef = { current: false } as { current: boolean };
   const [stopper] = useState(stopRef);
   const fmt = (t: number) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(n => String(n).padStart(2, '0')).join(':');
-  const pill = 'px-2 h-5 rounded-[3px] text-[10px] font-semibold flex items-center gap-1.5 border border-[#12151a]';
+  const pill = 'whitespace-nowrap px-2 h-5 rounded-[3px] text-[10px] font-semibold flex items-center gap-1.5 border border-[#12151a]';
   const btn = 'px-2 h-5 rounded-[3px] text-[10px] font-semibold bg-[#3a414d] hover:bg-[#4a5260] text-[#e6e8ec] border border-[#12151a]';
   const fs = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   const runPre = async () => { setModal('pre'); setChecks(null); setChecks(await preflight()); };

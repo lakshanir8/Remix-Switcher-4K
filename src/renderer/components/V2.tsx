@@ -152,12 +152,12 @@ function Strip({ x }: { x: typeof STR[0] }) {
   return (
     <div className="flex flex-col items-stretch gap-1 min-w-0 h-full flex-1">
       <div className={'text-[11px] text-center text-white py-0.5 ' + (x.red && on ? 'bg-[#b02a2a]' : 'bg-[#2c333d] text-[#9fb0c4]')}>{x.l}</div>
-      <div className="flex-1 min-h-0 flex gap-1 justify-center">
-        <div className="flex flex-col justify-between text-[11px] text-[#7d8998] text-right py-1">{['+1', '0', '-10', '-30', '-50', '-70', '-90'].map(t => <span key={t}>{t}</span>)}</div>
+      <div className="flex-1 min-h-0 flex gap-1 justify-center overflow-hidden">
+        <div className="flex flex-col justify-between text-[10px] leading-none text-[#7d8998] text-right py-1 min-h-0 overflow-hidden shrink-0">{['+1', '0', '-10', '-30', '-50', '-70', '-90'].map(t => <span key={t}>{t}</span>)}</div>
         <input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume(x.inp, +e.target.value)} className="accent-[#3aa7c9]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 14 }} />
         <div className="w-1.5 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
       </div>
-      <div className="text-center text-[12px] bg-[#0e1013] border border-[#0d1014] text-[#e6ebf2]">{dbOf(f)}</div>
+      <div className="shrink-0 text-center text-[12px] bg-[#0e1013] border border-[#0d1014] text-[#e6ebf2]">{dbOf(f)}</div>
       <Chk on={on} set={v => { setOn(v); if (!x.master) setAudio(x.inp, !v, f, 0); }} label="ON" />
       {x.master ? <button className="text-[11px] bg-[#2b323c] border border-[#0d1014] py-0.5 hover:bg-[#363f4b]" title="Reset all faders (wired)" onClick={() => STR.forEach(z => setVolume(z.inp, 1))}>RESET ALL</button> : <Chk on={fade} set={setFade} label="FADE" />}
     </div>
