@@ -24,6 +24,8 @@ export function startMock(port = 4455, quiet = false) {
         case 'CreateInput': out = { sceneItemId: 9 }; break;
         // MOCK device lists (invented names, for UI tests only)
         case 'GetInputPropertiesListPropertyItems': { const n = String(r.inputName); out = { propertyItems: n.includes('decklink') ? [{ itemName: 'DeckLink Duo (1)', itemValue: 'h1', itemEnabled: true }, { itemName: 'UltraStudio 4K Mini', itemValue: 'h2', itemEnabled: false }] : n.includes('dshow') ? [{ itemName: 'PiBOX USB3.0 Video', itemValue: 'pb:1', itemEnabled: true }, { itemName: 'Integrated Camera', itemValue: 'cam:2', itemEnabled: true }] : n.includes('ndi') ? [] : [] }; break; }
+        case 'GetVideoSettings': out = { fpsNumerator: 30, fpsDenominator: 1, baseWidth: 1920, baseHeight: 1080, outputWidth: 1920, outputHeight: 1080 }; break;
+        case 'SetVideoSettings': break;
         case 'GetSceneList': out = { currentProgramSceneName: st.prog, currentPreviewSceneName: st.prev, scenes: SCENES.map((s, i) => ({ sceneName: s, sceneIndex: i })) }; break;
         case 'GetStudioModeEnabled': out = { studioModeEnabled: true }; break;
         case 'GetSceneTransitionList': out = { currentSceneTransitionName: st.trans, transitions: TRANSITIONS.map(n => ({ transitionName: n })) }; break;
