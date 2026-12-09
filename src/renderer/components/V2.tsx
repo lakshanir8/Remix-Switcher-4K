@@ -322,13 +322,13 @@ function Lever({ v3 }: { v3?: boolean }) {
   return (
     <div className="absolute inset-0" data-testid="tlever">
       <div className="absolute inset-0 pointer-events-none" data-testid="tlights">
-        <span title="Red: live, no transition running (handle at start)" className="absolute -translate-x-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full" style={{ left: '10%', top: '9.7%', background: st === 0 ? '#ff4a3a' : '#7a3a34', boxShadow: st === 0 ? '0 0 8px #ff3b2a' : 'none' }} />
-        <span title="Arrow: transition in progress or held between" className="absolute -translate-x-1/2 -translate-y-1/2 text-[10px] leading-none" style={{ left: '10%', top: '50.6%', color: st === 1 ? '#f4f6f8' : '#7d838b', textShadow: st === 1 ? '0 0 7px #fff' : 'none' }}>▶</span>
-        <span title="Green: transition finished (handle at end)" className="absolute -translate-x-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full" style={{ left: '10%', top: '92%', background: st === 2 ? '#4cd964' : '#2f6a3a', boxShadow: st === 2 ? '0 0 8px #3be05a' : 'none' }} />
+        <span data-el="lred" title="Red: live, no transition running (handle at start)" className="absolute -translate-x-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full" style={{ left: '10%', top: '9.7%', background: st === 0 ? '#ff4a3a' : '#7a3a34', boxShadow: st === 0 ? '0 0 8px #ff3b2a' : 'none' }} />
+        <span data-el="larrow" title="Arrow: transition in progress or held between" className="absolute -translate-x-1/2 -translate-y-1/2 text-[10px] leading-none" style={{ left: '10%', top: '50.6%', color: st === 1 ? '#f4f6f8' : '#7d838b', textShadow: st === 1 ? '0 0 7px #fff' : 'none' }}>▶</span>
+        <span data-el="lgreen" title="Green: transition finished (handle at end)" className="absolute -translate-x-1/2 -translate-y-1/2 w-[5px] h-[5px] rounded-full" style={{ left: '10%', top: '92%', background: st === 2 ? '#4cd964' : '#2f6a3a', boxShadow: st === 2 ? '0 0 8px #3be05a' : 'none' }} />
       </div>
       <div ref={box} className="absolute inset-0 touch-none select-none" data-testid="tbar" onPointerDown={e => { drag.current = true; setDragging(true); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); const v = at(e); setP(v); send(v, false); }} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-        <div className="absolute -translate-x-1/2 rounded-full" style={{ left: '50%', top: '11.6%', bottom: '4%', width: '12%', minWidth: 13, background: 'linear-gradient(90deg,#000 0%,#34373b 20%,#060606 50%,#000 100%)', boxShadow: '0 0 0 1px #15181c, 0 1px 0 #3a3f46' }} />
-        <div className="absolute -translate-x-1/2 cursor-grab active:cursor-grabbing flex" title={pct + '%'} style={{ left: '50%', width: '60%', height: '8.5%', top: `${4.3 + 82.8 * p}%`, transition: smooth, filter: (dragging || running) && !reduced ? 'drop-shadow(0 0 8px #5fd0ee)' : 'drop-shadow(0 4px 4px rgba(0,0,0,.7))' }}>
+        <div data-el="slot" className="absolute -translate-x-1/2 rounded-full" style={{ left: '50%', top: '11.6%', bottom: '4%', width: '10.8%', background: 'linear-gradient(90deg,#000 0%,#34373b 20%,#060606 50%,#000 100%)', boxShadow: '0 0 0 1px #15181c, 0 1px 0 #3a3f46' }} />
+        <div data-el="handle" className="absolute -translate-x-1/2 cursor-grab active:cursor-grabbing flex" title={pct + '%'} style={{ left: '50%', width: '56.8%', height: '7.3%', top: `${4.3 + 84.4 * p}%`, transition: smooth, filter: (dragging || running) && !reduced ? 'drop-shadow(0 0 8px #5fd0ee)' : 'drop-shadow(0 4px 4px rgba(0,0,0,.7))' }}>
           <div className="flex-1 rounded-l-[18px] rounded-r-[3px] border border-[#3a3f46]" style={{ background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} />
           <div className="w-[4px] bg-[#0a0b0d]" />
           <div className="flex-1 rounded-r-[18px] rounded-l-[3px] border border-[#3a3f46]" style={{ background: 'linear-gradient(180deg,#f5f6f7 0%,#c9ced3 35%,#8b9299 55%,#c3c8cd 80%,#757c84 100%)' }} /></div>
@@ -336,30 +336,26 @@ function Lever({ v3 }: { v3?: boolean }) {
     </div>
   );
 }
-const GlossBtn = ({ c, f, on, t }: { c: string; f: () => void; on?: boolean; t?: string }) => <div className="rounded-[11px] p-[3px] h-full w-full" style={{ background: on ? 'linear-gradient(#2a8fb0,#1b5f78)' : 'linear-gradient(#6a7078,#3a3e44)', boxShadow: on ? '0 0 16px 3px #1fc6f2, 0 0 4px #7fe6ff' : '0 2px 3px rgba(0,0,0,.6)' }}><button title={t} onClick={f} className="w-full h-full rounded-[8px] text-[10px] font-extrabold active:brightness-90" style={on ? { color: '#052733', background: 'linear-gradient(#bff3ff 0%,#4fd3f5 50%,#19a9d4 100%)', boxShadow: 'inset 0 1px 0 #e9fbff' } : { color: '#2a2f35', background: 'linear-gradient(#d9dcdf 0%,#b4b8bd 45%,#8f959b 100%)', boxShadow: 'inset 0 1px 0 #fff' }}>{c}</button></div>;
+const GlossBtn = ({ c, f, on, t }: { c: string; f: () => void; on?: boolean; t?: string }) => <div className="rounded-[11px] p-[3px] h-full w-full" style={{ background: on ? 'linear-gradient(#2a8fb0,#1b5f78)' : 'linear-gradient(#6a7078,#3a3e44)', boxShadow: on ? '0 0 16px 3px #1fc6f2, 0 0 4px #7fe6ff' : '0 2px 3px rgba(0,0,0,.6)' }}><button title={t} onClick={f} className="w-full h-full rounded-[8px] text-[8px] font-extrabold active:brightness-90 leading-none" style={on ? { color: '#052733', background: 'linear-gradient(#bff3ff 0%,#4fd3f5 50%,#19a9d4 100%)', boxShadow: 'inset 0 1px 0 #e9fbff' } : { color: '#2a2f35', background: 'linear-gradient(#d9dcdf 0%,#b4b8bd 45%,#8f959b 100%)', boxShadow: 'inset 0 1px 0 #fff' }}>{c}</button></div>;
 function TransCtl({ v3 }: { v3?: boolean }) {
   const { setTrans, rate, cut, mix, ftb } = useStore(); const [dve, setDve] = useState(true);
-  const P = (l: number, t: number, w: number, h: number): React.CSSProperties => ({ position: 'absolute', left: l + '%', top: t + '%', width: w + '%', height: h + '%' });
-  const lab = (t: string, l: number, top: number, w: number) => <div className="text-[10px] tracking-wide text-[#c5cbd2] text-center leading-none flex items-end justify-center" style={P(l, top, w, 4.5)}>{t}</div>;
-  const rb = (l: number, top: number, w: number) => <div className="bg-[#0b0c0e] text-[#2fa8dc] text-[12px] text-center border border-[#050607] shadow-[inset_0_1px_3px_#000] flex items-center justify-center" style={P(l, top, w, 6.4)}>{Math.max(1, Math.round(rate / 250))}</div>;
+  // Every box below is the reference image's pixel box (1120 x 905 panel, origin x 0 / y 45) converted to percent.
+  const R = (x: number, y: number, w: number, h: number): React.CSSProperties => ({ position: 'absolute', left: (x / 1120 * 100) + '%', top: ((y - 45) / 905 * 100) + '%', width: (w / 1120 * 100) + '%', height: (h / 905 * 100) + '%' });
+  const lab = (id: string, t: string, x: number, y: number, w: number) => <div data-el={id} className="text-[9px] tracking-wide text-[#c5cbd2] text-center leading-none flex items-center justify-center" style={R(x, y, w, 26)}>{t}</div>;
+  const rb = (id: string, x: number, y: number, w: number) => <div data-el={id} className="bg-[#0b0c0e] text-[#2fa8dc] text-[9px] text-center border border-[#050607] shadow-[inset_0_1px_3px_#000] flex items-center justify-center" style={R(x, y, w, 55)}>{Math.max(1, Math.round(rate / 250))}</div>;
+  const bt = (id: string, x: number, y: number, node: React.ReactNode) => <div data-el={id} style={R(x, y, 102, 103)}>{node}</div>;
   return (
-    <div className="relative w-full h-full min-h-0 flex flex-col bg-[#2b2c2e] border border-[#0d1014] rounded-[3px] text-[#e6ebf2] shadow-[0_3px_8px_rgba(0,0,0,.55)]">
-      <div className="text-center text-[11px] tracking-wider text-[#aeb4bb] bg-[#1c1e20] border-b border-[#08090a] py-0.5 shrink-0">TRANSITION CONTROLS</div>
-      <div className="flex-1 min-h-0 flex">
-        <div className="relative" style={{ width: '47%' }}>
-          <div style={P(12, 7.8, 27, 13.5)}><GlossBtn c="MIX" on={!dve} f={() => { setDve(false); setTrans('Fade'); mix(); }} t="Mix: take with a Fade" /></div>
-          <div style={P(50, 7.8, 27, 13.5)}><GlossBtn c="DVE" on={dve} f={() => { setDve(true); setTrans('Slide'); mix(); }} t="DVE: take with a Slide transition" /></div>
-          {lab('RATE', 12, 25, 27)}{lab('RATE', 50, 25, 27)}{rb(15, 31.5, 21)}{rb(53, 31.5, 21)}
-          <div style={P(12, 80, 27, 13.5)}><GlossBtn c="CUT" f={cut} t="Cut" /></div>
-          <div style={P(50, 80, 27, 13.5)}><GlossBtn c="AUTO" f={mix} t="Auto take with the set rate" /></div>
-        </div>
-        <div className="relative border-l border-r border-[#0f1113] bg-[#2a2b2d]" style={{ width: '32%' }}><Lever v3={v3} /></div>
-        <div className="relative" style={{ width: '21%' }}>
-          <button title="Use Stinger transition" onClick={() => setTrans('Stinger')} className="rounded-[3px] bg-[#3a3d41] text-[#6b7078] text-[20px] leading-none hover:text-[#aab] flex items-center justify-center" style={P(18, 27, 49, 10.8)}><span className="relative text-[#6b7078]">🎞<span className="absolute inset-0 flex items-center justify-center text-[15px] text-[#c9ced3]">↻</span></span></button>
-          {lab('RATE', 8, 63, 70)}{rb(25, 70.6, 45)}
-          <div style={P(25, 81.4, 49, 12)}><GlossBtn c="FTB" f={ftb} t="Fade to black" /></div>
-        </div>
-      </div>
+    <div data-el="panel" className="relative w-full h-full min-h-0 bg-[#2b2c2e] border border-[#0d1014] rounded-[3px] text-[#e6ebf2] shadow-[0_3px_8px_rgba(0,0,0,.55)] overflow-hidden">
+      <div data-el="hdr" className="absolute text-[9px] tracking-wider text-[#aeb4bb] bg-[#1c1e20] border-b border-[#08090a] flex items-center pl-[8.6%]" style={R(0, 45, 1120, 40)}>TRANSITION CONTROLS</div>
+      <div className="absolute bg-[#2a2b2d] border-l border-r border-[#0f1113]" style={R(540, 85, 370, 860)}><Lever v3={v3} /></div>
+      {bt('mix', 98, 152, <GlossBtn c="MIX" on={!dve} f={() => { setDve(false); setTrans('Fade'); mix(); }} t="Mix: take with a Fade" />)}
+      {bt('dve', 273, 152, <GlossBtn c="DVE" on={dve} f={() => { setDve(true); setTrans('Slide'); mix(); }} t="DVE: take with a Slide transition" />)}
+      {lab('ratel1', 'RATE', 105, 306, 92)}{lab('ratel2', 'RATE', 285, 306, 92)}{rb('rate1', 105, 350, 92)}{rb('rate2', 285, 350, 92)}
+      {bt('cut', 98, 785, <GlossBtn c="CUT" f={cut} t="Cut" />)}
+      {bt('auto', 273, 785, <GlossBtn c="AUTO" f={mix} t="Auto take with the set rate" />)}
+      <button data-el="film" title="Use Stinger transition" onClick={() => setTrans('Stinger')} className="rounded-[3px] bg-[#3a3d41] text-[#6b7078] text-[16px] leading-none hover:text-[#aab] flex items-center justify-center" style={R(948, 320, 100, 90)}><span className="relative text-[#6b7078]">🎞<span className="absolute inset-0 flex items-center justify-center text-[12px] text-[#c9ced3]">↻</span></span></button>
+      {lab('ratel3', 'RATE', 962, 650, 92)}{rb('rate3', 962, 692, 92)}
+      {bt('ftb', 962, 785, <GlossBtn c="FTB" f={ftb} t="Fade to black" />)}
     </div>
   );
 }
@@ -448,7 +444,7 @@ const loadSp = (k: string): Sp => { try { const o = JSON.parse(localStorage.getI
 function buildL(sp: Sp, v3: boolean): Record<string, number[]> {
   const x0 = sp.bx + 1.3; const top = v3 ? 3.2 : 3.2; const monEnd = v3 ? 76.4 : 84.3; const tabEnd = v3 ? 96.3 : 88.2;
   const rowH = 100 - sp.rb - 0.2; const mb = Math.max(sp.mb, top + 15); const rb = Math.max(sp.rb, mb + 12);
-  const tw = Math.min((99.8 - x0) * 0.55, rowH * 0.78); // transition panel keeps the reference aspect (about 1.4 : 1, a little wider than the 1.23 reference so the keys stay readable)
+  const tw = Math.min((99.8 - x0) * 0.55, rowH * 0.6963); // transition panel keeps the reference aspect (matches the reference 1120 x 905 = 1.24 : 1)
   return {
     browser: [0.4, top, sp.bx - 0.4, Math.max(10, sp.tb - top)],
     bus: [0.3, sp.tb + 1.3, sp.bx - 0.3, Math.max(10, 99.8 - sp.tb - 1.3)],
