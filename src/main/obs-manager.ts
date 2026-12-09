@@ -44,7 +44,7 @@ function seed(cfgRoot: string, resRoot: string) {
   const sting = join(resRoot, 'remix-stinger.webm'); const outDir = join(app.getPath('videos'), 'Remix');
   mkdirSync(outDir, { recursive: true });
   writeFileSync(join(sc, 'Remix.json'), readFileSync(join(resRoot, 'Remix.template.json'), 'utf8').replace('@STINGER@', sting.replace(/\\/g, '/')));
-  writeFileSync(join(pr, 'basic.ini'), `[General]\nName=Remix\n[Output]\nMode=Simple\n[SimpleOutput]\nRecQuality=Small\nRecEncoder=x264\nRecFormat2=mp4\nFilePath=${outDir.replace(/\\/g, '/')}\nVBitrate=6000\nABitrate=160\n[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX=1920\nOutputCY=1080\nFPSCommon=30\n`);
+  writeFileSync(join(pr, 'basic.ini'), `[General]\nName=Remix\n[Output]\nMode=Simple\n[SimpleOutput]\nRecQuality=Small\nRecEncoder=x264\nRecFormat2=hybrid_mp4\nFilePath=${outDir.replace(/\\/g, '/')}\nVBitrate=5000\nABitrate=128\n[Video]\nBaseCX=1920\nBaseCY=1080\nOutputCX=1920\nOutputCY=1080\nFPSCommon=30\n`);
   writeFileSync(join(cfgRoot, 'global.ini'), `[General]\nFirstRun=true\nEnableAutoUpdates=false\nConfirmOnExit=false\n[Basic]\nProfile=Remix\nProfileDir=Remix\nSceneCollection=Remix\nSceneCollectionFile=Remix\n`);
   writeFileSync(marker, JSON.stringify({ password, at: new Date().toISOString() }));
   return password;
