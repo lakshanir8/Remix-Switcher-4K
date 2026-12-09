@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Folder guide | Remix Switcher docs</title><style>:root{--bg:#10151c;--panel:#161c25;--line:#27303c;--tx:#d7e0ea;--mut:#8da0b5;--acc:#8fb4d8;--code:#0b0f14}
+@media(prefers-color-scheme:light){:root{--bg:#f7f9fb;--panel:#fff;--line:#dbe2ea;--tx:#1b2430;--mut:#5b6b7d;--acc:#2b6cb0;--code:#eef2f6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.65 Inter,Segoe UI,system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;gap:16px;align-items:center;z-index:2}
+header b{font-size:17px}header span{color:var(--mut);font-size:13px}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr) 200px;gap:32px;max-width:1280px;margin:0 auto;padding:24px}
+nav.side a{display:block;padding:6px 12px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:14px}
+nav.side a.on{background:var(--panel);color:var(--tx);border:1px solid var(--line)}nav.side a:hover{color:var(--tx)}
+h1{font-size:32px;line-height:1.2;margin:.2em 0 .5em}h2{margin-top:2em;padding-top:.4em;border-top:1px solid var(--line)}h3{margin-top:1.4em}
+.lead{font-size:19px;color:var(--mut)}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+th{color:var(--mut);font-weight:600}kbd{font:600 12px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+code,pre{background:var(--code);border-radius:6px;font:13px ui-monospace,Consolas,monospace}code{padding:1px 5px}pre{padding:12px 14px;overflow:auto}
+.box{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--panel);padding:10px 14px;border-radius:6px;margin:14px 0}.box b{color:var(--acc)}
+aside.toc{position:sticky;top:70px;align-self:start;font-size:13px}aside.toc a{display:block;color:var(--mut);text-decoration:none;padding:3px 0}aside.toc div{color:var(--tx);font-weight:600;margin-bottom:6px}
+input#q{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--panel);color:var(--tx);border-radius:6px;margin:6px 0 10px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}aside.toc{display:none}}</style></head><body>
+<header><b>Remix Switcher</b><span>Docs</span></header><div class="wrap"><nav class="side"><a href="index.html">About</a><a href="getting-started.html">Getting started</a><a href="shortcuts.html">Shortcut reference</a><a href="api.html">Shortcut API</a><a href="how-to.html">How to</a><a href="how-to-fix.html">How to fix</a><a href="folders.html" class="on">Folder guide</a></nav>
+<main><h1>Folder guide</h1><p class="lead">Where everything lives, and where new things go, so nothing gets lost.</p>
+<div class="box"><b>Rule:</b> existing folders are not renamed, moved or emptied. New work goes in new folders next to them. The shortcut work added <code>src/renderer/shortcuts/</code>, <code>docs-site/</code> and <code>docs/shortcuts/</code> and edited two existing files by a few lines each (<code>App.tsx</code>, <code>Studio.tsx</code>).</div>
+<h2 id="map">Map</h2><table><thead><tr><th>Folder</th><th>What is in it</th><th>Add new things here when</th></tr></thead><tbody>
+<tr><td><code>src/main/</code></td><td>Electron main process: window, OBS start and checks</td><td>It needs the operating system</td></tr>
+<tr><td><code>src/renderer/</code></td><td>The app screen (React): <code>store.ts</code>, <code>App.tsx</code></td><td>It is something you see or click</td></tr>
+<tr><td><code>src/renderer/components/</code></td><td>Screens: V1 <code>Studio.tsx</code>, V2 and V3 <code>V2.tsx</code>, monitors, launcher</td><td>A new panel or screen</td></tr>
+<tr><td><code>src/renderer/shortcuts/</code></td><td>Keyboard list (<code>registry.ts</code>) and key handler with help window</td><td>A new shortcut: add one line to the list only</td></tr>
+<tr><td><code>src/renderer/obs/</code></td><td>obs-websocket client and OBS setup</td><td>A new OBS request</td></tr>
+<tr><td><code>mock/</code></td><td>Fake OBS for tests</td><td>A test needs a new fake answer</td></tr>
+<tr><td><code>tests/</code></td><td>Automatic tests (<code>tests/real/</code> needs a real OBS)</td><td>A new rule must stay true</td></tr>
+<tr><td><code>scripts/</code></td><td>Build helpers: OBS download, docs generator, folder check</td><td>A new build step</td></tr>
+<tr><td><code>docs/</code></td><td>Notes for developers: <code>OBS-MAPPING.md</code>, <code>shortcuts/</code></td><td>A developer note</td></tr>
+<tr><td><code>docs-site/</code></td><td>These web pages (generated, do not edit by hand)</td><td>Never edit. Change the generator, then rebuild</td></tr>
+<tr><td><code>assets/</code></td><td>Our logos</td><td>A new logo or art file</td></tr>
+<tr><td><code>build/</code>, <code>dist/</code>, <code>out/</code></td><td>Made by the build. Not in git</td><td>Never</td></tr>
+<tr><td><code>legacy/</code></td><td>Old scripts, kept for reference</td><td>Never</td></tr></tbody></table>
+<h2 id="checklist">Checklist for a new shortcut</h2><ol><li>Add one entry in <code>src/renderer/shortcuts/registry.ts</code>.</li><li>Run <code>npm run docs:keys</code>. The reference, API and markdown pages update.</li><li>Run <code>npm test</code>. It fails on a duplicate key, a bad key name, or a docs page that does not list every action.</li><li>Run <code>npm run check:structure</code>. It fails when a required file is missing or the markdown and web pages list different numbers of actions.</li></ol>
+<h2 id="not-missed">How we avoid missing anything</h2><ul><li>One list drives the app, the help window and every docs page.</li><li><code>check:structure</code> checks that every required file exists and that the markdown and web pages agree. The tests check that each action id is in both.</li><li>Tests run the key logic (names, conflicts, rebinding).</li></ul></main><aside class="toc"><div>On this page</div><a href="#map">Map</a><a href="#checklist">Checklist for a new shortcut</a><a href="#not-missed">How we avoid missing anything</a></aside></div></body></html>

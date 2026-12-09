@@ -1026,6 +1026,7 @@ export default function App() {
   // ---- Keyboard Shortcuts (Space = AUTO, Enter = CUT, 1-6 = Preview, Shift+1-6 = Hot-Cut, F = FTB) ----
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((window as any).__remixKeys) return; // the universal shortcut layer handles keys
       if (e.key === 'Escape') {
         setOpenMenu(null);
         setActiveModal(null);

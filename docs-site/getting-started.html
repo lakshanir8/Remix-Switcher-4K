@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Getting started | Remix Switcher docs</title><style>:root{--bg:#10151c;--panel:#161c25;--line:#27303c;--tx:#d7e0ea;--mut:#8da0b5;--acc:#8fb4d8;--code:#0b0f14}
+@media(prefers-color-scheme:light){:root{--bg:#f7f9fb;--panel:#fff;--line:#dbe2ea;--tx:#1b2430;--mut:#5b6b7d;--acc:#2b6cb0;--code:#eef2f6}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.65 Inter,Segoe UI,system-ui,sans-serif}
+header{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;gap:16px;align-items:center;z-index:2}
+header b{font-size:17px}header span{color:var(--mut);font-size:13px}
+.wrap{display:grid;grid-template-columns:230px minmax(0,1fr) 200px;gap:32px;max-width:1280px;margin:0 auto;padding:24px}
+nav.side a{display:block;padding:6px 12px;border-radius:6px;color:var(--mut);text-decoration:none;font-size:14px}
+nav.side a.on{background:var(--panel);color:var(--tx);border:1px solid var(--line)}nav.side a:hover{color:var(--tx)}
+h1{font-size:32px;line-height:1.2;margin:.2em 0 .5em}h2{margin-top:2em;padding-top:.4em;border-top:1px solid var(--line)}h3{margin-top:1.4em}
+.lead{font-size:19px;color:var(--mut)}table{border-collapse:collapse;width:100%;font-size:14px;margin:12px 0}th,td{border-bottom:1px solid var(--line);padding:7px 8px;text-align:left}
+th{color:var(--mut);font-weight:600}kbd{font:600 12px ui-monospace,Consolas,monospace;background:var(--panel);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;white-space:nowrap}
+code,pre{background:var(--code);border-radius:6px;font:13px ui-monospace,Consolas,monospace}code{padding:1px 5px}pre{padding:12px 14px;overflow:auto}
+.box{border:1px solid var(--line);border-left:3px solid var(--acc);background:var(--panel);padding:10px 14px;border-radius:6px;margin:14px 0}.box b{color:var(--acc)}
+aside.toc{position:sticky;top:70px;align-self:start;font-size:13px}aside.toc a{display:block;color:var(--mut);text-decoration:none;padding:3px 0}aside.toc div{color:var(--tx);font-weight:600;margin-bottom:6px}
+input#q{width:100%;padding:8px 10px;border:1px solid var(--line);background:var(--panel);color:var(--tx);border-radius:6px;margin:6px 0 10px}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}aside.toc{display:none}}</style></head><body>
+<header><b>Remix Switcher</b><span>Docs</span></header><div class="wrap"><nav class="side"><a href="index.html">About</a><a href="getting-started.html" class="on">Getting started</a><a href="shortcuts.html">Shortcut reference</a><a href="api.html">Shortcut API</a><a href="how-to.html">How to</a><a href="how-to-fix.html">How to fix</a><a href="folders.html">Folder guide</a></nav>
+<main><h1>Getting started</h1><h2 id="open-help">1. Open the shortcut list</h2><p>Press <kbd>F1</kbd> or <kbd>?</kbd> (<kbd>Shift</kbd> + <kbd>/</kbd>) anywhere in the app. Press <kbd>Esc</kbd> to close.</p>
+<h2 id="first-switch">2. Make your first switch</h2><ol><li>Press <kbd>2</kbd>. Input 2 goes to preview.</li><li>Press <kbd>Enter</kbd> for a cut, or <kbd>Space</kbd> for a timed transition.</li><li>A short label at the top of the window confirms what the key did, for example <code>CUT</code>.</li></ol>
+<h2 id="ready">3. Check that OBS is connected</h2><p>The help window shows <b>OBS connected</b> or <b>OBS offline</b>. When OBS is offline the keys are ignored and the label says <code>OBS OFFLINE: key ignored</code>. Nothing is queued.</p>
+<h2 id="safe">Safety rules</h2><ul><li>Keys are ignored while you type in a text box.</li><li>Going live needs the stream key pressed twice within 3 seconds.</li><li><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>K</kbd> turns every shortcut off and on again.</li></ul></main><aside class="toc"><div>On this page</div><a href="#open-help">1. Open the shortcut list</a><a href="#first-switch">2. Make your first switch</a><a href="#ready">3. Check that OBS is connected</a><a href="#safe">Safety rules</a></aside></div></body></html>
