@@ -412,12 +412,56 @@ function Gfx({ n, o, img }: { n: number; o: string; img: string }) {
     </div>
   );
 }
+// Media players placed from the reference image's pixel boxes (panel origin x 15 / y 0, size 1243 x 828).
+const MR = (x: number, y: number, w: number, h: number): React.CSSProperties => ({ position: 'absolute', left: ((x - 15) / 1243 * 100) + '%', top: (y / 828 * 100) + '%', width: (w / 1243 * 100) + '%', height: (h / 828 * 100) + '%' });
+function PlayerAbs({ n, input, ox }: { n: number; input: string; ox: number }) {
+  const { prog, prev } = useStore(); const [pos, setPos] = useState(0); const [dur, setDur] = useState(0); const [state, setState] = useState(''); const [lock, setLock] = useState(false); const [loop, setLoop] = useState(true);
+  const [vol, setVol] = useState(100); const [muted, setMuted] = useState(false); const [gear, setGear] = useState(false); const [spd, setSpd] = useState(100); const [ndi, setNdi] = useState('');
+  const id = 'dp' + n; const fileRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { let on = true; const poll = async () => { const r = await obsCall('GetMediaInputStatus', { inputName: input }); if (on && r.ok) { if (typeof r.data.mediaCursor === 'number') setPos(r.data.mediaCursor / 1000); if (typeof r.data.mediaDuration === 'number') setDur(r.data.mediaDuration / 1000); setState(String(r.data.mediaState || '').replace('OBS_MEDIA_STATE_', '').toLowerCase()); } }; poll(); const t = setInterval(poll, 500); return () => { on = false; clearInterval(t); }; }, [input]);
+  useEffect(() => { (async () => { const v = await obsCall('GetInputVolume', { inputName: input }); if (v.ok && typeof v.data.inputVolumeMul === 'number') setVol(Math.round(Math.cbrt(v.data.inputVolumeMul) * 100)); const m = await obsCall('GetInputMute', { inputName: input }); if (m.ok) setMuted(!!m.data.inputMuted); const st = await obsCall('GetInputSettings', { inputName: input }); if (st.ok) { const o = st.data.inputSettings || {}; if (typeof o.looping === 'boolean') setLoop(o.looping); if (typeof o.speed_percent === 'number') setSpd(o.speed_percent); } })(); }, [input]);
+  const setSettings = (o: Record<string, unknown>) => obsCall('SetInputSettings', { inputName: input, inputSettings: o, overlay: true });
+  const X = (x: number, y: number, w: number, h: number) => MR(x + ox, y, w, h);
+  const ic = (el: string, c: string, tt: string, f: () => void, box: number[], on?: boolean) => <button data-el={id + el} title={tt} onClick={f} className={'flex items-center justify-center text-[13px] ' + (on ? 'text-[#3aa7c9]' : 'text-[#aeb4bb] hover:text-white')} style={X(box[0], box[1], box[2], box[3])}>{c}</button>;
+  const tbtn = (c: string, f: () => void, tt: string, on?: boolean) => <button title={tt} onClick={f} className={'flex-1 min-w-0 text-[11px] leading-none ' + (on ? 'text-[#3aa7c9]' : 'text-[#cfd8e3] hover:text-white')}>{c}</button>;
+  const seek = (e: React.PointerEvent<HTMLDivElement>) => { if (lock || dur <= 0) return; const r = e.currentTarget.getBoundingClientRect(); const f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)); setPos(f * dur); obsCall('SetMediaInputCursor', { inputName: input, mediaCursor: Math.round(f * dur * 1000) }); };
+  const checkNdi = async () => { const r = await obsCall('GetInputKindList', { unversioned: false }); const k: string[] = r.ok ? r.data.inputKinds : []; setNdi(k.some(x => /ndi/i.test(x)) ? 'NDI plugin found' : 'NDI plugin not found'); setTimeout(() => setNdi(''), 3000); };
+  const openFile = async (f?: File) => { if (!f) return; const path = (window as any).remixFiles?.path?.(f) || (f as any).path; if (!path) { alert('Could not read the file path.'); return; } await obsCall('SetInputSettings', { inputName: input, inputSettings: { local_file: path, is_local_file: true }, overlay: true }); };
+  const border = prog === input ? '#e53935' : prev === input ? '#2f9e4f' : '#0d1014';
+  return <>
+    <div data-el={id + 'title'} className="bg-[#161a20] text-center text-[12px] tracking-wider text-[#cfd8e3] flex items-center justify-center" style={X(108, 354, 475, 36)}>{'DIGITAL PLAYER ' + n}</div>
+    <div data-el={id + 'frame'} className="bg-[#0c0d0f] border-2 overflow-hidden" style={{ ...X(108, 403, 475, 225), borderColor: border }}><div className="mx-auto h-full" style={{ width: '83.8%' }}><Thumb name={input} contain /></div></div>
+    <input ref={fileRef} type="file" accept="video/*,audio/*,.mkv,.mov,.mp4,.mp3,.wav" className="hidden" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; openFile(f); }} />
+    {ic('folder', '📂', 'Open a video or audio file into this player', () => fileRef.current?.click(), [33, 412, 40, 30])}
+    {ic('lock', lock ? '🔒' : '🔓', lock ? 'Locked: transport, seek, loop and volume are blocked. Click to unlock' : 'Lock this player', () => setLock(!lock), [36, 465, 28, 42], lock)}
+    {ic('spk', muted ? '🔇' : '🔊', 'Mute or unmute this player', async () => { await toggleMute(input); const m = await obsCall('GetInputMute', { inputName: input }); if (m.ok) setMuted(!!m.data.inputMuted); }, [33, 555, 40, 32])}
+    {ic('gear', '⚙', 'Player settings: speed', () => setGear(!gear), [22, 618, 44, 44], gear)}
+    {gear && <div className="absolute z-20 bg-[#1b2027] border border-[#3a4450] p-1 text-[10px] text-[#cfd8e3] flex items-center gap-1 shadow-lg" style={X(70, 560, 330, 40)}>Speed{[50, 100, 150, 200].map(v => <button key={v} onClick={() => { setSpd(v); setSettings({ speed_percent: v }); }} className={'px-1 border border-[#0d1014] ' + (spd === v ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c]')}>{v}%</button>)}<button onClick={() => setGear(false)} className="px-1">x</button></div>}
+    <input data-el={id + 'vol'} type="range" min={0} max={100} value={vol} title={'Volume ' + vol + '%'} disabled={lock} onChange={e => { const v = +e.target.value; setVol(v); obsCall('SetInputVolume', { inputName: input, inputVolumeMul: Math.pow(v / 100, 3) }); }} className="accent-[#aeb4bb]" style={{ ...X(596, 375, 12, 247), writingMode: 'vertical-lr', direction: 'rtl' } as React.CSSProperties} />
+    <div data-el={id + 'prog'} className={'bg-[#0e1013] border border-[#0d1014] rounded-full ' + (lock ? 'opacity-40' : 'cursor-pointer')} onPointerDown={seek} title="Click to seek" style={X(117, 655, 428, 14)}><div className="h-full rounded-full bg-gradient-to-r from-[#1f6fa8] to-[#3aa7c9]" style={{ width: (dur > 0 ? Math.min(100, pos / dur * 100) : 0) + '%' }} /></div>
+    <div data-el={id + 'trans'} className={'flex items-center ' + (lock ? 'pointer-events-none opacity-40' : '')} style={X(115, 696, 440, 38)}>{tbtn('|◀', () => act(input, 'PREVIOUS'), 'Previous')}{tbtn('◀◀', () => act(input, 'RESTART'), 'Restart')}{tbtn('▶', () => act(input, 'PLAY'), 'Play', state === 'playing')}{tbtn('❚❚', () => act(input, 'PAUSE'), 'Pause', state === 'paused')}{tbtn('▶▶', () => act(input, 'NEXT'), 'Next')}{tbtn('▶|', () => act(input, 'STOP'), 'Stop', state === 'stopped')}<button onClick={() => { const v = !loop; setLoop(v); setSettings({ looping: v }); }} className={'flex-1 text-[12px] ' + (loop ? 'text-[#e8821e]' : 'text-[#5d6978]')} title={'Loop ' + (loop ? 'on' : 'off') + ' (OBS looping setting)'}>⟳</button></div>
+    <div data-el={id + 'tc'} className="bg-[#0e1013] flex items-center justify-center font-mono text-[#3aa7c9] text-[15px]" style={X(108, 752, 475, 60)}>{ndi ? <span className="text-[10px] text-[#cfd8e3]">{ndi}</span> : ff(pos)}</div>
+    <button data-el={id + 'ndi'} onClick={checkNdi} title="Check whether OBS has the NDI plugin (NDI itself is not driven from here)" className="text-[9px] font-bold text-[#8fb3ff] bg-[#1c2a4a] border border-[#0d1014]" style={X(18, 765, 54, 30)}>NDI</button>
+  </>;
+}
+function GfxAbs({ n, o, img, ox }: { n: number; o: string; img: string; ox: number }) {
+  const { overlays, toggleOverlay } = useStore(); const [lock, setLock] = useState(false); const id = 'g' + n; const fileRef = useRef<HTMLInputElement>(null);
+  const X = (x: number, y: number, w: number, h: number) => MR(x + ox, y, w, h);
+  const input = n === 1 ? 'Media Sequencer' : 'Media Sequencer';
+  return <>
+    <div data-el={id + 'title'} className="bg-[#161a20] text-center text-[12px] tracking-wider text-[#cfd8e3] flex items-center justify-center" style={X(108, 52, 475, 35)}>{'GRAPHIC ' + n}</div>
+    <button data-el={id + 'frame'} onClick={() => { if (!lock) toggleOverlay(o); }} title={o + ' overlay (wired)'} className="bg-[#0c0d0f] border-2 overflow-hidden relative" style={{ ...X(108, 92, 475, 235), borderColor: overlays[o] ? '#e53935' : '#0d1014' }}><img src={img} className="mx-auto h-full object-cover" style={{ width: '87.6%' }} /><span className="absolute left-1 bottom-0 bg-black/70 text-[10px] px-1">{o}{overlays[o] ? ' ON' : ''}</span></button>
+    <input ref={fileRef} type="file" accept="image/*,video/*" className="hidden" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const path = (window as any).remixFiles?.path?.(f) || (f as any).path; if (path) await obsCall('SetInputSettings', { inputName: input, inputSettings: { local_file: path, is_local_file: true }, overlay: true }); }} />
+    <button data-el={id + 'folder'} title="Open a file into this graphic slot" onClick={() => fileRef.current?.click()} className="text-[13px] text-[#aeb4bb] hover:text-white" style={X(33, 100, 40, 32)}>📂</button>
+    <button data-el={id + 'lock'} title="Lock this slot (blocks clicks that toggle the overlay)" onClick={() => setLock(!lock)} className={'text-[13px] ' + (lock ? 'text-[#3aa7c9]' : 'text-[#aeb4bb] hover:text-white')} style={X(36, 168, 28, 40)}>{lock ? '🔒' : '🔓'}</button>
+  </>;
+}
 function Players({ v3 }: { v3?: boolean }) {
   return (
-    <div className={pnl + ' flex flex-col gap-1 p-1 min-h-0 w-full h-full'}>
-      <div className={bar + ' -m-1 mb-0'}>MEDIA PLAYERS</div>
-      <div className="flex gap-1.5 flex-[0.9] min-h-0"><Gfx n={1} o="Logo" img={STOCK_IMAGES[0]} /><Gfx n={2} o="Lower third" img={STOCK_IMAGES[1]} /></div>
-      <div className="flex gap-1.5 flex-[1.2] min-h-0"><Player n={1} input="Media Clip" v3={v3} /><Player n={2} input="Media Sequencer" v3={v3} /></div>
+    <div data-el="mpanel" className={pnl + ' relative w-full h-full min-h-0 overflow-hidden'}>
+      <div data-el="mhdr" className="bg-[#161a20] text-center text-[12px] tracking-wider text-[#cfd8e3] flex items-center justify-center" style={MR(15, 0, 1243, 30)}>MEDIA PLAYERS</div>
+      <GfxAbs n={1} o="Logo" img={STOCK_IMAGES[0]} ox={0} /><GfxAbs n={2} o="Lower third" img={STOCK_IMAGES[1]} ox={614} />
+      <PlayerAbs n={1} input="Media Clip" ox={0} /><PlayerAbs n={2} input="Media Sequencer" ox={614} />
     </div>
   );
 }
@@ -453,7 +497,7 @@ function buildL(sp: Sp, v3: boolean): Record<string, number[]> {
     rec: v3 ? [76.7, 3.8, 20, mb - 3.8] : [88.4, top, 11.4, mb - top],
     tabs: [x0, mb + 1.2, tabEnd - x0, rb - mb - 1.2],
     trans: [x0, rb, tw, rowH],
-    players: [x0 + tw + 0.5, rb, 99.8 - x0 - tw - 0.5, rowH],
+    players: [x0 + tw + 0.5, rb, Math.min(99.8 - x0 - tw - 0.5, rowH * 0.8438), rowH],
   };
 }
 const Box = ({ r, children }: { r: number[]; children: React.ReactNode }) => r[2] ? <div className="absolute min-w-0 min-h-0" style={{ left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' }}>{children}</div> : null;
