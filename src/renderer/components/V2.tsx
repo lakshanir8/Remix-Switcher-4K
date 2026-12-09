@@ -106,12 +106,11 @@ function Master() {
   const { faders, setVolume } = useStore(); const lv = useLevels(s => s.lv['Input 1'] || 0); const f = faders['Master'] ?? 1;
   return (
     <div className={pnl + ' w-full h-full flex flex-col items-center py-1 gap-1'}>
-      <span className="text-[11px] text-[#9fb0c4]">MASTER</span>
-      <div className="flex-1 min-h-0 flex gap-1">
-        <input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume('Master', +e.target.value)} className="accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 12 }} />
-        <div className="w-2 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
+      <span className="text-[10px] text-[#9fb0c4]">MASTER</span>
+      <div className="flex-1 min-h-0 flex items-stretch gap-[3px] px-0.5 max-w-full" data-testid="master-strip">
+        <div className="flex flex-col items-center min-h-0"><input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume('Master', +e.target.value)} aria-label="Master fader" className="flex-1 min-h-0 accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 12 }} /><span className="mt-0.5 text-[9px] text-[#7d8998]">FDR</span></div>
+        {(['L', 'R'] as const).map(ch => <div key={ch} className="flex flex-col items-center min-h-0"><div className="flex-1 min-h-0 w-2 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div><span className="mt-0.5 text-[10px] font-bold text-[#9fb0c4]">{ch}</span></div>)}
       </div>
-      <span className="text-[11px] text-[#9fb0c4]">L R</span>
       <div className="flex gap-0.5"><Ico c="🔈" t="Monitor out (unwired)" /></div>
     </div>
   );
