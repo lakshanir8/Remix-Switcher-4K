@@ -50,6 +50,7 @@ import {
 // ============================================================================
 
 import TopTools from './TopTools';
+import { PanelHost, PANEL_TITLE, PanelKind } from './PanelHost';
 import { drawStock, startMusic, setAudible, musicLevel, STOCK_IMAGES } from '../stock';
 type SourceId = 'input1' | 'input2' | 'input3' | 'input4' | 'mediaClip' | 'mediaSeq';
 
@@ -1819,6 +1820,36 @@ export default function App() {
                         <Volume2 size={12} className="text-[#f2ba36]" />
                         <span>Audio Mixer Settings...</span>
                       </button>
+                      <button
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setActiveModal('panel-inputs' as any);
+                        }}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
+                      >
+                        <Volume2 size={12} className="text-[#f2ba36]" />
+                        <span>Input Previews and Streams...</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setActiveModal('panel-replay' as any);
+                        }}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
+                      >
+                        <Volume2 size={12} className="text-[#f2ba36]" />
+                        <span>Instant Replay...</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setActiveModal('panel-fxseq' as any);
+                        }}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
+                      >
+                        <Volume2 size={12} className="text-[#f2ba36]" />
+                        <span>FX Sequencer...</span>
+                      </button>
                       <div className="my-1 border-t border-[#343b47]" />
                       <button
                         onClick={() => {
@@ -2961,7 +2992,7 @@ export default function App() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md bg-[#262c36] border border-[#12151a] rounded-[4px] shadow-[0_16px_48px_rgba(0,0,0,0.75)] overflow-hidden text-[#dce3ec]"
+            className={(String(activeModal).startsWith('panel-') ? 'w-full max-w-3xl ' : 'w-full max-w-md ') + 'bg-[#262c36] border border-[#12151a] rounded-[4px] shadow-[0_16px_48px_rgba(0,0,0,0.75)] overflow-hidden text-[#dce3ec]'}
           >
             {/* Modal Header */}
             <div className="h-8 bg-[#1d222a] border-b border-[#12151a] px-3 flex items-center justify-between">
@@ -2975,6 +3006,7 @@ export default function App() {
                 {activeModal === 'guide' && 'Quick Start Guide'}
                 {activeModal === 'license' && 'Licence'}
                 {activeModal === 'about' && 'About Remix Switcher'}
+                {String(activeModal).startsWith('panel-') && PANEL_TITLE[String(activeModal).slice(6) as PanelKind]}
               </span>
               <button
                 onClick={() => setActiveModal(null)}
@@ -2986,6 +3018,7 @@ export default function App() {
 
             {/* Modal Body */}
             <div className="p-4 space-y-3 text-[11px]">
+              {String(activeModal).startsWith('panel-') && <PanelHost kind={String(activeModal).slice(6) as PanelKind} />}
               {/* 1. RTMP Config */}
               {activeModal === 'rtmp' && (
                 <>
