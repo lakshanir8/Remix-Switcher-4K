@@ -1,0 +1,17 @@
+Notes (LiveX4 vs OBS function match task)
+Decisions
+- Push only version branches v0.3-react and v0.3-v2 with the Lakinstinct token; never main; no Actions without explicit yes.
+- Display DB: separate private repo (name proposed display-spec-db, not confirmed); every row keeps source and licence; no unlicensed projector data.
+- Helper plan: Rust, named pipe + per-session token, read-only.
+Open items
+- Popup screenshot for Devices button not captured.
+- Answers needed: PiBOX product name; repo name; helper only vs whole app; one Windows Actions run yes/no.
+- v0.3-v2 push needs Lakshan's go (HEAD d8fc5f7, not pushed).
+Links
+- https://pibox.in/video-capture-devices/
+- https://github.com/linuxhw/EDID
+- https://emersion.pages.freedesktop.org/libdisplay-info/
+- https://www.monitorpicks.com/data/
+- https://github.com/stoatworks-labs/pixel-peeker
+- https://github.com/obsproject/obs-websocket/discussions/893
+- https://help.elgato.com/hc/en-us/articles/360027961152-Elgato-Hardware-Drivers
