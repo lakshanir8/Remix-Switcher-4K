@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { STREAM_PRESETS, REC_FORMATS, DEFAULTS, FPS_OPTIONS, BITRATE_STEPS, BR_MIN, BR_MAX, advice, loadChoice, saveChoice, applyOutput } from '../obs/presets';
 
 // Topbar button: pick the streaming preset and the recording format. Shows short info and the source for each.
 export function OutputPresets({ btn }: { btn: string }) {
-  const [open, setOpen] = useState(false); const [c, setC] = useState(loadChoice()); const [msgs, setMsgs] = useState<string[]>([]); const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { const f = () => setOpen(true); window.addEventListener('remix-open-output', f); return () => window.removeEventListener('remix-open-output', f); }, []); const [c, setC] = useState(loadChoice()); const [msgs, setMsgs] = useState<string[]>([]); const [busy, setBusy] = useState(false);
   const sp = STREAM_PRESETS.find(p => p.id === c.stream)!; const rf = REC_FORMATS.find(f => f.id === c.rec)!;
   const apply = async () => { setBusy(true); saveChoice(c); setMsgs(await applyOutput(c)); setBusy(false); };
   const row = 'w-full text-left rounded border px-2 py-1.5 mb-1 text-[12px] ';

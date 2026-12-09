@@ -45,6 +45,9 @@ export function startMock(port = 4455, quiet = false) {
         case 'GetVideoSettings': out = { fpsNumerator: 30, fpsDenominator: 1, baseWidth: 1920, baseHeight: 1080, outputWidth: 1920, outputHeight: 1080 }; break;
         case 'SetVideoSettings': break;
         case 'GetSceneList': out = { currentProgramSceneName: st.prog, currentPreviewSceneName: st.prev, scenes: SCENES.map((s, i) => ({ sceneName: s, sceneIndex: i })) }; break;
+        case 'CreateSceneItem': { const id = nid++; (items[r.sceneName] ??= []).push({ sourceName: r.sourceName, inputKind: 'scene', sceneItemId: id, sceneItemEnabled: true }); out = { sceneItemId: id }; break; }
+        case 'SetSceneItemTransform': break;
+        case 'GetSpecialInputs': out = { desktop1: 'Desktop Audio', mic1: null }; break;
         case 'GetStudioModeEnabled': out = { studioModeEnabled: true }; break;
         case 'GetSceneTransitionList': out = { currentSceneTransitionName: st.trans, transitions: TRANSITIONS.map(n => ({ transitionName: n })) }; break;
         case 'SetCurrentPreviewScene': st.prev = r.sceneName; all('CurrentPreviewSceneChanged', { sceneName: st.prev }); break;

@@ -8,6 +8,7 @@ import TopTools from './TopTools';
 import { InputsTab } from './InputsTab';
 import { ReplayTab } from './ReplayTab';
 import { FxSequencer } from './FxSequencer';
+import { applyLayout, LAYOUTS } from '../obs/layouts';
 import logo from '../assets/logo-c.svg';
 
 // V2 (classic 4-bus layout) and V3 (gallery + other-controls layout). UI test variants.
@@ -72,7 +73,7 @@ function Gallery({ v3 }: { v3?: boolean }) {
       <div className="flex-1 min-h-0 flex">
         <div className="w-[88px] shrink-0 border-r border-[#0d1014] flex flex-col gap-0.5 p-1 text-[12px]">
           <div className="flex gap-1 pb-1"><Ico c="📂" t="unwired" /><Ico c="⚙" t="unwired" /></div>
-          {lists.map(l => <button key={l} onClick={() => setList(l)} title="Preset lists are unwired" className={'text-left px-1.5 py-0.5 ' + (list === l ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{l}</button>)}
+          {lists.map(l => <button key={l} onClick={() => { setList(l); if (LAYOUTS[l]) applyLayout(l).then(setGmsg); }} title={LAYOUTS[l] ? 'Builds this layout in scene PIP and puts it on Preview' : ''} className={'text-left px-1.5 py-0.5 ' + (list === l ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{l}</button>)}
         </div>
         <div className="flex-1 min-w-0 min-h-0 overflow-auto p-1.5 grid gap-1.5 content-start bg-[#181c22]" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
           {(tab === 'Transition' && !v3 && list !== 'Stingers') && shown.map((t) => <div key={t.code} className="aspect-[1.4] relative" onContextMenu={e => { e.preventDefault(); toggleFav(t.code); }}>{fav.includes(t.code) && <span className="absolute right-1 top-0.5 text-[13px] text-[#f2ba36] pointer-events-none z-10">★</span>}<TransTile i={tiles.findIndex(x => x.code === t.code)} code={t.code} on={t.on} label={t.label} pick={t.go} /></div>)}
@@ -154,7 +155,7 @@ function RecPanel({ v3 }: { v3?: boolean }) {
     <div className={pnl + ' flex flex-col min-h-0 w-full h-full'}>
       {v3 && <div className={bar}>RECORDER</div>}
       <div className="flex items-center shrink-0 bg-[#1a1f26] border-b border-[#0d1014]">
-        <Tabs list={v3 ? ['RECORDER', 'LIVE STREAMER'] : ['REC', 'STREAM']} cur={tab} set={setTab} cls="flex-1 !border-b-0" /><Ico c="▶" t="YouTube target (unwired)" /><Ico c="⚙" t="Output settings (unwired)" />
+        <Tabs list={v3 ? ['RECORDER', 'LIVE STREAMER'] : ['REC', 'STREAM']} cur={tab} set={setTab} cls="flex-1 !border-b-0" /><Ico c="▶" t="Stream settings: address, key, platform presets" f={() => window.dispatchEvent(new Event('remix-open-stream'))} /><Ico c="⚙" t="Output settings" f={() => window.dispatchEvent(new Event('remix-open-output'))} />
       </div>
       <div className="flex-1 min-h-0 flex flex-col gap-1.5 p-2">
         <div className="text-center font-mono text-[#e53935] bg-[#0e1013] border border-[#0d1014] py-1 leading-none" style={{ fontSize: 34 }}>{hhmmss(live ? ssec : sec)}</div>
@@ -188,15 +189,15 @@ function Strip({ x }: { x: typeof STR[0] }) {
         <div className="w-1.5 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
       </div>
       <div className="shrink-0 text-center text-[12px] bg-[#0e1013] border border-[#0d1014] text-[#e6ebf2]">{dbOf(f)}</div>
-      <Chk on={on} set={v => { setOn(v); if (!x.master) setAudio(x.inp, !v, f, 0); }} label="ON" />
-      {x.master ? <button className="text-[11px] bg-[#2b323c] border border-[#0d1014] py-0.5 hover:bg-[#363f4b]" title="Reset all faders (wired)" onClick={() => STR.forEach(z => setVolume(z.inp, 1))}>RESET ALL</button> : <Chk on={fade} set={setFade} label="FADE" />}
+      <Chk on={on} set={async v => { setOn(v); if (x.master) return; if (fade) { if (v) { await setAudio(x.inp, false, 0, 0); for (let i = 1; i <= 10; i++) { setVolume(x.inp, f * i / 10); await new Promise(r => setTimeout(r, 100)); } } else { for (let i = 9; i >= 0; i--) { setVolume(x.inp, f * i / 10); await new Promise(r => setTimeout(r, 100)); } setAudio(x.inp, true, f, 0); setVolume(x.inp, f); } } else setAudio(x.inp, !v, f, 0); }} label="ON" />
+      {x.master ? <button className="text-[11px] bg-[#2b323c] border border-[#0d1014] py-0.5 hover:bg-[#363f4b]" title="Reset: every fader to 0 dB, every input unmuted" onClick={() => STR.forEach(z => { setVolume(z.inp, 1); if (!z.master) obsCall('SetInputMute', { inputName: z.inp, inputMuted: false }); })}>RESET ALL</button> : <Chk on={fade} set={setFade} label="FADE" />}
     </div>
   );
 }
 function Others({ v3 }: { v3?: boolean }) {
   const { overlays, toggleOverlay, prog, prev, preview, program, rec, recT0, trans, setTrans, mix, res } = useStore();
   const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
-  const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow(); const [page, setPage] = useState(2);
+  const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow(); const [page, setPage] = useState(2); const [fadedOut, setFadedOut] = useState(false); const faders = useStore(s => s.faders); const setVolume = useStore(s => s.setVolume);
   const [caps, setCaps] = useState<string[]>([]); const [sel, setSel] = useState(0); const [jobs, setJobs] = useState<string[]>([]); const [inSrc, setInSrc] = useState('PGM'); const [free, setFree] = useState('n/a');
   useEffect(() => { (navigator as any).storage?.estimate?.().then((e: any) => e && setFree(Math.round((e.quota - e.usage) / 1048576) + ' MB')).catch(() => {}); }, []);
   const capture = async () => { const d = await grab(inSrc === 'PGM' ? prog : SRC[+inSrc - 1] || prog); if (d) { setCaps(c => { const n = [d, ...c].slice(0, 15); return n; }); setSel(0); } };
@@ -208,7 +209,7 @@ function Others({ v3 }: { v3?: boolean }) {
       {v3 && <div className={bar}>OTHER CONTROLS</div>}
       <Tabs list={TABS} cur={tab} set={t => t !== '3D TEXT' && setTab(t)} />
       <div className="flex-1 min-h-0 p-1.5 overflow-hidden">
-        {tab === 'AUDIO MIXER' && <div className="h-full flex flex-col gap-1"><div className="flex-1 min-h-0 flex gap-1">{STR.map(x => <Strip key={x.l} x={x} />)}</div><div className="flex items-center gap-2 shrink-0 text-[12px]"><Ico c="◀" f={() => setPage(Math.max(1, page - 1))} /><span className="bg-[#0e1013] border border-[#0d1014] px-3">{page}</span><Ico c="▶" f={() => setPage(page + 1)} /><button className="px-5 py-0.5 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Fade (unwired)">FADE</button></div></div>}
+        {tab === 'AUDIO MIXER' && <div className="h-full flex flex-col gap-1"><div className="flex-1 min-h-0 flex gap-1">{STR.map(x => <Strip key={x.l} x={x} />)}</div><div className="flex items-center gap-2 shrink-0 text-[12px]"><Ico c="◀" f={() => setPage(Math.max(1, page - 1))} /><span className="bg-[#0e1013] border border-[#0d1014] px-3">{page}</span><Ico c="▶" f={() => setPage(page + 1)} /><button className="px-5 py-0.5 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Fade all inputs out, press again to fade back in" onClick={async () => { const ins = STR.filter(z => !z.master); const down = !fadedOut; setFadedOut(down); for (let i = 1; i <= 10; i++) { ins.forEach(z => setVolume(z.inp, down ? (faders[z.inp] ?? 1) * (10 - i) / 10 : (faders[z.inp] ?? 1) * i / 10)); await new Promise(r => setTimeout(r, 100)); } }}>FADE</button></div></div>}
         {(tab === 'MS 1' || tab === 'MS 2') && (() => { const n = tab === 'MS 1' ? 'Input 3' : 'Input 4'; return <div className="h-full flex gap-3 items-center"><div className="h-full aspect-video overflow-hidden border border-[#0d1014]"><Thumb name={n} /></div><div className="flex flex-col gap-1.5 w-40"><b className="text-[13px]">{n}</b><button className={key + ' !h-7'} onClick={() => preview(n)}>TO PREVIEW</button><button className={key + ' !h-7'} onClick={() => program(n)}>TO PROGRAM</button></div></div>; })()}
         {tab === 'LOGO' && ovl('Logo')}{tab === 'TICKER' && ovl('Ticker')}
         {tab === 'INPUT PREVIEWS' && <InputsTab names={[...INPUTS]} prog={prog} prev={prev} preview={preview} Fallback={Thumb} />}{tab === 'MULTIVIEWER' && <div className="h-full grid grid-cols-3 gap-1">{SRC.map(n => <button key={n} onClick={() => preview(n)} className={'relative overflow-hidden border-2 ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#2f9e4f]' : 'border-[#0d1014]')}><Thumb name={n} /><span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{n}</span></button>)}</div>}
@@ -317,7 +318,7 @@ function TransCtl({ v3 }: { v3?: boolean }) {
         <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={key} onClick={() => { setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => setDve(!dve)} title="DVE toggle (unwired effect)" className={'rounded-[3px] border border-[#0d1014] text-[13px] font-bold ' + (dve ? 'bg-gradient-to-b from-[#5fd0ee] to-[#1f8fb5] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>DVE</button></div>
         <div className="grid grid-cols-2 gap-1.5"><div>{sm('RATE')}{rb}</div><div>{sm('RATE')}{rb}</div></div>
         <div className="text-[11px] text-[#cfd8e3] mt-3">DIRECTION</div>
-        <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => setDir(i)} title="Direction (unwired)" className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<span className="text-[#9fb0c4] text-[12px] ml-1">↑↓</span></div>
+        <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => { setDir(i); if (i < 2) obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: i === 0 ? 'left' : 'right' }, overlay: true }); }} title={i < 2 ? 'Direction for Swipe/Slide (OBS setting)' : 'Alternate (not wired)'} className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<button className="text-[#9fb0c4] text-[12px] ml-1 hover:text-white" title="Up/down direction for Swipe/Slide (click to toggle)" onClick={() => { const u = localStorage.getItem('remix-vdir') !== 'up'; localStorage.setItem('remix-vdir', u ? 'up' : 'down'); obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: u ? 'up' : 'down' }, overlay: true }); }}>↑↓</button></div>
         <div className="grid grid-cols-2 gap-1.5 h-[34px] mt-2"><button className={key} onClick={cut}>CUT</button><button className={key} onClick={mix}>AUTO</button></div>
       </div>
       <Lever v3={v3} />
@@ -368,7 +369,7 @@ function Players({ v3 }: { v3?: boolean }) {
 function Menu() {
   const [open, setOpen] = useState('');
   const setUi = (v: string) => { if (v === 'v1') localStorage.removeItem('remix-ui'); else localStorage.setItem('remix-ui', v); const u = new URL(location.href); u.searchParams.delete('ui'); location.href = u.toString(); };
-  const items: Record<string, [string, (() => void) | null][]> = { File: [['New project (unwired)', null], ['Open (use Project button)', null]], Application: [['Quit (unwired)', null]], Settings: [['Output settings (unwired)', null]], Windows: [['Classic layout (V1)', () => setUi('v1')], ['Layout V2', () => setUi('v2')], ['Layout V3', () => setUi('v3')]], Help: [['About (unwired)', null]] };
+  const items: Record<string, [string, (() => void) | null][]> = { File: [['New project (clears saved Remix lists)', () => { if (confirm('Clear saved sequences, favourites, stinger paths and presets? Stream keys are kept.')) { Object.keys(localStorage).filter(k => k.startsWith('remix-') && k !== 'remix-ui').forEach(k => localStorage.removeItem(k)); location.reload(); } }], ['Open (use Project button)', null]], Application: [['Quit', () => window.close()]], Settings: [['Output settings', () => window.dispatchEvent(new Event('remix-open-output'))], ['Stream settings', () => window.dispatchEvent(new Event('remix-open-stream'))]], Windows: [['Classic layout (V1)', () => setUi('v1')], ['Layout V2', () => setUi('v2')], ['Layout V3', () => setUi('v3')]], Help: [['About', () => alert('Remix Switcher, test build. Drives OBS over obs-websocket. Not tested on real OBS or Windows yet.')]] };
   return (
     <div className="flex items-center text-[13px] relative">
       {Object.keys(items).map(m => <div key={m} className="relative"><button onClick={() => setOpen(open === m ? '' : m)} className={'px-2.5 py-0.5 ' + (open === m ? 'bg-[#3a4350]' : 'hover:bg-[#2f3742]')}>{m}</button>

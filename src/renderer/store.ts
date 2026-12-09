@@ -118,7 +118,8 @@ export const useStore = create<S>((set, get) => ({
   toggleRec: () => { if (get().rec) watcher.markUserStop('rec'); q(get().rec ? 'StopRecord' : 'StartRecord'); },
   togglePause: () => { const p = get().paused; q(p ? 'ResumeRecord' : 'PauseRecord').then(() => set({ paused: !p })); },
   toggleStream: () => { if (get().stream) watcher.markUserStop('stream'); q(get().stream ? 'StopStream' : 'StartStream'); },
-  setVolume: (input, f) => { set(s => ({ faders: { ...s.faders, [input]: f } })); q('SetInputVolume', { inputName: input, inputVolumeDb: dbOf(f) }); },
+  // 'Master' is not an OBS input: it means OBS's Desktop Audio (global audio device 1), found with GetSpecialInputs.
+  setVolume: (input, f) => { set(s => ({ faders: { ...s.faders, [input]: f } })); (input === 'Master' ? masterName() : Promise.resolve(input)).then(n => n && q('SetInputVolume', { inputName: n, inputVolumeDb: dbOf(f) })); },
   // Mute and level in one call. gainDb (0 to 24) is added to the fader level and capped at OBS's +26 dB limit.
   setAudio: (input, mute, f, gainDb) => { q('SetInputMute', { inputName: input, inputMuted: mute }); q('SetInputVolume', { inputName: input, inputVolumeDb: Math.min(26, dbOf(f) + gainDb) }); },
   toggleOverlay: async n => { const on = !get().overlays[n]; set(s => ({ overlays: { ...s.overlays, [n]: on } }));
@@ -137,6 +138,8 @@ export const grab = async (sourceName: string): Promise<string | undefined> => {
 
 // Plain OBS request for tools that need the real answer or error (pre-flight, scripts).
 const watcher = makeWatcher(() => ({ stream: useStore.getState().stream, rec: useStore.getState().rec }), (t: string) => q(t));
+let masterCache: string | undefined;
+const masterName = async (): Promise<string | undefined> => { if (masterCache) return masterCache; const r = await obsCall('GetSpecialInputs'); masterCache = r.ok ? (r.data.desktop1 || undefined) : undefined; return masterCache; };
 export const obsCall = async (type: string, data: object = {}): Promise<{ ok: true; data: any } | { ok: false; err: string }> => {
   if (!client) return { ok: false, err: 'offline' };
   try { return { ok: true, data: await Promise.race([client.request(type, data), new Promise((_, rej) => setTimeout(() => rej(new Error('OBS did not answer ' + type + ' in 6 s')), 6000))]) }; } catch (e) { return { ok: false, err: String(e) }; }
