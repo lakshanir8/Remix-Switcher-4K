@@ -369,7 +369,7 @@ function Players({ v3 }: { v3?: boolean }) {
 function Menu() {
   const [open, setOpen] = useState('');
   const setUi = (v: string) => { localStorage.setItem('remix-ui', v); const u = new URL(location.href); u.searchParams.delete('ui'); location.href = u.toString(); };
-  const items: Record<string, [string, (() => void) | null][]> = { File: [['New project (clears saved Remix lists)', () => { if (confirm('Clear saved sequences, favourites, stinger paths and presets? Stream keys are kept.')) { Object.keys(localStorage).filter(k => k.startsWith('remix-') && k !== 'remix-ui').forEach(k => localStorage.removeItem(k)); location.reload(); } }], ['Open (use Project button)', null]], Application: [['Quit', () => window.close()]], Settings: [['Output settings', () => window.dispatchEvent(new Event('remix-open-output'))], ['Stream settings', () => window.dispatchEvent(new Event('remix-open-stream'))],['Touch mode (big buttons, on/off)', () => { const on = !document.documentElement.classList.contains('touch'); document.documentElement.classList.toggle('touch', on); localStorage.setItem('remix-touch', on ? '1' : '0'); }]], Windows: [['Classic layout (V1)', () => setUi('v1')], ['Layout V2', () => setUi('v2')], ['Layout V3', () => setUi('v3')]], Help: [['About', () => alert('Remix Switcher, test build. Drives OBS over obs-websocket. Not tested on real OBS or Windows yet.')]] };
+  const items: Record<string, [string, (() => void) | null][]> = { File: [['New project (clears saved Remix lists)', () => { if (confirm('Clear saved sequences, favourites, stinger paths and presets? Stream keys are kept.')) { Object.keys(localStorage).filter(k => k.startsWith('remix-') && k !== 'remix-ui').forEach(k => localStorage.removeItem(k)); location.reload(); } }], ['Open (use Project button)', null]], Application: [['Quit', () => window.close()]], Settings: [['Output settings', () => window.dispatchEvent(new Event('remix-open-output'))], ['Stream settings', () => window.dispatchEvent(new Event('remix-open-stream'))],['Touch mode (big buttons, on/off)', () => { const on = !document.documentElement.classList.contains('touch'); document.documentElement.classList.toggle('touch', on); localStorage.setItem('remix-touch', on ? '1' : '0'); }]], Windows: [['Unlock / lock layout (drag the blue lines)', () => window.dispatchEvent(new Event('remix-layout-toggle'))], ['Reset layout sizes', () => window.dispatchEvent(new Event('remix-layout-reset'))], ['Classic layout (V1)', () => setUi('v1')], ['Layout V2', () => setUi('v2')], ['Layout V3', () => setUi('v3')]], Help: [['About', () => alert('Remix Switcher, test build. Drives OBS over obs-websocket. Not tested on real OBS or Windows yet.')]] };
   return (
     <div className="flex items-center text-[13px] relative">
       {Object.keys(items).map(m => <div key={m} className="relative"><button onClick={() => setOpen(open === m ? '' : m)} className={'px-2.5 py-0.5 ' + (open === m ? 'bg-[#3a4350]' : 'hover:bg-[#2f3742]')}>{m}</button>
@@ -378,13 +378,40 @@ function Menu() {
   );
 }
 
-// Block boxes in % of the window: [x, y, w, h], measured from the two reference screens.
-const L2: Record<string, number[]> = { browser: [0.6, 3.2, 45.7, 68.5], mon: [48.2, 3.2, 35.1, 41], master: [84.6, 3.2, 3.4, 41], rec: [88.4, 3.2, 11.4, 41], tabs: [47.1, 45.5, 41.1, 26.2], bus: [0.3, 73.4, 56.7, 26.4], trans: [57.2, 73.4, 23, 26.4], players: [80.8, 73.4, 19, 26.4] };
-const L3: Record<string, number[]> = { browser: [0.2, 3.2, 36.7, 61], mon: [37.7, 3.2, 38.2, 35.2], master: [0, 0, 0, 0], rec: [76.7, 3.8, 20, 34.6], tabs: [37.5, 39.6, 58.8, 25.2], bus: [0.1, 65.4, 39.1, 34.6], trans: [39.8, 65.4, 28.8, 34.6], players: [70.2, 65.4, 26.5, 34.6] };
+// Block boxes in % of the window: [x, y, w, h]. Built from four draggable split lines (saved per layout):
+// bx = right edge of the left column, tb = Media/Transitions bottom (Bus panel starts below it), mb = Monitors bottom (tabs start below it), rb = top of the bottom row.
+type Sp = { bx: number; tb: number; mb: number; rb: number };
+const SPLIT0: Record<string, Sp> = { v2: { bx: 36, tb: 50, mb: 44.3, rb: 72 }, v3: { bx: 36.7, tb: 45, mb: 38.4, rb: 65.4 } };
+const SPLIT_LIMITS = { bx: [20, 55], tb: [20, 85], mb: [25, 80], rb: [45, 90] } as const;
+const loadSp = (k: string): Sp => { try { const o = JSON.parse(localStorage.getItem('remix-split-' + k) || '{}'); const d = SPLIT0[k]; const r: any = {}; for (const n of ['bx', 'tb', 'mb', 'rb'] as const) r[n] = typeof o[n] === 'number' ? Math.min(SPLIT_LIMITS[n][1], Math.max(SPLIT_LIMITS[n][0], o[n])) : d[n]; return r; } catch { return SPLIT0[k]; } };
+function buildL(sp: Sp, v3: boolean): Record<string, number[]> {
+  const x0 = sp.bx + 1.3; const top = v3 ? 3.2 : 3.2; const monEnd = v3 ? 76.4 : 84.3; const tabEnd = v3 ? 96.3 : 88.2;
+  const rowH = 100 - sp.rb - 0.2; const mb = Math.max(sp.mb, top + 15); const rb = Math.max(sp.rb, mb + 12);
+  const tw = (99.8 - x0) * 0.55;
+  return {
+    browser: [0.4, top, sp.bx - 0.4, Math.max(10, sp.tb - top)],
+    bus: [0.3, sp.tb + 1.3, sp.bx - 0.3, Math.max(10, 99.8 - sp.tb - 1.3)],
+    mon: [x0, top, monEnd - x0, mb - top],
+    master: v3 ? [0, 0, 0, 0] : [84.6, top, 3.4, mb - top],
+    rec: v3 ? [76.7, 3.8, 20, mb - 3.8] : [88.4, top, 11.4, mb - top],
+    tabs: [x0, mb + 1.2, tabEnd - x0, rb - mb - 1.2],
+    trans: [x0, rb, tw, rowH],
+    players: [x0 + tw + 0.5, rb, 99.8 - x0 - tw - 0.5, rowH],
+  };
+}
 const Box = ({ r, children }: { r: number[]; children: React.ReactNode }) => r[2] ? <div className="absolute min-w-0 min-h-0" style={{ left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' }}>{children}</div> : null;
+// Thin draggable line between panels. Drag to resize, double-click to reset. Positions are saved.
+function Splitter({ show, axis, at, from, len, k, onMove, onReset, label }: { show: boolean; axis: 'x' | 'y'; at: number; from: number; len: number; k: number; onMove: (v: number) => void; onReset: () => void; label: string }) {
+  const down = (e: React.PointerEvent) => { e.preventDefault(); const el = e.currentTarget as HTMLElement; el.setPointerCapture(e.pointerId); const stage = el.parentElement!.getBoundingClientRect(); const mv = (ev: PointerEvent) => onMove(axis === 'x' ? ((ev.clientX - stage.left) / (1920 * k)) * 100 : ((ev.clientY - stage.top) / (1080 * k)) * 100); const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); };
+  const st: React.CSSProperties = axis === 'x' ? { left: `calc(${at}% - 4px)`, top: from + '%', width: 8, height: len + '%', cursor: 'col-resize' } : { top: `calc(${at}% - 4px)`, left: from + '%', height: 8, width: len + '%', cursor: 'row-resize' };
+  return <div role="separator" aria-label={label} title={label + ' (drag; double-click resets)'} onPointerDown={down} onDoubleClick={onReset} className={'absolute z-20 ' + (show ? 'bg-[#3aa7c9]/45 hover:bg-[#3aa7c9]/80' : 'hidden')} style={st} data-testid={'split-' + label.split(' ')[0]} />;
+}
 
 export default function V2({ v3 }: { v3?: boolean }) {
-  const s = useStore(); const L = v3 ? L3 : L2;
+  const s = useStore(); const key = v3 ? 'v3' : 'v2'; const [sp, setSp] = useState<Sp>(() => loadSp(key)); const L = buildL(sp, !!v3);
+  const [unlocked, setUnlocked] = useState(localStorage.getItem('remix-layout-unlocked') === '1');
+  useEffect(() => { const t = () => setUnlocked(u => { localStorage.setItem('remix-layout-unlocked', u ? '0' : '1'); return !u; }); const r = () => { localStorage.removeItem('remix-split-' + key); setSp(SPLIT0[key]); }; window.addEventListener('remix-layout-toggle', t); window.addEventListener('remix-layout-reset', r); return () => { window.removeEventListener('remix-layout-toggle', t); window.removeEventListener('remix-layout-reset', r); }; }, [key]);
+  const setS = (p: Partial<Sp>) => setSp(o => { const n = { ...o, ...p }; for (const q of ['bx', 'tb', 'mb', 'rb'] as const) n[q] = Math.min(SPLIT_LIMITS[q][1], Math.max(SPLIT_LIMITS[q][0], n[q])); localStorage.setItem('remix-split-' + key, JSON.stringify(n)); return n; });
   const project = { get: () => ({ trans: s.trans, rate: s.rate, faders: s.faders }), set: (p: any) => { if (!p || typeof p !== 'object') return 'Not a project file'; if (p.trans) s.setTrans(p.trans); if (p.rate) s.setRate(p.rate); if (p.faders) for (const k in p.faders) s.setVolume(k, p.faders[k]); return null; } };
   const n = useNow(s.rec || s.stream);
   const [win, setWin] = useState({ w: innerWidth, h: innerHeight }); useEffect(() => { const f = () => setWin(o => o.w === innerWidth && o.h === innerHeight ? o : { w: innerWidth, h: innerHeight }); addEventListener('resize', f); const t = setInterval(f, 400); return () => { removeEventListener('resize', f); clearInterval(t); }; }, []);
@@ -394,7 +421,7 @@ export default function V2({ v3 }: { v3?: boolean }) {
       <header className="absolute left-0 top-0 right-0 h-[3.1%] bg-gradient-to-b from-[#323945] to-[#262c35] shadow-[0_2px_6px_rgba(0,0,0,.5)] flex items-center gap-2 px-2 text-[12px]">
         <img src={logo} className="h-5" /><Menu />
         <TopTools project={project as any} recSeconds={s.rec ? Math.floor((n - s.recT0) / 1000) : 0} streamSeconds={s.stream ? Math.floor((n - s.streamT0) / 1000) : 0} isRecording={s.rec} isStreaming={s.stream} />
-        <span className="flex-1" /><span className="text-[#9fb0c4] whitespace-nowrap">Remix Switcher {v3 ? 'V3' : 'V2'} | {s.res} {s.vertical ? '9:16' : '16:9'}</span>
+        <span className="flex-1" />{unlocked && <span className="text-[#3aa7c9] whitespace-nowrap" data-testid="unlocked-badge">LAYOUT UNLOCKED: drag the blue lines</span>}<span className="text-[#9fb0c4] whitespace-nowrap">Remix Switcher {v3 ? 'V3' : 'V2'} | {s.res} {s.vertical ? '9:16' : '16:9'}</span>
       </header>
       <Box r={L.browser}><Gallery v3={v3} /></Box>
       <Box r={L.mon}><Monitors v3={v3} /></Box>
@@ -404,6 +431,10 @@ export default function V2({ v3 }: { v3?: boolean }) {
       <Box r={L.bus}><Bus v3={v3} /></Box>
       <Box r={L.trans}><TransCtl v3={v3} /></Box>
       <Box r={L.players}><Players v3={v3} /></Box>
+      <Splitter show={unlocked} axis="x" at={sp.bx + 0.65} from={3.2} len={96} k={k} onMove={v => setS({ bx: v - 0.65 })} onReset={() => setS({ bx: SPLIT0[key].bx })} label="Left column width" />
+      <Splitter show={unlocked} axis="y" at={sp.tb + 0.65} from={0} len={sp.bx} k={k} onMove={v => setS({ tb: v - 0.65 })} onReset={() => setS({ tb: SPLIT0[key].tb })} label="Media panel height" />
+      <Splitter show={unlocked} axis="y" at={Math.max(sp.mb, 18) + 0.6} from={sp.bx + 1.3} len={98.7 - sp.bx} k={k} onMove={v => setS({ mb: v - 0.6 })} onReset={() => setS({ mb: SPLIT0[key].mb })} label="Monitors height" />
+      <Splitter show={unlocked} axis="y" at={Math.max(sp.rb, sp.mb + 12) - 0.1} from={sp.bx + 1.3} len={98.7 - sp.bx} k={k} onMove={v => setS({ rb: v + 0.1 })} onReset={() => setS({ rb: SPLIT0[key].rb })} label="Bottom row height" />
     </div></div>
   );
 }
