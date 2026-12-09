@@ -1,50 +1,63 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
-import { COL } from '../preflight';
 import { codeFor } from '../errors';
 
-// Startup check. Progress is real: finished checks / planned checks. Plain-language results with a fix button where one exists.
-const WORD = { ok: 'Passed', warn: 'Check', block: 'Failed', run: 'Running' } as const;
+// Startup screen. Calm, one column, thin progress. Progress is real: finished checks / planned checks.
+const FONT = '-apple-system, "SF Pro Display", "Segoe UI Variable", "Segoe UI", Inter, system-ui, sans-serif';
+const TONE = { ok: '#5ec27a', warn: '#e8b04a', block: '#f0645a', run: '#7f8b99' } as const;
+const Dot = ({ s }: { s: keyof typeof TONE }) => s === 'run'
+  ? <span className="inline-block h-[14px] w-[14px] animate-spin rounded-full border-2 border-[#3a4552] border-t-[#9fb4c9]" />
+  : <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="7" fill="none" stroke={TONE[s]} strokeWidth="1.4" />{s === 'ok' ? <path d="M4.8 8.3l2.2 2.2 4.2-4.4" fill="none" stroke={TONE[s]} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /> : <path d="M8 4.6v4.2M8 11v.2" stroke={TONE[s]} strokeWidth="1.6" strokeLinecap="round" />}</svg>;
 export function BootScreen() {
   const { boot, openApp, start, fixStep } = useStore();
   const [auto, setAuto] = useState(() => localStorage.getItem('remix-auto-open') !== '0');
   const [count, setCount] = useState<number | null>(null);
   const [open, setOpen] = useState<Record<number, boolean>>({});
-  useEffect(() => { if (boot.phase === 'running') { setOpen({}); return; } const o: Record<number, boolean> = {}; boot.steps.forEach((s, i) => { if (s.status === 'warn' || s.status === 'block') o[i] = true; }); setOpen(o); }, [boot.phase]);
+  const [all, setAll] = useState(false);
+  useEffect(() => { if (boot.phase === 'running') { setOpen({}); setAll(false); return; } const o: Record<number, boolean> = {}; boot.steps.forEach((s, i) => { if (s.status === 'warn' || s.status === 'block') o[i] = true; }); setOpen(o); }, [boot.phase]);
   useEffect(() => { if (boot.phase === 'ready' && auto) { setCount(3); } else setCount(null); }, [boot.phase, auto]);
   useEffect(() => { if (count === null) return; if (count <= 0) { openApp(); return; } const t = setTimeout(() => setCount(count - 1), 1000); return () => clearTimeout(t); }, [count, openApp]);
-  useEffect(() => { const el = document.getElementById('boot-list'); if (el) el.scrollTop = el.scrollHeight; }, [boot.steps]);
   if (boot.phase === 'idle') return null;
   const cur = [...boot.steps].reverse().find(s => s.status === 'run');
   const n = (l: string) => boot.steps.filter(s => s.status === l).length;
-  const head = boot.phase === 'running' ? 'Checking your setup' : boot.phase === 'ready' ? (n('warn') ? 'Ready, with notes' : 'Ready to go') : 'Needs attention before you go live';
-  const hc = boot.phase === 'ready' ? (n('warn') ? COL.warn : COL.ok) : boot.phase === 'blocked' ? COL.block : '#8fb4d8';
+  const running = boot.phase === 'running'; const bad = n('warn') + n('block');
+  const head = running ? 'Getting ready' : boot.phase === 'ready' ? (bad ? 'Ready, with notes' : 'Ready') : 'Needs attention';
+  const sub = running ? (cur ? cur.label : 'Starting') : bad ? `${bad} item${bad > 1 ? 's' : ''} to look at. ${n('ok')} checks passed.` : `All ${n('ok')} checks passed.`;
+  const accent = boot.phase === 'blocked' ? TONE.block : bad ? TONE.warn : running ? '#9fb4c9' : TONE.ok;
+  const shown = boot.steps.map((s, i) => ({ s, i })).filter(({ s }) => all || running || s.status === 'warn' || s.status === 'block' || s.status === 'run');
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80" role="status" aria-live="polite" data-testid="bootscreen">
-      <div className="w-[620px] max-w-[94vw] rounded-[10px] border border-[#2a3542] bg-[#11171e] shadow-[0_18px_60px_rgba(0,0,0,0.75)] p-5 text-[13px] text-[#dce3ec]">
-        <div className="flex items-center gap-3">
-          <span className="inline-block h-3 w-3 rounded-full" style={{ background: hc, boxShadow: `0 0 10px ${hc}` }} />
-          <div className="flex-1"><div className="text-[16px] font-semibold">{head}</div>
-            <div className="text-[12px] text-[#8da0b5]">{boot.phase === 'running' ? (cur ? cur.label + (cur.info ? ': ' + cur.info : '') : 'Working...') : `${n('ok')} passed, ${n('warn')} to check, ${n('block')} failed`}</div></div>
-          <div className="text-[12px] tabular-nums text-[#8da0b5]">{boot.pct}%</div>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center" role="status" aria-live="polite" data-testid="bootscreen"
+      style={{ fontFamily: FONT, background: 'radial-gradient(1200px 700px at 50% 30%, #1a222c 0%, #0b0f14 70%)', color: '#e9eef4' }}>
+      <div className="w-[560px] max-w-[92vw]">
+        <div className="text-[12px] uppercase tracking-[0.22em] text-[#7f8b99]">Remix Switcher</div>
+        <h1 className="mt-3 text-[40px] font-semibold leading-[1.1] tracking-[-0.02em]">{head}</h1>
+        <p className="mt-2 min-h-[24px] text-[16px] text-[#9aa7b6]">{sub}</p>
+        <div className="mt-6 h-[3px] w-full overflow-hidden rounded-full bg-[#202a35]"><div className="h-full rounded-full transition-[width] duration-500 ease-out" style={{ width: boot.pct + '%', background: accent }} /></div>
+        <div className="mt-1.5 text-right text-[12px] tabular-nums text-[#6d7886]">{boot.pct}%</div>
+        <div className="mt-4 max-h-[340px] overflow-auto rounded-[14px] border border-white/[0.06] bg-white/[0.035] backdrop-blur-xl" id="boot-list">
+          {shown.length === 0 && <div className="px-4 py-3 text-[14px] text-[#7f8b99]">Starting checks...</div>}
+          {shown.map(({ s, i }, k) => {
+            const isBad = s.status === 'warn' || s.status === 'block'; const e = isBad ? codeFor(s.label) : undefined; const isOpen = !!open[i];
+            return (
+              <div key={i} className={k ? 'border-t border-white/[0.06]' : ''}>
+                <div className="flex items-center gap-3 px-4 py-3"><Dot s={s.status} /><div className="flex-1 text-[15px]">{s.label}{!isBad && s.info && <div className="text-[13px] text-[#7f8b99]">{s.info}</div>}</div>
+                  {isBad && <button aria-expanded={isOpen} onClick={() => setOpen({ ...open, [i]: !isOpen })} className="rounded-full bg-white/[0.07] px-2.5 py-0.5 font-mono text-[12px]" style={{ color: TONE[s.status] }}>{e?.code ?? 'RMX-GEN-001'} <span aria-hidden>{isOpen ? '\u2303' : '\u2304'}</span></button>}
+                </div>
+                {isBad && isOpen && <div className="mx-4 mb-3 rounded-[10px] bg-black/25 px-3.5 py-3 text-[14px] leading-6 text-[#c3ccd7]">
+                  <div className="text-[15px] font-medium text-[#e9eef4]">{e?.what ?? 'A check did not pass.'}</div>
+                  <div className="mt-1"><span className="text-[#7f8b99]">Why </span>{e?.cause ?? 'See the detail below.'}</div>
+                  <div><span className="text-[#7f8b99]">Fix </span>{s.help ?? e?.fix ?? 'Press Try again.'}</div>
+                  {s.info && <div className="text-[13px] text-[#7f8b99]">Detail: {s.info}</div>}
+                  {s.fix && <button className="mt-2 rounded-full bg-[#9fb4c9] px-4 py-1 text-[13px] font-medium text-[#0b0f14]" onClick={() => fixStep(i)}>{s.fix === 'restart' ? 'Restart OBS' : 'Fix it'}</button>}
+                </div>}
+              </div>);
+          })}
         </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-[#0a0e13]"><div className="h-full rounded-full transition-[width] duration-300" style={{ width: boot.pct + '%', background: hc }} /></div>
-        <div id="boot-list" className="mt-3 h-64 overflow-auto rounded-[6px] bg-[#0a0e13] p-1.5">
-          {boot.steps.map((s, i) => (
-            <div key={i} className="rounded-[5px] px-2 py-1.5 hover:bg-[#141c25]">
-              {(() => { const bad = s.status === 'warn' || s.status === 'block'; const e = bad ? codeFor(s.label) : undefined; const isOpen = !!open[i]; return (<>
-              <div className="flex items-center gap-2"><span className="w-16 shrink-0 text-[11px] font-bold uppercase tracking-wide" style={{ color: s.status === 'run' ? '#8da0b5' : (COL as any)[s.status] }}>{s.status === 'run' ? '...' : WORD[s.status]}</span><span className="flex-1">{s.label}</span>
-                {bad && <button className="rounded border border-[#2a3542] px-1.5 font-mono text-[11px]" style={{ color: (COL as any)[s.status] }} aria-expanded={isOpen} onClick={() => setOpen({ ...open, [i]: !isOpen })}>{e?.code ?? 'RMX-GEN-001'} {isOpen ? '\u25B4' : '\u25BE'}</button>}
-                {s.fix && s.status !== 'run' && <button className="bev" onClick={() => fixStep(i)}>{s.fix === 'restart' ? 'RESTART OBS' : 'FIX IT'}</button>}</div>
-              {!bad && s.info && <div className="pl-[72px] text-[12px] text-[#8da0b5]">{s.info}</div>}
-              {bad && isOpen && <div className="ml-[72px] mt-1 rounded border border-[#222d3a] bg-[#0f151c] p-2 text-[12px] leading-5"><div><b>What:</b> {e?.what ?? 'A check did not pass.'}</div><div><b>Why:</b> {e?.cause ?? 'See the detail below.'}</div><div><b>Fix:</b> {s.help ?? e?.fix ?? 'Press Retry all.'}</div>{s.info && <div className="text-[#8da0b5]"><b>Detail:</b> {s.info}</div>}</div>}
-              </>); })()}
-            </div>))}
-        </div>
-        <div className="mt-3 flex items-center gap-2">
-          <label className="flex flex-1 items-center gap-1.5 text-[12px] text-[#9fb0c4]"><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('remix-auto-open', e.target.checked ? '1' : '0'); }} />Open automatically when everything passes</label>
-          {boot.phase !== 'running' && <button className="bev" onClick={() => start()}>RETRY ALL</button>}
-          <button className="bev" onClick={openApp}>{boot.phase === 'ready' ? (count !== null ? `OPEN (${count})` : 'OPEN') : boot.phase === 'running' ? 'SKIP, OPEN NOW' : 'OPEN ANYWAY'}</button>
+        {!running && n('ok') > 0 && <button className="mt-2 text-[13px] text-[#7f8b99]" onClick={() => setAll(!all)}>{all ? 'Hide passed checks' : `Show ${n('ok')} passed checks`}</button>}
+        <div className="mt-6 flex items-center gap-3">
+          <label className="flex flex-1 items-center gap-2 text-[13px] text-[#7f8b99]"><input type="checkbox" checked={auto} onChange={e => { setAuto(e.target.checked); localStorage.setItem('remix-auto-open', e.target.checked ? '1' : '0'); }} />Open when everything passes</label>
+          {!running && <button className="rounded-full border border-white/15 px-5 py-2 text-[14px]" onClick={() => start()}>Try again</button>}
+          <button className="rounded-full px-6 py-2 text-[14px] font-medium text-[#0b0f14]" style={{ background: '#e9eef4' }} onClick={openApp}>{boot.phase === 'ready' ? (count !== null ? `Open (${count})` : 'Open') : running ? 'Skip' : 'Open anyway'}</button>
         </div>
       </div>
     </div>

@@ -34,7 +34,7 @@ export class ObsClient {
   private once<T>(type: string, data: object): Promise<T> {
     return new Promise((res, rej) => {
       if (!this.ws || this.ws.readyState !== 1) return rej('offline');
-      const id = String(this.id++); this.pend.set(id, { res, rej });
+      const id = String(this.id++); const to = setTimeout(() => { this.pend.delete(id); rej(new Error('OBS did not answer ' + type + ' in 10 s')); }, 10000); this.pend.set(id, { res: v => { clearTimeout(to); res(v); }, rej: e => { clearTimeout(to); rej(e); } });
       this.ws.send(JSON.stringify({ op: 6, d: { requestType: type, requestId: id, requestData: data } }));
     });
   }
