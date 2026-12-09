@@ -30,3 +30,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09T17:37:09+05:30,84287007,Instant Replay built as REPLAY tab (OBS Replay Buffer + media source speed); mock-tested only,local commit
 2026-12-09T17:45:59+05:30,84298289+84322886,Built all queued features locally across V1/V2/V3; pushed v0.3-v2 and started the one Windows run,approved exe go
 2026-12-09T17:56:43+05:30,84375565+84379082,Layout: bigger preview/program, shorter media panel; Unlock layout (Windows menu) with draggable lines saved in localStorage; V2/V3 only,local commit not pushed
+2026-12-09 18:05,84403171/84417148,audit code+visual,fixed V1 meters/disk/minimize/close/topbar; V2 tab scroll; not pushed
