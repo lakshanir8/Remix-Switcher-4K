@@ -3,6 +3,7 @@ import { join } from 'path';
 import { writeFileSync } from 'fs';
 import { registerObs } from './obs-manager';
 import { registerHardware, registerFitCleanup } from './hardware';
+import { registerSecrets } from './secrets';
 
 // Second-screen output: open the Preview or Program monitor full screen on another display.
 function registerScreens() {
@@ -39,6 +40,6 @@ function create() {
   }, +(process.env.SHOT_DELAY || 2500)));
 }
 if (process.env.SHOT_ALL) setTimeout(async () => { for (const [i, bw] of BrowserWindow.getAllWindows().entries()) writeFileSync(`${process.env.SHOT_ALL}-${i}.png`, (await bw.webContents.capturePage()).toPNG()); app.quit(); }, 9000);
-registerObs(); registerHardware(); registerFitCleanup(); registerScreens();
+registerObs(); registerSecrets(); registerHardware(); registerFitCleanup(); registerScreens();
 app.whenReady().then(create);
 app.on('window-all-closed', () => app.quit());

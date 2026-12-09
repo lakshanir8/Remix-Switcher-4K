@@ -29,7 +29,7 @@ export function OutputPresets({ btn }: { btn: string }) {
         </div>
         <div className="mt-3 rounded border border-[#3a414d] bg-[#1b2027] p-2 text-[11px] text-[#9fb0c4]" data-testid="out-disclosure">Disclosure: these are starting points from public guides, not a promise your upload or PC can carry them. Defaults are our own pick. Not tested with real streaming platforms or editors. Keyframe interval and rate control are left to OBS Simple mode. Run a test stream first.</div>
         {msgs.map((m, i) => <div key={i} className="mt-1 text-[12px] text-[#9fb0c4]">{m}</div>)}
-        <div className="mt-3 flex justify-end gap-2"><button className="px-3 py-1 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => setC({ ...DEFAULTS })}>Reset to defaults</button><button className="px-3 py-1 bg-[#2f8f83] text-white" onClick={apply} disabled={busy}>Apply to OBS</button><button className="px-3 py-1 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => setOpen(false)}>Close</button></div>
+        <div className="mt-3 flex justify-end gap-2"><button className="px-3 py-1 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => { setOpen(false); window.dispatchEvent(new Event('remix-open-stream')); }} data-testid="open-stream">Stream 1 / 2 address and key...</button><button className="px-3 py-1 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => setC({ ...DEFAULTS })}>Reset to defaults</button><button className="px-3 py-1 bg-[#2f8f83] text-white" onClick={apply} disabled={busy}>Apply to OBS</button><button className="px-3 py-1 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => setOpen(false)}>Close</button></div>
       </div></div>}
   </>);
 }

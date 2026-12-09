@@ -1,7 +1,7 @@
 import { MonitorTest } from './MonitorTest';
 import { DeviceCheck } from './DeviceCheck';
 import { OutputPresets } from './OutputPresets';
-import { InputsPanel } from './InputsPanel';
+import { StreamSettings } from './StreamSettings';
 import { useEffect, useState } from 'react';
 import { startBlackbox, bbDump, bbCounts, bbRecent, bbEvent } from '../blackbox';
 import { useStore, obsCall, INPUTS, MEDIA, runSetup, setObsPassword, obsNeedsPassword } from '../store';
@@ -60,14 +60,14 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
   const stopRef = { current: false } as { current: boolean };
   const [stopper] = useState(stopRef);
   const fmt = (t: number) => [Math.floor(t / 3600), Math.floor(t / 60) % 60, t % 60].map(n => String(n).padStart(2, '0')).join(':');
-  const pill = 'whitespace-nowrap px-2 h-5 rounded-[3px] text-[10px] font-semibold flex items-center gap-1.5 border border-[#12151a]';
-  const btn = 'whitespace-nowrap px-2 h-5 rounded-[3px] text-[10px] font-semibold bg-[#3a414d] hover:bg-[#4a5260] text-[#e6e8ec] border border-[#12151a]';
+  const pill = 'whitespace-nowrap px-1.5 h-5 rounded-[3px] text-[10px] font-semibold flex items-center gap-1.5 border border-[#12151a]';
+  const btn = 'whitespace-nowrap px-1.5 h-5 rounded-[3px] text-[10px] font-semibold bg-[#3a414d] hover:bg-[#4a5260] text-[#e6e8ec] border border-[#12151a]';
   const fs = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); };
   const runPre = async () => { setModal('pre'); setChecks(null); setChecks(await preflight()); };
   const run = async () => { localStorage.setItem('remix-script', script); stopper.current = false; setLines([]); setRunning(true); await runScript(script, l => setLines(p => [...p, l]), () => stopper.current); setRunning(false); };
   return (
     <>
-      <div className="flex items-center gap-1.5" data-topbar-tools>
+      <div className="flex items-center gap-1" data-topbar-tools>
         <span className={pill + ' bg-[#20252d] text-[#cfd6e0]'} title="Link to OBS"><i className="inline-block w-2 h-2 rounded-full" style={{ background: online ? '#3be34b' : '#e53935' }} />{online ? 'OBS connected' : 'OBS offline'}</span>
         <span className={pill + ' bg-[#20252d]'} style={{ color: isRecording ? '#ff6b6b' : '#8c97a8' }}>REC {fmt(recSeconds)}</span>
         <span className={pill + ' bg-[#20252d]'} style={{ color: isStreaming ? '#ff6b6b' : '#8c97a8' }}>ON AIR {fmt(streamSeconds)}</span>
@@ -78,7 +78,7 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
         <MonitorTest btn={btn} />
         <DeviceCheck btn={btn} />
         <OutputPresets btn={btn} />
-        <InputsPanel btn={btn} />
+        <StreamSettings />
         <button className={btn} onClick={fs} title="Fullscreen">Fullscreen</button>
       </div>
       {modal && (
