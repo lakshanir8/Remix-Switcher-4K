@@ -1,6 +1,8 @@
 name: Windows test build
 on:
-  workflow_dispatch:
+  push:
+    branches: [v0.3-v2]
+    paths: ['.github/workflows/win-build.yml']
 jobs:
   win:
     runs-on: windows-latest
