@@ -1,6 +1,6 @@
 // One list of every keyboard action in Remix. The app, the help overlay and the docs
 // are all generated from this list, so a shortcut cannot exist in one place only.
-import { nudgeVCrop, setVCrop, nudgeVZoom, setVZoom } from '../vcrop';
+import { nudgeVCrop, setVCrop, nudgeVZoom, setVZoom, isVLocked, unlockVCrop, lockVCrop } from '../vcrop';
 import { useStore, INPUTS, MEDIA, TRANSITIONS } from '../store';
 
 export type Group = 'Switching' | 'Transitions' | 'Overlays' | 'Record and stream' | 'App';
@@ -36,12 +36,13 @@ export const ACTIONS: Action[] = [
   { id: 'rec', group: 'Record and stream', label: 'Record start / stop', key: 'Ctrl+Alt+R', wired: 'obs', run: () => { const on = S().rec; S().toggleRec(); return on ? 'REC STOP' : 'REC START'; } },
   { id: 'pause', group: 'Record and stream', label: 'Record pause / resume', key: 'Ctrl+Alt+P', wired: 'obs', run: () => { S().togglePause(); return 'REC PAUSE'; } },
   { id: 'stream', group: 'Record and stream', label: 'Go live / stop stream', key: 'Ctrl+Alt+S', confirm: true, note: 'Press twice within 3 seconds. A single press only arms it.', wired: 'obs', run: () => { const on = S().stream; S().toggleStream(); return on ? 'STREAM STOP' : 'STREAM START'; } },
-  { id: 'vcrop-left', group: 'App', label: '9:16 crop: move left', key: 'Alt+,', note: 'Preview only. You can also drag on a vertical monitor.', wired: 'app', run: () => { nudgeVCrop(-5); return '9:16 CROP LEFT'; } },
-  { id: 'vcrop-right', group: 'App', label: '9:16 crop: move right', key: 'Alt+.', note: 'Preview only.', wired: 'app', run: () => { nudgeVCrop(5); return '9:16 CROP RIGHT'; } },
-  { id: 'vcrop-center', group: 'App', label: '9:16 crop: centre', key: 'Alt+/', note: 'Preview only.', wired: 'app', run: () => { setVCrop(50); return '9:16 CROP CENTRE'; } },
-  { id: 'vzoom-in', group: 'App', label: '9:16 crop: zoom in', key: 'Alt+=', note: 'Preview only. Mouse wheel on a vertical monitor also zooms.', wired: 'app', run: () => { nudgeVZoom(0.1); return '9:16 ZOOM IN'; } },
-  { id: 'vzoom-out', group: 'App', label: '9:16 crop: zoom out', key: 'Alt+-', note: 'Preview only.', wired: 'app', run: () => { nudgeVZoom(-0.1); return '9:16 ZOOM OUT'; } },
-  { id: 'vzoom-reset', group: 'App', label: '9:16 crop: reset zoom and centre', key: 'Alt+0', note: 'Preview only.', wired: 'app', run: () => { setVZoom(1); setVCrop(50); return '9:16 RESET'; } },
+  { id: 'vcrop-unlock', group: 'App', label: '9:16 crop: unlock for one adjustment', key: 'Alt+U', note: 'Locks again after you finish. Preview only.', wired: 'app', run: () => { if (isVLocked()) { unlockVCrop(); return '9:16 CROP UNLOCKED'; } lockVCrop(); return '9:16 CROP LOCKED'; } },
+  { id: 'vcrop-left', group: 'App', label: '9:16 crop: move left', key: 'Alt+,', note: 'Preview only. You can also drag on a vertical monitor.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; nudgeVCrop(-5); return '9:16 CROP LEFT'; } },
+  { id: 'vcrop-right', group: 'App', label: '9:16 crop: move right', key: 'Alt+.', note: 'Preview only.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; nudgeVCrop(5); return '9:16 CROP RIGHT'; } },
+  { id: 'vcrop-center', group: 'App', label: '9:16 crop: centre', key: 'Alt+/', note: 'Preview only.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; setVCrop(50); return '9:16 CROP CENTRE'; } },
+  { id: 'vzoom-in', group: 'App', label: '9:16 crop: zoom in', key: 'Alt+=', note: 'Preview only. Mouse wheel on a vertical monitor also zooms.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; nudgeVZoom(0.1); return '9:16 ZOOM IN'; } },
+  { id: 'vzoom-out', group: 'App', label: '9:16 crop: zoom out', key: 'Alt+-', note: 'Preview only.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; nudgeVZoom(-0.1); return '9:16 ZOOM OUT'; } },
+  { id: 'vzoom-reset', group: 'App', label: '9:16 crop: reset zoom and centre', key: 'Alt+0', note: 'Preview only.', wired: 'app', run: () => { if (isVLocked()) return '9:16 CROP LOCKED (Alt+U)'; setVZoom(1); setVCrop(50); return '9:16 RESET'; } },
   { id: 'help', group: 'App', label: 'Show or hide the shortcut list', key: 'F1', wired: 'app', run: () => { window.dispatchEvent(new CustomEvent('remix-keys-help')); } },
   { id: 'help2', group: 'App', label: 'Show or hide the shortcut list (second key)', key: 'Shift+/', wired: 'app', run: () => { window.dispatchEvent(new CustomEvent('remix-keys-help')); } },
   { id: 'toggle', group: 'App', label: 'Turn all shortcuts on / off', key: 'Ctrl+Alt+K', note: 'This key and the help keys always work.', wired: 'app', run: () => { const on = !isEnabled(); setEnabled(on); return on ? 'SHORTCUTS ON' : 'SHORTCUTS OFF'; } },
