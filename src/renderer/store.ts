@@ -1,8 +1,8 @@
 import { create } from 'zustand';
 import { ObsClient } from './obs/client';
 import { setupObs } from './obs/setup';
-import { preflight } from './preflight';
-export type BootStep = { label: string; info: string; status: 'run' | 'ok' | 'warn' | 'block' };
+import { preflight, repair } from './preflight';
+export type BootStep = { label: string; info: string; status: 'run' | 'ok' | 'warn' | 'block'; fix?: 'setup' | 'recq' | 'restart'; help?: string };
 export type Boot = { steps: BootStep[]; pct: number; phase: 'idle' | 'running' | 'ready' | 'blocked' };
 
 export const INPUTS = ['Input 1', 'Input 2', 'Input 3', 'Input 4'] as const;
@@ -13,7 +13,7 @@ export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 108
 export type ResKey = keyof typeof RES;
 
 type S = {
-  boot: Boot; openApp: () => void;
+  boot: Boot; openApp: () => void; fixStep: (i: number) => Promise<void>;
   obsNote: string; obsState: string; obsManaged: boolean;
   online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
@@ -70,8 +70,8 @@ export const useStore = create<S>((set, get) => ({
     fin(i, inf && ['bad-bundle', 'missing'].includes(inf.state) ? 'block' : 'ok', inf ? (inf.exe ? inf.exe + ' | ' : '') + (inf.note || inf.state) : 'No launcher bridge');
     i = push('OBS integrity (SHA-256)', ''); await wait(250); fin(i, inf?.state === 'bad-bundle' ? 'block' : inf?.managed ? 'ok' : 'warn', inf?.managed ? 'Bundled OBS binary matches its manifest' : 'Not the bundled OBS, integrity not checked');
     i = push('Starting OBS and connecting to WebSocket', 'port 4455');
-    for (let k = 0; k < 60 && !get().online; k++) { await wait(500); if (k % 4 === 3) fin(i, 'run', `Waiting for OBS... ${Math.round((k + 1) / 2)} s`); if (client?.authFailed) break; }
-    if (!get().online) { fin(i, 'block', client?.authFailed ? 'OBS wants a password. Type it in Pre-Flight (top bar) after opening, or reinstall to reseed.' : get().obsNote || 'OBS WebSocket is not reachable on 127.0.0.1:4455'); return set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'blocked' } }); }
+    for (let k = 0; k < 60 && !get().online && !['missing', 'bad-bundle'].includes(get().obsState); k++) { await wait(500); if (k % 4 === 3) fin(i, 'run', `Waiting for OBS... ${Math.round((k + 1) / 2)} s`); if (client?.authFailed) break; }
+    if (!get().online) { fin(i, 'block', client?.authFailed ? 'OBS wants a password. Open the app anyway, then type it in Pre-Flight (top bar).' : get().obsNote || 'OBS WebSocket is not reachable on 127.0.0.1:4455'); steps[i].fix = 'restart'; steps[i].help = 'Steps: 1) press Restart OBS. 2) If it still fails, close other OBS windows and press Retry. 3) With your own OBS: Tools > WebSocket Server Settings > Enable (port 4455). You can also press Open anyway and fix it later from Pre-Flight.'; return set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'blocked' } }); }
     fin(i, 'ok', 'Connected' + (get().obsManaged ? ' (private password)' : ''));
     i = push('Creating missing scenes and sources', 'adds only, never deletes');
     
@@ -80,10 +80,16 @@ export const useStore = create<S>((set, get) => ({
     i = push('Video size', `${res}${vertical ? ' vertical' : ''}`); const [w, h] = RES[res];
     const vs = await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
     fin(i, vs === undefined ? 'warn' : 'ok', vs === undefined ? 'OBS refused (is it recording or streaming?)' : `${vertical ? h : w}x${vertical ? w : h}`);
-    const checks = await preflight(); let blocked = false;
-    for (const c of checks) { const j = push(c.label, c.note || ''); await wait(140); fin(j, c.level, c.note); if (c.level === 'block') blocked = true; }
+    let checks = await preflight();
+    // Auto repair: fixes that only touch OBS setup run by themselves, once.
+    const auto = [...new Set(checks.filter(c => c.level !== 'ok' && (c.fix === 'setup' || c.fix === 'recq')).map(c => c.fix!))];
+    for (const f of auto) { const j = push('Auto repair: ' + (f === 'setup' ? 'scenes, sources, Studio Mode' : 'record quality for pause'), ''); const msg = await repair(f); await wait(400); fin(j, 'ok', msg); }
+    if (auto.length) { await wait(500); checks = await preflight(); }
+    let blocked = false;
+    for (const c of checks) { const j = push(c.label, c.note || ''); await wait(140); steps[j] = { ...steps[j], status: c.level, info: c.note || '', fix: c.fix, help: c.help }; set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'running' } }); if (c.level === 'block') blocked = true; }
     set({ boot: { steps: [...steps], pct: 100, phase: blocked ? 'blocked' : 'ready' } });
   },
+  fixStep: async (i: number) => { const st = get().boot.steps[i]; if (!st?.fix) return; const steps = get().boot.steps.map((x, k) => k === i ? { ...x, status: 'run' as const, info: 'Repairing...' } : x); set({ boot: { ...get().boot, steps } }); const msg = await repair(st.fix); const done = get().boot.steps.map((x, k) => k === i ? { ...x, info: msg } : x); set({ boot: { ...get().boot, steps: done } }); },
   openApp: () => set({ launched: true, boot: { steps: [], pct: 0, phase: 'idle' } }),
   preview: s => { q('SetCurrentPreviewScene', { sceneName: s }); },
   program: s => { q('SetCurrentProgramScene', { sceneName: s }); },

@@ -69,5 +69,6 @@ export async function ensureObs() {
 export function registerObs() {
   ipcMain.handle('obs:ensure', () => ensureObs());
   ipcMain.handle('obs:info', () => info);
+  ipcMain.handle('obs:restart', async () => { try { child?.kill(); } catch {} child = undefined; await new Promise(r => setTimeout(r, 1500)); return ensureObs(); });
   app.on('before-quit', () => { try { child?.kill(); } catch {} });
 }

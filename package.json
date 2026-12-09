@@ -71,7 +71,9 @@
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "deleteAppDataOnUninstall": false
-    }
+      "deleteAppDataOnUninstall": false,
+      "differentialPackage": false
+    },
+    "compression": "normal"
   }
 }

@@ -1,14 +1,37 @@
 import { useStore, obsCall } from './store';
 import { audioName, OVERLAYS } from './obs/setup';
-import { obsNeedsPassword } from './store';
+import { obsNeedsPassword, runSetup } from './store';
 
 export type Level = 'ok' | 'warn' | 'block';
-export type Check = { level: Level; label: string; note?: string };
+export type Check = { level: Level; label: string; note?: string; fix?: 'setup' | 'recq' | 'restart'; help?: string };
 export const COL: Record<Level, string> = { ok: '#3be34b', warn: '#f2ba36', block: '#e53935' };
 export const MARK: Record<Level, string> = { ok: 'OK', warn: 'CHECK', block: 'BLOCK' };
 const SCENES = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip', 'Media Sequencer'];
 
-export async function preflight(): Promise<Check[]> {
+export async function preflight(): Promise<Check[]> { return (await rawPreflight()).map(annotate); }
+
+// Repairs only touch app/OBS setup (scenes, sources, OBS profile settings, the OBS process). Never project files, recordings or exports.
+const FIXES: [RegExp, Pick<Check, 'fix' | 'help'>][] = [
+  [/^Studio Mode|^Scenes for|^Audio inputs|^Overlay sources/, { fix: 'setup', help: 'One-click fix adds the missing scenes, inputs and overlays in OBS. Nothing is deleted.' }],
+  [/^Pause recording/, { fix: 'recq', help: 'One-click fix sets the OBS record quality to Small so pause works. Your existing recordings are not touched.' }],
+  [/WebSocket reachable/, { fix: 'restart', help: 'Steps: 1) press Restart OBS. 2) If it still fails, close other OBS windows and try again. 3) If you use your own OBS: Tools > WebSocket Server Settings > Enable, then type its password in Pre-Flight.' }],
+  [/^All 7 transitions/, { help: 'Swipe, Slide, Stinger, Luma Wipe and Fade to Color come from the Remix scene collection. Steps: in OBS pick Scene Collection > Remix, or import assets/obs/Remix.template.json. Cut and Fade still work without it.' }],
+  [/^Free disk space/, { help: 'Free some disk space or change the OBS record folder before recording.' }],
+  [/^Stream destination/, { help: 'Add your stream key in OBS > Settings > Stream. Remix never stores it.' }],
+  [/^Camera/, { help: 'Connect a camera or capture card, then add it to the Input scenes in OBS. Placeholder colour sources are used until then.' }],
+  [/^OBS version/, { help: 'Update OBS to 28 or newer (the Remix installer bundles a current one).' }],
+];
+const annotate = (c: Check): Check => { if (c.level === 'ok') return c; const m = FIXES.find(([r]) => r.test(c.label)); return m ? { ...c, ...m[1] } : c; };
+
+export async function repair(id: 'setup' | 'recq' | 'restart'): Promise<string> {
+  try {
+    if (id === 'setup') { const r = await runSetup(); return `Added ${r.added.length} item(s)`; }
+    if (id === 'recq') { const r = await obsCall('SetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecQuality', parameterValue: 'Small' }); return r.ok ? 'Record quality set to Small' : 'OBS refused: ' + r.err; }
+    const b = (window as any).remixObs; if (!b?.restart) return 'Restart is only available in the Remix app'; const i = await b.restart(); return i.note || i.state;
+  } catch (e) { return 'Repair failed: ' + e; }
+}
+
+async function rawPreflight(): Promise<Check[]> {
   const out: Check[] = [];
   const ver = await obsCall('GetVersion');
   if (!ver.ok) return [{ level: 'block', label: 'OBS WebSocket reachable', note: obsNeedsPassword() ? 'OBS wants a password. Type it below.' : (useStore.getState().obsNote || 'Open OBS, Tools > WebSocket Server Settings > Enable, port 4455.') }];
