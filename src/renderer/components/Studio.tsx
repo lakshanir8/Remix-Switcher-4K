@@ -1,5 +1,5 @@
 import { logoUrl } from '../brand';
-import { useStore, useLevels } from '../store';
+import { useStore, useLevels, obsCall } from '../store';
 import { useDiskLeft } from '../obs/disk';
 import { Feed } from './Feed';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -870,6 +870,9 @@ export default function App() {
   const sentVol = useRef<Record<string, string>>({});
   // Only user changes are sent to OBS. The first run of each effect (page load) is skipped so OBS settings are never changed silently.
   const useUserEffect = (fn: () => void, deps: unknown[]) => { const first = useRef(true); useEffect(() => { if (first.current) { first.current = false; return; } fn(); }, deps); }; // eslint-disable-line
+  // FTB in V1 also drives OBS: on = program scene Black, off = back to the scene that was live (user clicks only).
+  const ftbPrev = useRef('');
+  useUserEffect(() => { if (ftbActive) { ftbPrev.current = useStore.getState().prog; obsCall('SetCurrentProgramScene', { sceneName: 'Black' }); } else if (ftbPrev.current) { obsCall('SetCurrentProgramScene', { sceneName: ftbPrev.current }); ftbPrev.current = ''; } }, [ftbActive]);
   useEffect(() => { const i = OBS_ID[obs.prev]; if (i) setPreviewId(i); const g = OBS_ID[obs.prog]; if (g) setProgramId(g); }, []); // eslint-disable-line
   useUserEffect(() => { if (obs.online && obs.prev !== OBS_NAME[previewId]) obs.preview(OBS_NAME[previewId]); }, [previewId]); // eslint-disable-line
   useEffect(() => { const id = OBS_ID[obs.prev]; if (id && id !== previewId && !isAutoRunning) setPreviewId(id); }, [obs.prev]); // eslint-disable-line
@@ -1386,6 +1389,7 @@ export default function App() {
     const raw = (clientY - rect.top) / rect.height;
     const clamped = Math.max(0, Math.min(1, raw));
     setTBarPos(clamped);
+    if (obs.online) obsCall('SetTBarPosition', { position: tBarDownward ? clamped : 1 - clamped, release: false }); // same call as V2/V3
 
     // Classic broadcast T-bar: reaching opposite end completes swap
     if (tBarDownward && clamped >= 0.98) {
@@ -2850,6 +2854,7 @@ export default function App() {
             <div className="w-[2.4vw] flex flex-col items-center justify-between py-0.5">
               <div
                 ref={tBarTrackRef}
+                data-testid="tbar"
                 onPointerDown={(e) => {
                   e.currentTarget.setPointerCapture(e.pointerId);
                   handleTBarPointer(e.clientY);

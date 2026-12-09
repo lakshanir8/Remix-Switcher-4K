@@ -41,7 +41,7 @@ function create() {
   if (process.env.OPEN_MONITORS) w.webContents.on('did-finish-load', () => setTimeout(() => { w.webContents.executeJavaScript("document.querySelector('.lbtns .bev').click()").catch(() => {}); setTimeout(() => w.webContents.executeJavaScript("window.open('?view=preview','remix-preview','popup,left=10,top=740,width=640,height=380');window.open('?view=program','remix-program','popup,left=670,top=740,width=640,height=380')").catch(() => {}), 2500); }, 1000));
   // Test helper: SHOT=file.png [SCRIPT=js] takes a real screenshot of the window and quits.
   if (process.env.SHOT) w.webContents.on('did-finish-load', () => setTimeout(async () => {
-    if (process.env.SCRIPT) { const v = await w.webContents.executeJavaScript(process.env.SCRIPT).catch((e: unknown) => String(e)); if (process.env.DBG) console.log('RES', v); await new Promise(r => setTimeout(r, 1500)); }
+    if (process.env.SCRIPT) { const v = await w.webContents.executeJavaScript(process.env.SCRIPT).catch((e: unknown) => String(e)); if (process.env.DBG) console.log('RES', v); if (process.env.RES_FILE) writeFileSync(process.env.RES_FILE, String(v)); await new Promise(r => setTimeout(r, 1500)); }
     writeFileSync(process.env.SHOT!, (await w.webContents.capturePage()).toPNG()); app.quit();
   }, +(process.env.SHOT_DELAY || 2500)));
 }
