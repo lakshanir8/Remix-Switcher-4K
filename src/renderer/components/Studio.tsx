@@ -3365,6 +3365,9 @@ export default function App() {
                   <p className="text-[10px] text-[#9aa5b4] leading-relaxed">
                     Architecture is structured for direct hookup to <strong>Electron</strong> IPC and <strong>OBS WebSocket v5</strong> for live capture cards, hardware T-bars, and RTMP streaming.
                   </p>
+                  <p className="text-[10px] text-[#9aa5b4] leading-relaxed">
+                    NDI&reg; is a registered trademark of Vizrt NDI AB. More about NDI: ndi.video. NDI is not bundled; get the runtime from ndi.link/NDIRedistV5.
+                  </p>
                 </div>
               )}
             </div>
