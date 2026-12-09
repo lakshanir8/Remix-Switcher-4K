@@ -1,198 +1,344 @@
-import { useEffect, useState } from 'react';
-import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab } from '../store';
+import { useEffect, useRef, useState } from 'react';
+import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall } from '../store';
 import { OVERLAYS } from '../obs/setup';
-import { sceneToStock, stockVideoUrl } from '../stock';
+import { sceneToStock, stockVideoUrl, STOCK_IMAGES } from '../stock';
 import { Feed } from './Feed';
 import TopTools from './TopTools';
+import logo from '../assets/logo-c.svg';
 
-// V2 (UI test variant): layout after a classic 4-bus switcher. Every block is wired to OBS through the same store as V1.
+// V2 (classic 4-bus layout) and V3 (gallery + other-controls layout). UI test variants.
+// Wired = talks to OBS. Items marked "unwired" are drawn as in the reference but do nothing yet.
 const SRC = [...INPUTS, ...MEDIA] as string[];
-const SHORT: Record<string, string> = { 'Input 1': '1', 'Input 2': '2', 'Input 3': '3', 'Input 4': '4', 'Media Clip': 'CLIP', 'Media Sequencer': 'SEQ' };
 const pnl = 'bg-gradient-to-b from-[#29303a] to-[#1c2128] border border-[#0d1014] rounded-[3px] shadow-[inset_0_1px_0_rgba(255,255,255,.07),0_3px_8px_rgba(0,0,0,.55)] text-[#e6ebf2]';
+const bar = 'text-center text-[12px] tracking-wider text-[#9fb0c4] bg-[#161a20] border-b border-[#0d1014] py-0.5 shrink-0';
 const key = 'h-full w-full rounded-[3px] border border-[#0d1014] text-[13px] font-bold bg-gradient-to-b from-[#dde3ea] to-[#a3adbb] text-[#1b2028] shadow-[inset_0_1px_0_rgba(255,255,255,.6),0_2px_3px_rgba(0,0,0,.5)] hover:from-white';
+const dim = 'h-full w-full rounded-[3px] border border-[#0d1014] text-[12px] font-bold bg-gradient-to-b from-[#3a424d] to-[#2c333c] text-[#5d6978] shadow-[inset_0_1px_0_rgba(255,255,255,.08)]';
 const hhmmss = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
+const ff = (s: number) => hhmmss(Math.floor(s)) + ':' + String(Math.floor((s % 1) * 25)).padStart(2, '0');
 function useNow(on = true) { const [n, set] = useState(Date.now()); useEffect(() => { if (!on) return; const t = setInterval(() => set(Date.now()), 500); return () => clearInterval(t); }, [on]); return n; }
-const Thumb = ({ name, cls = '' }: { name: string; cls?: string }) => { const s = sceneToStock[name]; return s ? <video src={stockVideoUrl(s)} autoPlay loop muted className={'w-full h-full object-cover ' + cls} /> : <div className="w-full h-full bg-[#12151a]" />; };
-
+const Thumb = ({ name }: { name: string }) => { const s = sceneToStock[name]; return s ? <video src={stockVideoUrl(s)} autoPlay loop muted className="w-full h-full object-cover" /> : <div className="w-full h-full bg-[#12151a]" />; };
 const Ph = ({ label = 'RESERVED' }: { label?: string }) => <div className="w-full h-full min-h-0 border border-dashed border-[#3a4351] rounded-[3px] bg-[#171b21]/60 flex items-center justify-center text-[11px] tracking-[0.2em] text-[#4d596a]">{label}</div>;
-function Browser() {
-  const { trans, setTrans, prev, prog, preview, overlays, toggleOverlay } = useStore();
-  const [tab, setTab] = useState<'ALL' | 'TRANSITIONS' | 'SOURCES' | 'GRAPHICS'>('SOURCES');
-  const show = (t: string) => tab === 'ALL' || tab === t;
-  const hd = (t: string) => <div className="col-span-full text-[11px] font-bold tracking-wider text-[#8c97a8] border-b border-[#11151a] pt-0.5">{t}</div>;
+const Chk = ({ on, set, label }: { on: boolean; set?: (v: boolean) => void; label: string }) => <label className="flex items-center gap-1 text-[11px] text-[#cfd8e3] cursor-pointer"><span onClick={() => set?.(!on)} className={'w-[11px] h-[11px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9]' : 'bg-[#2a313b]')} />{label}</label>;
+const Tabs = ({ list, cur, set, cls = '' }: { list: string[]; cur: string; set: (t: string) => void; cls?: string }) => <div className={'flex shrink-0 text-[12px] text-[#aeb9c7] border-b border-[#0d1014] bg-[#1a1f26] overflow-hidden ' + cls}>{list.map(t => <button key={t} onClick={() => set(t)} className={'px-1.5 py-1 whitespace-nowrap ' + (cur === t ? 'bg-[#2c3440] text-white border-b-2 border-[#3aa7c9]' : 'hover:bg-[#252c35]')}>{t}</button>)}</div>;
+const Ico = ({ c, t, on, f }: { c: string; t?: string; on?: boolean; f?: () => void }) => <button title={t} onClick={f} className={'w-[26px] h-[24px] flex items-center justify-center text-[13px] rounded-[2px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3] hover:bg-[#363f4b]')}>{c}</button>;
+const act = (input: string, a: string) => obsCall('TriggerMediaInputAction', { inputName: input, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + a });
+const dbOf = (f: number) => (f <= 0.02 ? -90 : Math.round(f * 60 - 60));
+
+// ---------- Gallery ----------
+const TCODES = ['113000', '113003', '13002', '13005', '13006', '113001', '13000', '13003', '15005', '13009', '113002', '13001', '13004', '13007', '13010'];
+const GRP: Record<string, number[]> = { WIPE: [2, 3, 5], TRANSITION: [0, 1, 4, 6], '3D': [], GRAPHICS: [], SOURCES: [], TITLES: [], OTHER: [] };
+function TransTile({ i, code, on, label, pick }: { i: number; code: string; on: boolean; label: string; pick: () => void }) {
+  const g = ['from-[#8a5a1a] to-[#3a2a12]', 'from-[#c8c8c0] to-[#6a6a66]', 'from-[#9a4a2a] to-[#3a2218]', 'from-[#d8d8dc] to-[#6a6e78]', 'from-[#c9a21e] to-[#4a3a14]'][i % 5];
+  return (
+    <button onClick={pick} className={'text-left flex flex-col w-full h-full rounded-[2px] overflow-hidden border-2 min-h-0 ' + (on ? 'border-[#3aa7c9]' : 'border-[#0d1014]')}>
+      <span className="text-[11px] text-[#cfd8e3] bg-[#2b323c] px-1 shrink-0">{code}</span>
+      <span className={'flex-1 min-h-0 bg-gradient-to-br flex items-center justify-center gap-1 ' + g}><b className="w-[34%] aspect-square bg-black/40 text-[#e9edf2] text-[13px] flex items-center justify-center">A</b><b className="w-[34%] aspect-square bg-black/40 text-[#f2ba36] text-[13px] flex items-center justify-center">B</b></span>
+      <span className="text-[11px] text-[#9fb0c4] bg-[#20262e] px-1 truncate shrink-0">{label}</span>
+    </button>
+  );
+}
+function Gallery({ v3 }: { v3?: boolean }) {
+  const { trans, setTrans, setRate, prev, prog, preview, toggleOverlay, overlays } = useStore();
+  const [tab, setTab] = useState('Transition'); const [chip, setChip] = useState(v3 ? 'Portrait' : 'SOURCES'); const [list, setList] = useState(v3 ? 'Event 1' : '3 Live'); const [size, setSize] = useState(50); const [q, setQ] = useState('');
+  const chips = v3 ? ['Graphic', 'Image', 'Video', 'Portrait'] : ['Library', 'WIPE', 'TRANSITION', '3D', 'GRAPHICS', 'SOURCES', 'TITLES', 'OTHER'];
+  const lists = v3 ? ['Library', 'Event 1'] : ['2 Live', '3 Live', '4 Live', '5 Sources', '6 Sources', '5-Src PiP', '6-Src PiP'];
+  const cols = Math.max(2, Math.round(7 - size / 20));
+  // Tiles: 7 real OBS transitions + 8 timed fades (all wired).
+  const tiles = TCODES.map((code, i) => i < 7 ? { code, label: TRANSITIONS[i][1], go: () => setTrans(TRANSITIONS[i][0]), on: trans === TRANSITIONS[i][0] } : { code, label: `FADE ${[100, 200, 300, 400, 600, 800, 1200, 2000][i - 7]} ms`, go: () => { setTrans('Fade'); setRate([100, 200, 300, 400, 600, 800, 1200, 2000][i - 7]); }, on: false });
+  const shown = tiles.filter(t => !q || (t.label + t.code).toLowerCase().includes(q.toLowerCase())).filter((_, i) => v3 || chip === 'SOURCES' || chip === 'Library' || (GRP[chip] || []).includes(i));
+  const srcTiles = SRC.filter(n => !q || n.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className={pnl + ' flex flex-col min-h-0 min-w-0 w-full h-full'}>
-      <div className="flex text-[12px] font-bold tracking-wider text-[#aeb7c4] border-b border-[#11151a] shrink-0">
-        {(['SOURCES', 'TRANSITIONS', 'GRAPHICS'] as const).map(t => <button key={t} onClick={() => setTab(t)} className={'px-3 py-1 ' + (tab === t ? 'bg-[#2f8f83] text-white' : 'hover:bg-[#2b313b]')}>{t}</button>)}
-        <span className="flex-1" /><span className="px-2 py-1 text-[#8c97a8] whitespace-nowrap">click = to preview</span>
+      {v3 && <div className={bar}>TRANSITION/MEDIA GALLERY</div>}
+      <Tabs list={['Media', 'Transition', 'Dual']} cur={tab} set={setTab} />
+      <div className="flex items-center gap-1.5 px-1.5 py-1 shrink-0 border-b border-[#0d1014]">
+        <Ico c="📂" t="Open folder (unwired)" /><Ico c="⚙" t="Settings (unwired)" /><span className="flex-1" />
+        <Ico c="▣" t="Monitor (unwired)" /><Ico c="⇄" t="Swap (unwired)" />
+        <span className="text-[12px] text-[#9fb0c4]">-</span><input type="range" min={0} max={100} value={size} onChange={e => setSize(+e.target.value)} className="w-24 accent-[#9fb3c8]" title="Tile size (wired)" /><span className="text-[12px] text-[#9fb0c4]">+</span>
+        <input value={q} onChange={e => setQ(e.target.value)} placeholder="search" className="w-28 bg-[#12161b] border border-[#0d1014] text-[12px] px-1 py-0.5 text-[#e6ebf2]" /><Ico c="🔍" t="Search (wired)" />
       </div>
-      <div className="flex-1 min-h-0 overflow-auto p-1.5 grid gap-1.5 content-start" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(100px,1fr))' }}>
-        {show('SOURCES') && hd('SOURCES')}
-        {show('SOURCES') && SRC.map(n => <button key={n} onClick={() => preview(n)} className={'text-left rounded-[2px] overflow-hidden border-2 ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#f2ba36]' : 'border-[#11151a]')}><div className="aspect-video"><Thumb name={n} /></div><div className="px-1 py-0.5 text-[12px] bg-[#2b313b] text-[#cfd6e0] truncate">{n}</div></button>)}
-        {show('TRANSITIONS') && hd('TRANSITIONS')}
-        {show('TRANSITIONS') && TRANSITIONS.map(([n, l]) => <button key={n} onClick={() => setTrans(n)} className={'rounded-[2px] border-2 aspect-video flex items-center justify-center text-[13px] font-bold ' + (trans === n ? 'border-[#f2ba36] text-[#f2ba36] bg-[#2b313b]' : 'border-[#11151a] text-[#cfd6e0] bg-[#1b1f26]')}>{l}</button>)}
-        {show('GRAPHICS') && hd('GRAPHICS AND TITLES')}
-        {show('GRAPHICS') && OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'rounded-[2px] border-2 aspect-video flex flex-col items-center justify-center text-[13px] font-bold ' + (overlays[n] ? 'border-[#e53935] text-white bg-[#5a2323]' : 'border-[#11151a] text-[#cfd6e0] bg-[#1b1f26]')}>{n}<span className="text-[11px] font-normal">{overlays[n] ? 'ON AIR' : 'off'}</span></button>)}
+      <div className="flex shrink-0 text-[12px] border-b border-[#0d1014] gap-1 px-1 py-1 pl-[96px]">{chips.map(c => <button key={c} onClick={() => setChip(c)} className={'flex-1 py-0.5 ' + (chip === c ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{c}</button>)}</div>
+      <div className="flex-1 min-h-0 flex">
+        <div className="w-[88px] shrink-0 border-r border-[#0d1014] flex flex-col gap-0.5 p-1 text-[12px]">
+          <div className="flex gap-1 pb-1"><Ico c="📂" t="unwired" /><Ico c="⚙" t="unwired" /></div>
+          {lists.map(l => <button key={l} onClick={() => setList(l)} title="Preset lists are unwired" className={'text-left px-1.5 py-0.5 ' + (list === l ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{l}</button>)}
+        </div>
+        <div className="flex-1 min-w-0 min-h-0 overflow-auto p-1.5 grid gap-1.5 content-start bg-[#181c22]" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
+          {(tab === 'Transition' && !v3) && shown.map((t, i) => <div key={t.code} className="aspect-[1.4]"><TransTile i={i} code={t.code} on={t.on} label={t.label} pick={t.go} /></div>)}
+          {(tab === 'Media' || v3) && srcTiles.map(n => <button key={n} onClick={() => preview(n)} className={'text-left flex flex-col aspect-[1.1] border-2 overflow-hidden ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#f2ba36]' : 'border-[#0d1014]')}><span className="text-[11px] bg-[#2b323c] px-1 truncate">{n}</span><span className="flex-1 min-h-0"><Thumb name={n} /></span><span className="text-[11px] text-[#9fb0c4] bg-[#20262e] px-1">{prog === n ? 'PGM' : prev === n ? 'PVW' : 'source'}</span></button>)}
+          {tab === 'Dual' && <div className="col-span-full"><Ph label="DUAL TRANSITIONS (UNWIRED)" /></div>}
+        </div>
       </div>
     </div>
   );
 }
 
+// ---------- Monitors, master, rec ----------
+function Transport({ player, setPlayer }: { player: number; setPlayer: (n: number) => void }) {
+  const inp = player ? 'Media Sequencer' : 'Media Clip';
+  const b = (c: string, f: () => void, t: string) => <button title={t} onClick={f} className="w-[28px] h-[22px] text-[12px] text-[#cfd8e3] hover:bg-[#2b323c] rounded-[2px]">{c}</button>;
+  return (
+    <div className="flex items-center gap-0.5 shrink-0 h-[26px] px-1 bg-[#161a20] rounded-[2px]">
+      <Ico c="📂" t="Open media (unwired)" />
+      {b('|◀', () => act(inp, 'PREVIOUS'), 'Previous (wired)')}{b('◀◀', () => act(inp, 'RESTART'), 'Restart (wired)')}{b('▶▶', () => act(inp, 'NEXT'), 'Next (wired)')}{b('▶|', () => act(inp, 'NEXT'), 'Next (wired)')}
+      <span className="w-3 h-3 rounded-full bg-[#7a2323] mx-1" title="Record marker (unwired)" />
+      {b('❚❚', () => act(inp, 'PAUSE'), 'Pause (wired)')}{b('■', () => act(inp, 'STOP'), 'Stop (wired)')}{b('▶', () => act(inp, 'PLAY'), 'Play (wired)')}
+      <span className="flex-1" />
+      <button onClick={() => setPlayer(0)} className={'px-2 text-[12px] ' + (player === 0 ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3]')}>DDR1</button>
+      <button onClick={() => setPlayer(1)} className={'px-2 text-[12px] ' + (player === 1 ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3]')}>DDR2</button>
+    </div>
+  );
+}
+function Monitors({ v3 }: { v3?: boolean }) {
+  const s = useStore(); const [pl, setPl] = useState(0);
+  return (
+    <div className={pnl + ' w-full h-full flex flex-col gap-1 p-1 min-h-0'}>
+      {v3 && <div className={bar + ' -m-1 mb-0'}>PROGRAM</div>}
+      <div className="flex gap-1 shrink-0"><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /></div>
+      <div className="flex-1 min-h-0"><Ph /></div>
+      <Transport player={pl} setPlayer={setPl} />
+    </div>
+  );
+}
 function Master() {
   const { faders, setVolume } = useStore(); const lv = useLevels(s => s.lv['Input 1'] || 0); const f = faders['Master'] ?? 1;
   return (
     <div className={pnl + ' w-full h-full flex flex-col items-center py-1 gap-1'}>
-      <span className="text-[11px] font-bold text-[#aeb7c4]">MASTER</span>
+      <span className="text-[11px] text-[#9fb0c4]">MASTER</span>
       <div className="flex-1 min-h-0 flex gap-1">
         <input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume('Master', +e.target.value)} className="accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 12 }} />
-        <div className="w-2 bg-[#0e1013] border border-[#11151a] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
+        <div className="w-2 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
       </div>
-      <span className="text-[11px] text-[#8c97a8]">L R</span>
+      <span className="text-[11px] text-[#9fb0c4]">L R</span>
+      <div className="flex gap-0.5"><Ico c="🔈" t="Monitor out (unwired)" /></div>
     </div>
   );
 }
-
-function Monitors() {
-  const s = useStore();
-  return (
-    <div className="w-full h-full flex flex-col gap-1 bg-[#11151a] p-1 rounded-[2px] min-h-0">
-      <div className="flex gap-1 shrink-0"><Feed kind="preview" scene={s.prev} online={s.online} /><Feed kind="program" scene={s.prog} online={s.online} /></div>
-      <div className="flex-1 min-h-0"><Ph /></div>
-      <div className="shrink-0 grid grid-cols-5 gap-1 h-5"><button className={key} onClick={s.cut}>CUT</button><button className={key} onClick={s.mix}>AUTO</button><button className={key} onClick={s.ftb}>FTB</button><button className={key} onClick={() => s.program(s.prev)}>PVW &gt; PGM</button><button className={key} onClick={() => s.preview(s.prog)}>PGM &gt; PVW</button></div>
-    </div>
-  );
-}
-
-function RecPanel() {
-  const s = useStore(); useNow(s.rec || s.stream);
+function RecPanel({ v3 }: { v3?: boolean }) {
+  const s = useStore(); useNow(s.rec || s.stream); const [tab, setTab] = useState(v3 ? 'RECORDER' : 'REC');
   const sec = s.rec ? Math.floor((Date.now() - s.recT0) / 1000) : 0, ssec = s.stream ? Math.floor((Date.now() - s.streamT0) / 1000) : 0;
-  const b = 'h-7 rounded-[2px] border border-[#11151a] text-[11px] font-bold min-w-0 overflow-hidden ';
+  const b = 'h-6 rounded-[3px] border border-[#0d1014] text-[11px] font-bold min-w-0 overflow-hidden ';
+  const live = tab !== 'REC' && tab !== 'RECORDER';
   return (
-    <div className={pnl + ' p-2 flex flex-col gap-1.5 min-h-0'}>
-      <div className="flex items-center justify-between text-[12px] font-bold tracking-wider text-[#aeb7c4]"><span>REC</span><span className={s.rec ? 'text-[#e53935]' : ''}>{s.rec ? (s.paused ? 'PAUSED' : 'RECORDING') : 'READY'}</span></div>
-      <div className="text-center font-mono text-[#e53935] bg-[#0e1013] border border-[#11151a] py-1 leading-none whitespace-nowrap overflow-hidden" style={{ fontSize: 34 }}>{hhmmss(sec)}</div>
-      <div className="grid grid-cols-3 gap-1">
-        <button onClick={s.toggleRec} className={b + (s.rec ? 'bg-[#e53935] text-white' : 'bg-[#7a2323] text-white')}>{s.rec ? 'STOP' : 'REC'}</button>
-        <button onClick={s.togglePause} className={b + 'bg-[#cfd6e0] text-[#1f242c]'}>{s.paused ? 'RESUME' : 'PAUSE'}</button>
-        <button onClick={s.toggleStream} className={b + (s.stream ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{s.stream ? 'END' : 'LIVE'}</button>
+    <div className={pnl + ' flex flex-col min-h-0 w-full h-full'}>
+      {v3 && <div className={bar}>RECORDER</div>}
+      <div className="flex items-center shrink-0 bg-[#1a1f26] border-b border-[#0d1014]">
+        <Tabs list={v3 ? ['RECORDER', 'LIVE STREAMER'] : ['REC', 'STREAM']} cur={tab} set={setTab} cls="flex-1 !border-b-0" /><Ico c="▶" t="YouTube target (unwired)" /><Ico c="⚙" t="Output settings (unwired)" />
       </div>
-      <div className="text-[12px] text-[#aeb7c4] grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 min-h-0">
-        <span>Stream</span><span className="text-right text-[#e6e8ec]">{s.stream ? 'LIVE ' + hhmmss(ssec) : 'off'}</span>
-        <span>Resolution</span><span className="text-right text-[#e6e8ec]">{s.res} {s.vertical ? '9:16' : '16:9'}</span>
-        <span>OBS</span><span className="text-right text-[#e6e8ec]">{s.online ? 'connected' : 'offline'}</span>
+      <div className="flex-1 min-h-0 flex flex-col gap-1.5 p-2">
+        <div className="text-center font-mono text-[#e53935] bg-[#0e1013] border border-[#0d1014] py-1 leading-none" style={{ fontSize: 34 }}>{hhmmss(live ? ssec : sec)}</div>
+        <div className="text-[12px] text-[#cfd8e3] grid grid-cols-[auto_1fr] gap-x-2 gap-y-1.5">
+          <span>Name:</span><span className="bg-[#12161b] border border-[#0d1014] px-1 truncate text-[#9fb0c4]">{live ? 'stream-' + (s.stream ? 'live' : 'off') : 'remix_' + String(1).padStart(3, '0') + '.mkv'}</span>
+          <span>Remaining:</span><span className="text-[#9fb0c4]">unwired (needs disk info)</span>
+          <span>Resolution:</span><span className="text-[#9fb0c4]">{s.res} {s.vertical ? '9:16' : '16:9'}</span>
+        </div>
+        <div className="flex-1 min-h-0 flex items-center justify-center gap-2"><img src={logo} className="h-[60%] max-h-16" /><div className="leading-tight"><b className="text-[16px] tracking-widest">REMIX</b><div className="text-[11px] text-[#9fb0c4]">switcher</div></div></div>
+        <div className="grid grid-cols-3 gap-1 shrink-0">
+          <button onClick={s.toggleRec} className={b + (s.rec ? 'bg-[#e53935] text-white' : 'bg-[#7a2323] text-white')}>{s.rec ? 'STOP' : 'REC'}</button>
+          <button onClick={s.togglePause} className={b + 'bg-[#cfd6e0] text-[#1f242c]'}>{s.paused ? 'RESUME' : 'PAUSE'}</button>
+          <button onClick={s.toggleStream} className={b + (s.stream ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{s.stream ? 'END' : 'LIVE'}</button>
+        </div>
       </div>
     </div>
   );
 }
 
-function Strip({ name, label }: { name: string; label: string }) {
-  const { faders, setVolume, setAudio } = useStore(); const lv = useLevels(s => s.lv[name] || 0);
-  const f = faders[name] ?? 1; const [mute, setMute] = useState(false);
+// ---------- Mixer / other controls ----------
+const STR: { l: string; inp: string; red?: boolean; master?: boolean }[] = [{ l: 'IN 1 (L)', inp: 'Input 1', red: true }, { l: 'IN 1 (R)', inp: 'Input 1', red: true }, { l: 'IN 2 (L)', inp: 'Input 2', red: true }, { l: 'IN 2 (R)', inp: 'Input 2', red: true }, { l: 'DDR 1', inp: 'Media Clip', red: true }, { l: 'DDR 2', inp: 'Media Sequencer' }, { l: 'MS 1', inp: 'Input 3', red: true }, { l: 'MS 2', inp: 'Input 4', red: true }, { l: 'MASTER', inp: 'Master', master: true }];
+function Strip({ x }: { x: typeof STR[0] }) {
+  const { faders, setVolume, setAudio } = useStore(); const lv = useLevels(s => s.lv[x.inp] || 0);
+  const f = faders[x.inp] ?? 1; const [on, setOn] = useState(true); const [fade, setFade] = useState(false);
   return (
-    <div className="flex flex-col items-center gap-1 px-1 min-h-0 h-full w-[84px]">
-      <div className="text-[11px] font-bold text-[#e6e8ec] bg-[#2b6f7a] w-full text-center">{label}</div>
-      <div className="flex-1 min-h-0 flex gap-1.5 items-stretch">
-        <input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume(name, +e.target.value)} className="accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 14 }} />
-        <div className="w-2 bg-[#0e1013] border border-[#11151a] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
+    <div className="flex flex-col items-stretch gap-1 min-w-0 h-full flex-1">
+      <div className={'text-[11px] text-center text-white py-0.5 ' + (x.red && on ? 'bg-[#b02a2a]' : 'bg-[#2c333d] text-[#9fb0c4]')}>{x.l}</div>
+      <div className="flex-1 min-h-0 flex gap-1 justify-center">
+        <div className="flex flex-col justify-between text-[11px] text-[#7d8998] text-right py-1">{['+1', '0', '-10', '-30', '-50', '-70', '-90'].map(t => <span key={t}>{t}</span>)}</div>
+        <input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume(x.inp, +e.target.value)} className="accent-[#3aa7c9]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 14 }} />
+        <div className="w-1.5 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div>
       </div>
-      <button onClick={() => { setMute(!mute); setAudio(name, !mute, f, 0); }} className={'text-[11px] w-full border border-[#11151a] ' + (mute ? 'bg-[#e53935] text-white' : 'bg-[#2b313b] text-[#cfd6e0]')}>{mute ? 'MUTED' : 'ON'}</button>
+      <div className="text-center text-[12px] bg-[#0e1013] border border-[#0d1014] text-[#e6ebf2]">{dbOf(f)}</div>
+      <Chk on={on} set={v => { setOn(v); if (!x.master) setAudio(x.inp, !v, f, 0); }} label="ON" />
+      {x.master ? <button className="text-[11px] bg-[#2b323c] border border-[#0d1014] py-0.5 hover:bg-[#363f4b]" title="Reset all faders (wired)" onClick={() => STR.forEach(z => setVolume(z.inp, 1))}>RESET ALL</button> : <Chk on={fade} set={setFade} label="FADE" />}
     </div>
   );
 }
-
-function Tabs({ v3 }: { v3?: boolean }) {
-  const { prev, preview, program, trans, setTrans, mix, res } = useStore();
-  const [caps, setCaps] = useState<string[]>([]); const [sel, setSel] = useState(-1); const [jobs, setJobs] = useState<string[]>([]);
-  const { overlays, toggleOverlay, prog, rec, recT0 } = useStore(); const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow();
-  const [shot, setShot] = useState<string>();
-  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'] : ['AUDIO MIXER', 'LOGO', 'TICKER', 'OVERLAY', 'CAPTURE', 'CLOCK'];
-  const capture = async () => { const d = await grab(prog); if (d) { setShot(d); setCaps(c => [d, ...c].slice(0, 15)); setSel(0); } else setShot(''); };
-  const dl = (d: string) => { const a = document.createElement('a'); a.href = d; a.download = `capture-${Date.now()}.jpg`; a.click(); };
+function Others({ v3 }: { v3?: boolean }) {
+  const { overlays, toggleOverlay, prog, prev, preview, program, rec, recT0, trans, setTrans, mix, res } = useStore();
+  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
+  const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow(); const [page, setPage] = useState(2);
+  const [caps, setCaps] = useState<string[]>([]); const [sel, setSel] = useState(0); const [jobs, setJobs] = useState<string[]>([]); const [inSrc, setInSrc] = useState('PGM'); const [free, setFree] = useState('n/a');
+  useEffect(() => { (navigator as any).storage?.estimate?.().then((e: any) => e && setFree(Math.round((e.quota - e.usage) / 1048576) + ' MB')).catch(() => {}); }, []);
+  const capture = async () => { const d = await grab(inSrc === 'PGM' ? prog : SRC[+inSrc - 1] || prog); if (d) { setCaps(c => { const n = [d, ...c].slice(0, 15); return n; }); setSel(0); } };
   const kb = Math.round(caps.reduce((n, c) => n + c.length * 0.75, 0) / 1024);
+  const dl = (d: string) => { const a = document.createElement('a'); a.href = d; a.download = `capture-${Date.now()}.jpg`; a.click(); };
+  const ovl = (n: string) => <div className="h-full flex flex-col items-center justify-center gap-2 text-[13px] text-[#cfd8e3]"><div>{n} on the program output</div><button onClick={() => toggleOverlay(n)} className={'px-8 py-3 rounded-[3px] border border-[#0d1014] font-bold ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{overlays[n] ? 'ON AIR, click to hide' : 'SHOW ' + n.toUpperCase()}</button></div>;
   return (
-    <div className={pnl + ' flex flex-col min-h-0 min-w-0'}>
-      <div className="flex text-[12px] font-bold tracking-wider text-[#aeb7c4] border-b border-[#11151a] shrink-0 overflow-hidden">
-        {TABS.map(t => <button key={t} onClick={() => setTab(t)} className={'px-2.5 py-1 whitespace-nowrap ' + (tab === t ? 'bg-[#2f8f83] text-white' : 'hover:bg-[#2b313b]')}>{t}</button>)}
-      </div>
+    <div className={pnl + ' flex flex-col min-h-0 min-w-0 w-full h-full'}>
+      {v3 && <div className={bar}>OTHER CONTROLS</div>}
+      <Tabs list={TABS} cur={tab} set={t => t !== '3D TEXT' && setTab(t)} />
       <div className="flex-1 min-h-0 p-1.5 overflow-hidden">
-        {tab === 'AUDIO MIXER' && <div className="h-full flex gap-1 justify-between">{SRC.map(n => <Strip key={n} name={n} label={SHORT[n]} />)}</div>}
-        {(tab === 'LOGO' || tab === 'TICKER') && (() => { const n = tab === 'LOGO' ? 'Logo' : 'Ticker'; return <div className="h-full flex flex-col items-center justify-center gap-2 text-[13px] text-[#cfd6e0]"><div>{n} on the program output</div><button onClick={() => toggleOverlay(n)} className={'px-8 py-3 rounded-[2px] border border-[#11151a] font-bold ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{overlays[n] ? 'ON AIR, click to hide' : 'SHOW ' + n.toUpperCase()}</button></div>; })()}
-        {tab === 'OVERLAY' && <div className="h-full grid grid-cols-2 gap-2 content-center">{OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'py-4 rounded-[2px] border border-[#11151a] font-bold text-[13px] ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{n}{overlays[n] ? ' (on)' : ''}</button>)}</div>}
-        {tab === 'CAPTURE' && (v3 ? <div className="h-full flex gap-2 min-h-0">
-          <div className="flex-1 min-w-0 grid grid-cols-5 gap-1 content-start">{Array.from({ length: 15 }, (_, k) => <button key={k} onClick={() => setSel(k)} className={'aspect-video bg-[#12151a] border text-[11px] text-[#8c97a8] overflow-hidden ' + (sel === k ? 'border-[#f2ba36]' : 'border-[#11151a]')}>{caps[k] ? <img src={caps[k]} className="w-full h-full object-cover" /> : String(k + 1).padStart(2, '0')}</button>)}</div>
-          <div className="w-[26%] flex flex-col gap-1 min-h-0"><div className="flex-1 min-h-0 bg-black border border-[#11151a] flex items-center justify-center text-[11px] text-[#8c97a8]">{sel >= 0 && caps[sel] ? <img src={caps[sel]} className="w-full h-full object-contain" /> : shot === '' ? 'No video from OBS' : 'Preview'}</div>
-            <button onClick={capture} className={key + ' !h-7'}>CAPTURE PROGRAM</button><button onClick={() => sel >= 0 && caps[sel] && dl(caps[sel])} className={key + ' !h-7'}>SAVE SELECTED</button></div>
-          <div className="w-[24%] text-[12px] text-[#aeb7c4] grid grid-cols-[auto_1fr] gap-x-2 content-start"><b className="col-span-2 text-[#e6e8ec]">INFO</b><span>Captured</span><span className="text-right">{caps.length} / 15</span><span>Size</span><span className="text-right">{kb} KB</span><span>Source</span><span className="text-right truncate">{prog || '-'}</span><span>Output</span><span className="text-right">{res}</span></div>
-        </div> : <div className="h-full flex items-center gap-3"><button onClick={capture} className="px-5 py-3 rounded-[2px] bg-[#cfd6e0] text-[#1f242c] font-bold text-[13px] border border-[#11151a]">SAVE STILL OF PROGRAM</button><div className="h-full aspect-video bg-black border border-[#11151a] flex items-center justify-center text-[12px] text-[#8c97a8]">{shot ? <img src={shot} className="w-full h-full object-contain" /> : shot === '' ? 'No video from OBS' : 'No capture yet'}</div></div>)}
-        {(tab === 'MS 1' || tab === 'MS 2') && (() => { const n = tab === 'MS 1' ? 'Media Clip' : 'Media Sequencer'; return <div className="h-full flex gap-3 items-center"><div className="h-full aspect-video overflow-hidden border border-[#11151a]"><Thumb name={n} /></div><div className="flex flex-col gap-1.5 w-40"><b className="text-[13px]">{n}</b><button className={key + ' !h-7'} onClick={() => preview(n)}>TO PREVIEW</button><button className={key + ' !h-7'} onClick={() => program(n)}>TO PROGRAM</button></div></div>; })()}
-        {tab === 'MULTIVIEWER' && <div className="h-full grid grid-cols-3 gap-1">{SRC.map(n => <button key={n} onClick={() => preview(n)} className={'relative overflow-hidden border-2 ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#2f9e4f]' : 'border-[#11151a]')}><Thumb name={n} /><span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{n}</span></button>)}</div>}
-        {tab === 'FX SEQUENCER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#8c97a8]">Click a step: sets that transition, then takes preview to program.</div><div className="grid grid-cols-4 gap-1.5 flex-1 min-h-0">{TRANSITIONS.map(([n, l]) => <button key={n} onClick={() => { setTrans(n); setTimeout(mix, 150); }} className={key + (trans === n ? ' !from-[#f2ba36] !to-[#c8952a]' : '')}>{l}</button>)}</div></div>}
-        {tab === 'SCHEDULER' && <div className="h-full flex flex-col gap-1.5 text-[13px]"><div className="text-[12px] text-[#8c97a8]">Take preview to program after a delay (runs while this window is open).</div><div className="flex gap-1.5">{[5, 10, 30, 60].map(sec => <button key={sec} className={key + ' !h-7'} onClick={() => { const label = `${new Date(Date.now() + sec * 1000).toLocaleTimeString()}  take ${prev || 'preview'}`; setJobs(j => [label, ...j]); setTimeout(() => mix(), sec * 1000); }}>in {sec}s</button>)}</div><div className="flex-1 min-h-0 overflow-auto bg-[#12151a] border border-[#11151a] p-1 text-[12px] text-[#cfd6e0]">{jobs.length ? jobs.map((j, k) => <div key={k}>{j}</div>) : 'No jobs yet'}</div></div>}
-        {tab === 'CLOCK' && <div className="h-full flex flex-col items-center justify-center font-mono text-[#e6e8ec]"><div className="text-[40px]">{new Date(now).toLocaleTimeString([], { hour12: false })}</div><div className="text-[13px] text-[#8c97a8]">{new Date(now).toDateString()} | REC {hhmmss(rec ? Math.floor((now - recT0) / 1000) : 0)}</div></div>}
+        {tab === 'AUDIO MIXER' && <div className="h-full flex flex-col gap-1"><div className="flex-1 min-h-0 flex gap-1">{STR.map(x => <Strip key={x.l} x={x} />)}</div><div className="flex items-center gap-2 shrink-0 text-[12px]"><Ico c="◀" f={() => setPage(Math.max(1, page - 1))} /><span className="bg-[#0e1013] border border-[#0d1014] px-3">{page}</span><Ico c="▶" f={() => setPage(page + 1)} /><button className="px-5 py-0.5 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Fade (unwired)">FADE</button></div></div>}
+        {(tab === 'MS 1' || tab === 'MS 2') && (() => { const n = tab === 'MS 1' ? 'Input 3' : 'Input 4'; return <div className="h-full flex gap-3 items-center"><div className="h-full aspect-video overflow-hidden border border-[#0d1014]"><Thumb name={n} /></div><div className="flex flex-col gap-1.5 w-40"><b className="text-[13px]">{n}</b><button className={key + ' !h-7'} onClick={() => preview(n)}>TO PREVIEW</button><button className={key + ' !h-7'} onClick={() => program(n)}>TO PROGRAM</button></div></div>; })()}
+        {tab === 'LOGO' && ovl('Logo')}{tab === 'TICKER' && ovl('Ticker')}
+        {(tab === 'MULTIVIEWER' || tab === 'INPUT PREVIEWS') && <div className="h-full grid grid-cols-3 gap-1">{SRC.map(n => <button key={n} onClick={() => preview(n)} className={'relative overflow-hidden border-2 ' + (prog === n ? 'border-[#e53935]' : prev === n ? 'border-[#2f9e4f]' : 'border-[#0d1014]')}><Thumb name={n} /><span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{n}</span></button>)}</div>}
+        {tab === 'FX SEQUENCER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#9fb0c4]">Click a step: sets that transition, then takes preview to program (wired).</div><div className="grid grid-cols-4 gap-1.5 flex-1 min-h-0">{TRANSITIONS.map(([n, l]) => <button key={n} onClick={() => { setTrans(n); setTimeout(mix, 150); }} className={key + (trans === n ? ' !from-[#f2ba36] !to-[#c8952a]' : '')}>{l}</button>)}</div></div>}
+        {tab === 'SCHEDULER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#9fb0c4]">Take preview to program after a delay (wired, runs while the window is open).</div><div className="flex gap-1.5">{[5, 10, 30, 60].map(sec => <button key={sec} className={key + ' !h-7'} onClick={() => { setJobs(j => [`${new Date(Date.now() + sec * 1000).toLocaleTimeString()}  take ${prev || 'preview'}`, ...j]); setTimeout(() => mix(), sec * 1000); }}>in {sec}s</button>)}</div><div className="flex-1 min-h-0 overflow-auto bg-[#12151a] border border-[#0d1014] p-1 text-[12px]">{jobs.length ? jobs.map((j, k) => <div key={k}>{j}</div>) : 'No jobs yet'}</div></div>}
+        {tab === 'OVERLAY' && <div className="h-full grid grid-cols-2 gap-2 content-center">{OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'py-4 rounded-[3px] border border-[#0d1014] font-bold text-[13px] ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{n}{overlays[n] ? ' (on)' : ''}</button>)}</div>}
+        {tab === 'CLOCK' && <div className="h-full flex flex-col items-center justify-center font-mono"><div className="text-[44px]">{new Date(now).toLocaleTimeString([], { hour12: false })}</div><div className="text-[12px] text-[#9fb0c4]">{new Date(now).toDateString()} | REC {hhmmss(rec ? Math.floor((now - recT0) / 1000) : 0)}</div></div>}
+        {tab === 'CAPTURE' && (
+          <div className="h-full flex gap-2 min-h-0">
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col"><div className="flex-1 min-h-0 grid grid-cols-5 gap-1 content-start overflow-hidden">{Array.from({ length: 15 }, (_, k) => <button key={k} onClick={() => setSel(k)} className={'relative aspect-video bg-[#e8e8e8] border-2 overflow-hidden ' + (sel === k ? 'border-[#f2ba36]' : caps[k] ? 'border-[#3fae5a]' : 'border-[#0d1014]')}>{caps[k] ? <img src={caps[k]} className="w-full h-full object-cover" /> : <span className="absolute inset-0 flex items-end justify-center"><span className="w-[46%] h-[70%] rounded-t-full bg-[#2a2a2a]" /></span>}<span className="absolute left-0.5 top-0 text-[11px] text-[#222] font-bold bg-white/70 px-0.5">{String(k + 1).padStart(2, '0')}</span><span className="absolute right-0.5 top-0 text-[11px] text-[#d98a00] bg-black/60 px-0.5">{caps[k] ? '01/60' : '00/60'}</span><span className="absolute inset-x-0 bottom-0 text-[11px] bg-black/70 text-white">Take {String(k + 1).padStart(2, '0')}</span></button>)}</div></div>
+            <div className="flex flex-col gap-1 w-[26px] shrink-0"><Ico c="📷" t="Capture program (wired)" f={capture} /><Ico c="💾" t="Save selected (wired)" f={() => caps[sel] && dl(caps[sel])} /><Ico c="🗑" t="Clear all (wired)" f={() => setCaps([])} /><Ico c="↻" t="Refresh (wired)" f={() => setCaps(c => [...c])} /></div>
+            <div className="w-[26%] flex flex-col gap-1 min-h-0"><div className={bar}>PREVIEW</div><div className="flex-1 min-h-0 bg-black border border-[#0d1014] flex items-center justify-center text-[11px] text-[#9fb0c4]">{caps[sel] ? <img src={caps[sel]} className="w-full h-full object-contain" /> : 'No capture'}</div><div className="h-1 bg-[#0e1013]" /><div className="text-center text-[#3aa7c9] font-mono text-[14px]">{hhmmss(0)}</div></div>
+            <div className="w-[27%] flex flex-col gap-1 min-h-0 text-[12px]"><div className={bar}>INFO</div>
+              <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-[#cfd8e3]"><span>Remaining Time:</span><span>00:00:00</span><span>Captured File Size:</span><span>{(kb / 1024).toFixed(2)} MB</span><span>Free HDD Space:</span><span>{free}</span><span>File Name:</span><span className="truncate">{caps[sel] ? `capture-${sel + 1}.jpg` : '-'}</span></div>
+              <div className={bar}>SELECT INPUT</div><div className="flex gap-1">{['1', '2', '3', '4', 'PGM'].map(i => <button key={i} onClick={() => setInSrc(i)} className={'flex-1 py-0.5 border border-[#0d1014] ' + (inSrc === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#cfd8e3]')}>{i}</button>)}</div></div>
+          </div>)}
       </div>
     </div>
   );
 }
 
-function Bus({ label, on, pick, tone }: { label: string; on: string; pick: (s: string) => void; tone: string }) {
-  return (
-    <div className="grid items-center gap-1.5" style={{ gridTemplateColumns: '18px repeat(6,1fr)' }}>
-      <span className="text-[13px] font-bold text-[#aeb7c4]">{label}</span>
-      {SRC.map(n => <button key={n} onClick={() => pick(n)} className={'h-full min-h-[18px] rounded-[2px] border border-[#11151a] text-[13px] font-bold ' + (on === n ? tone + ' text-white' : 'bg-gradient-to-b from-[#d5dbe3] to-[#a9b2bf] text-[#1f242c] hover:from-white')}>{SHORT[n]}</button>)}
-    </div>
-  );
-}
-
-function BusPanel() {
-  const { prog, prev, preview, program } = useStore();
-  return (
-    <div className={pnl + ' p-2 grid gap-1.5 min-h-0'} style={{ gridTemplateRows: '16px minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)' }}>
-      <div className="text-[12px] font-bold tracking-wider text-[#aeb7c4] flex gap-4"><span>BUS ROWS</span><span className="text-[#8c97a8] font-normal">A = on air now, B = next (preview)</span></div>
-      <Bus label="A" on={prog} pick={program} tone="bg-[#e53935]" />
-      <Bus label="B" on={prev} pick={preview} tone="bg-[#2f9e4f]" />
-      <div className="pl-[24px] min-h-0"><Ph label="ROWS C / D RESERVED" /></div>
-    </div>
-  );
-}
-
-function TransCtl() {
-  const { trans, setTrans, rate, setRate, cut, mix, ftb } = useStore();
-  const [t, setT] = useState(0);
-  return (
-    <div className={pnl + ' p-2 flex gap-2 min-h-0 min-w-0'}>
-      <div className="flex-1 flex flex-col gap-1.5 min-w-0">
-        <div className="text-[12px] font-bold tracking-wider text-[#aeb7c4]">TRANSITION</div>
-        <select value={trans} onChange={e => setTrans(e.target.value)} className="bg-[#2b313b] text-[#e6e8ec] text-[13px] border border-[#11151a] py-1">{TRANSITIONS.map(([n, l]) => <option key={n} value={n}>{l}</option>)}</select>
-        <div className="text-[11px] text-[#8c97a8]">SPEED (ms)</div>
-        <div className="grid grid-cols-4 gap-1">{[250, 500, 1000, 2000].map(ms => <button key={ms} onClick={() => setRate(ms)} className={'text-[12px] border border-[#11151a] py-1 ' + (rate === ms ? 'bg-[#2f8f83] text-white' : 'bg-[#2b313b] text-[#cfd6e0]')}>{ms}</button>)}</div>
-        <div className="grid grid-cols-2 gap-1 flex-1 min-h-[30px]"><button className={key} onClick={() => { setTrans('Fade'); mix(); }}>MIX</button><button className={key} onClick={cut}>CUT</button><button className={key} onClick={mix}>AUTO</button><button className={key} onClick={ftb}>FTB</button></div>
-      </div>
-      <div className="flex flex-col items-center gap-1 w-[28px]">
-        <input type="range" min={0} max={100} value={t} onChange={e => { const v = +e.target.value; setT(v); if (v >= 98) { mix(); setTimeout(() => setT(0), 400); } }} onMouseUp={() => t < 98 && setT(0)} className="flex-1 accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 18 }} title="T-bar: drag to the end to take" />
-        <span className="text-[11px] text-[#8c97a8]">T-BAR</span>
+// ---------- Bus rows ----------
+const COLS2 = ['1', '2', 'GFX1', 'GFX2', 'DDR1', 'DDR2', 'MS 1', 'MS 2'];
+const COLS3 = ['1', '2', '3', '4', 'GFX1', 'GFX2', 'DDR1', 'DDR2', 'MS 1', 'MS 2'];
+const MAP2: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', DDR1: 'Media Clip', DDR2: 'Media Sequencer', 'MS 1': 'Input 3', 'MS 2': 'Input 4' };
+const MAP3: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', '3': 'Input 3', '4': 'Input 4', DDR1: 'Media Clip', DDR2: 'Media Sequencer' };
+function Bus({ v3 }: { v3?: boolean }) {
+  const { prog, prev, preview, program, overlays, toggleOverlay } = useStore();
+  const cols = v3 ? COLS3 : COLS2, map = v3 ? MAP3 : MAP2; const [busSel, setBusSel] = useState('A'); const [sw, setSw] = useState(false);
+  const gfx: Record<string, string> = { GFX1: 'Logo', GFX2: 'Lower third' };
+  const grid = { gridTemplateColumns: `repeat(${cols.length},1fr)` };
+  const Row = ({ label, kind }: { label: string; kind: 'A' | 'B' | 'C' | 'D' }) => (
+    <div className="flex items-center gap-1 min-h-0 flex-1">
+      <span className="w-[38px] text-[12px] text-[#9fb0c4] text-right pr-1 shrink-0">{label}</span>
+      <div className="flex-1 grid gap-1.5 h-full" style={grid}>
+        {cols.map(c => { const sc = map[c]; const g = gfx[c];
+          if (kind === 'C' || kind === 'D') return <button key={c} className={dim} title="Bus C and D are unwired">{c}</button>;
+          const on = sc ? (kind === 'A' ? prog === sc : prev === sc) : false;
+          const onG = g ? !!overlays[g] && kind === 'A' : false;
+          return <button key={c} title={sc || g ? '' : 'unwired'} onClick={() => { if (sc) (kind === 'A' ? program : preview)(sc); else if (g && kind === 'A') toggleOverlay(g); }} className={'h-full w-full rounded-[3px] border border-[#0d1014] text-[13px] font-bold shadow-[inset_0_1px_0_rgba(255,255,255,.6),0_2px_3px_rgba(0,0,0,.5)] ' + ((on && kind === 'A') || onG ? 'bg-gradient-to-b from-[#ff6a5c] to-[#c92a2a] text-white' : on ? 'bg-gradient-to-b from-[#5be37a] to-[#1f9e3f] text-white' : 'bg-gradient-to-b from-[#dde3ea] to-[#a3adbb] text-[#1b2028] hover:from-white')}>{c}</button>; })}
       </div>
     </div>
   );
-}
-
-function Players() {
-  const { overlays, toggleOverlay, prev, prog } = useStore();
   return (
-    <div className="grid grid-cols-2 grid-rows-2 gap-1.5 min-h-0 min-w-0">
-      {[['GRAPHIC 1', 'Logo'], ['GRAPHIC 2', 'Lower third']].map(([l, o]) => <button key={l} onClick={() => toggleOverlay(o)} className={pnl + ' p-1 flex flex-col text-[11px] text-[#aeb7c4] min-h-0 ' + (overlays[o] ? 'ring-2 ring-[#e53935]' : '')}><span>{l}</span><span className="flex-1 min-h-0 flex items-center justify-center bg-[#12151a] text-[13px] font-bold text-[#e6e8ec]">{o}{overlays[o] ? ' ON' : ''}</span></button>)}
-      {[['PLAYER 1', 'Media Clip'], ['PLAYER 2', 'Media Sequencer']].map(([l, n]) => <div key={l} className={pnl + ' p-1 flex flex-col text-[11px] text-[#aeb7c4] min-h-0 ' + (prog === n ? 'ring-2 ring-[#e53935]' : prev === n ? 'ring-2 ring-[#2f9e4f]' : '')}><span>{l}</span><div className="flex-1 min-h-0 overflow-hidden"><Thumb name={n} /></div></div>)}
+    <div className={pnl + ' flex flex-col gap-1 min-h-0 w-full h-full'}>
+      {v3 && <div className={bar}>SWITCHER</div>}
+      <div className="flex items-center gap-1.5 px-2 shrink-0 text-[12px] text-[#cfd8e3]">
+        <button onClick={() => setSw(!sw)} className={'w-7 h-3.5 rounded-full border border-[#0d1014] ' + (sw ? 'bg-[#3aa7c9]' : 'bg-[#2a313b]')} title="On-bus mode (unwired)" /><span>On Bus</span><span className="ml-2">BUS</span>
+        {['A', 'B', 'C', 'D'].map(b => <button key={b} onClick={() => setBusSel(b)} className={'w-6 h-5 text-[12px] border border-[#0d1014] ' + (busSel === b ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{b}</button>)}
+        {['◍', '▤', '◐', '☼', '⚙', '▶'].map((c, i) => <Ico key={i} c={c} t="Switcher option (unwired)" />)}
+        <span className="text-[#9fb0c4] ml-1">Blue 1</span><span className="flex-1" /><Ico c="↻" t="Refresh (unwired)" />
+      </div>
+      <div className="flex-1 min-h-0 flex flex-col gap-1 px-2 pb-2">
+        <Row label={v3 ? 'S - C' : 'C'} kind="C" /><Row label={v3 ? 'S - D' : 'D'} kind="D" />
+        {v3 && <div className="h-2 text-[11px] text-[#7d8998] flex pl-[42px]">{COLS3.slice(0, 4).map(c => <span key={c} className="flex-1 text-center">9</span>)}<span className="flex-[6]" /></div>}
+        <Row label={v3 ? '1 - A' : 'A'} kind="A" /><Row label={v3 ? 'T - B' : 'B'} kind="B" />
+      </div>
     </div>
   );
 }
 
-function TransPanel() { return <div className="grid gap-1.5 min-h-0" style={{ gridTemplateColumns: '1.2fr 1.1fr' }}><TransCtl /><Players /></div>; }
+// ---------- Transition controls + lever ----------
+function Lever({ v3 }: { v3?: boolean }) {
+  const { mix } = useStore(); const [p, setP] = useState(0); const box = useRef<HTMLDivElement>(null); const drag = useRef(false);
+  const at = (e: React.PointerEvent) => { const r = box.current!.getBoundingClientRect(); return Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)); };
+  const move = (e: React.PointerEvent) => { if (!drag.current) return; const v = at(e); setP(v); obsCall('SetTBarPosition', { position: v, release: false }); };
+  const up = async (e: React.PointerEvent) => { if (!drag.current) return; drag.current = false; const v = at(e); setP(v); const r = await obsCall('SetTBarPosition', { position: v, release: true }); if (!r.ok && v > 0.95) mix(); setTimeout(() => setP(0), 450); };
+  return (
+    <div className="absolute top-[3%] bottom-[4%]" style={{ left: v3 ? '62%' : '66%', width: '20%' }}>
+      <div ref={box} className="relative w-full h-full touch-none" onPointerDown={e => { drag.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); setP(at(e)); }} onPointerMove={move} onPointerUp={up}>
+        <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[10px] rounded-full bg-gradient-to-r from-[#0a0c0f] to-[#2a3038] shadow-[inset_0_0_4px_#000]" />
+        <div className="absolute left-1/2 -translate-x-1/2 top-[6px] bottom-[6px] w-px bg-[#566170]" />
+        <span className="absolute left-[2%] top-[2%] w-2 h-2 rounded-full bg-[#e53935] shadow-[0_0_5px_#e53935]" /><span className="absolute left-[2%] top-1/2 text-[#cfd8e3] text-[11px]">▶</span><span className="absolute left-[2%] bottom-[2%] w-2 h-2 rounded-full bg-[#3fae5a] shadow-[0_0_5px_#3fae5a]" />
+        <div className="absolute left-1/2 -translate-x-1/2 w-[92%] h-[30px] rounded-[10px] bg-gradient-to-b from-[#f4f7fa] via-[#aab4c0] to-[#6b7684] border border-[#0d1014] shadow-[0_4px_8px_rgba(0,0,0,.7),inset_0_1px_0_#fff] cursor-grab" style={{ top: `calc(${p * 100}% - ${p * 30}px)` }}><div className="absolute inset-x-[8%] top-1/2 h-[3px] bg-[#2a3038] rounded" /></div>
+      </div>
+    </div>
+  );
+}
+function TransCtl({ v3 }: { v3?: boolean }) {
+  const { trans, setTrans, setRate, rate, cut, mix, ftb } = useStore(); const [dve, setDve] = useState(true); const [spd, setSpd] = useState(2); const [dir, setDir] = useState(1);
+  const code = v3 ? '000000' : '100000';
+  const sm = (t: string) => <div className="text-[11px] text-[#cfd8e3] text-center mt-0.5">{t}</div>;
+  const rb = <div className="bg-[#0e1013] border border-[#0d1014] text-[#3aa7c9] text-[12px] text-center w-full">{rate >= 1000 ? 2 : 1}</div>;
+  return (
+    <div className={pnl + ' relative w-full h-full min-h-0'}>
+      {v3 && <div className={bar + ' absolute top-0 inset-x-0'}>TRANSITION CONTROLS</div>}
+      <div className="absolute" style={{ left: '3%', top: v3 ? '12%' : '8%', width: '24%' }}>
+        {!v3 && <div className="text-[11px] text-[#cfd8e3] mb-0.5">TRANSITION</div>}
+        <div className="aspect-[1.3] bg-gradient-to-b from-[#9aa3ad] to-[#59626d] flex items-center justify-center text-[44px] text-[#e9edf2] font-bold">A</div>
+        <div className="mt-1 bg-[#0e1013] border border-[#0d1014] text-center text-[16px] text-[#3a8fd6] font-mono">{code}</div>
+        <div className="text-[11px] text-[#cfd8e3] mt-2">{v3 ? 'DVE SPEED' : 'OVE SPEED'}</div>
+        <div className="grid grid-cols-5 gap-0.5 mt-0.5">{Array.from({ length: 10 }, (_, i) => <button key={i} onClick={() => { setSpd(i + 1); setRate((i + 1) * 250); }} className={(v3 ? 'rounded-[2px] ' : 'rounded-full ') + 'aspect-square text-[11px] border border-[#0d1014] ' + (spd === i + 1 ? (v3 ? 'bg-[#e8821e]' : 'bg-[#2f8f83]') + ' text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{i + 1}</button>)}</div>
+      </div>
+      <div className="absolute" style={{ left: '32%', top: v3 ? '12%' : '8%', width: '28%' }}>
+        <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={key} onClick={() => { setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => setDve(!dve)} title="DVE toggle (unwired effect)" className={'rounded-[3px] border border-[#0d1014] text-[13px] font-bold ' + (dve ? 'bg-gradient-to-b from-[#5fd0ee] to-[#1f8fb5] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>DVE</button></div>
+        <div className="grid grid-cols-2 gap-1.5"><div>{sm('RATE')}{rb}</div><div>{sm('RATE')}{rb}</div></div>
+        <div className="text-[11px] text-[#cfd8e3] mt-8">DIRECTION</div>
+        <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => setDir(i)} title="Direction (unwired)" className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<span className="text-[#9fb0c4] text-[12px] ml-1">↑↓</span></div>
+        <div className="grid grid-cols-2 gap-1.5 h-[34px] mt-5"><button className={key} onClick={cut}>CUT</button><button className={key} onClick={mix}>AUTO</button></div>
+      </div>
+      <Lever v3={v3} />
+      <div className="absolute" style={{ right: '3%', width: '13%', top: '8%' }}><Ico c="⚙" t="Unwired" /><div className="mt-2"><Ico c="🎞" t="Unwired" /></div></div>
+      <div className="absolute" style={{ right: '2%', width: '15%', bottom: '5%' }}>{sm('RATE')}<div className="mb-1">{rb}</div><div className="h-[34px]"><button className={key} onClick={ftb}>FTB</button></div></div>
+    </div>
+  );
+}
 
-// Block boxes in % of the window: [x, y, w, h]. Measured from the two reference screens (app area only, no taskbar).
-const L2 = { browser: [0.6, 3.4, 45.7, 68.3], mon: [48.2, 3.4, 35.1, 36.5], master: [84.6, 3.4, 3.4, 36.5], rec: [88.4, 3.4, 11.4, 36.5], tabs: [47.1, 43.3, 41, 28.7], side: [88.4, 43.3, 11.4, 28.7], bus: [0.3, 73.4, 56.7, 26.4], trans: [57.2, 73.4, 22.8, 26.4], players: [80.8, 73.4, 19, 26.4] };
-const L3 = { browser: [0.2, 3.4, 36.7, 60.6], mon: [37.7, 3.4, 38.2, 35.2], master: [0, 0, 0, 0], rec: [76.7, 3.4, 20, 35.2], tabs: [37.5, 39.6, 58.8, 24.9], side: [0, 0, 0, 0], bus: [0.1, 65, 39.1, 35], trans: [39.8, 65, 28.8, 35], players: [70.2, 65, 26.5, 35] };
-const Box = ({ r, children }: { r: number[]; children: React.ReactNode }) => r[2] ? <div className="absolute min-w-0 min-h-0 flex" style={{ left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' }}><div className="w-full h-full min-w-0 min-h-0 grid">{children}</div></div> : null;
+// ---------- Players ----------
+function Player({ n, input, v3 }: { n: number; input: string; v3?: boolean }) {
+  const { prog, prev } = useStore(); const [t, setT] = useState(0); const [lock, setLock] = useState(false); const [loop, setLoop] = useState(true);
+  useEffect(() => { const id = setInterval(async () => { const r = await obsCall('GetMediaInputStatus', { inputName: input }); if (r.ok && typeof r.data.mediaCursor === 'number') setT(r.data.mediaCursor / 1000); }, 1000); return () => clearInterval(id); }, [input]);
+  const b = (c: string, f: () => void, tt: string) => <button title={tt} onClick={f} className="flex-1 text-[12px] text-[#cfd8e3] hover:bg-[#2b323c] rounded-[2px] py-0.5">{c}</button>;
+  return (
+    <div className="flex flex-col min-h-0 min-w-0 flex-1">
+      <div className={bar}>{'DIGITAL PLAYER ' + n}</div>
+      <div className="flex-1 min-h-0 flex gap-1">
+        <div className="flex flex-col gap-1 pt-1"><Ico c="📂" t="Open (unwired)" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /><Ico c="🔊" t="Volume (unwired)" /></div>
+        <div className={'flex-1 min-w-0 overflow-hidden border-2 ' + (prog === input ? 'border-[#e53935]' : prev === input ? 'border-[#2f9e4f]' : 'border-[#0d1014]')}><Thumb name={input} /></div>
+      </div>
+      <div className="flex shrink-0 pl-8">{b('|◀', () => act(input, 'PREVIOUS'), 'Previous')}{b('◀◀', () => act(input, 'RESTART'), 'Restart')}{b('▶', () => act(input, 'PLAY'), 'Play')}{b('❚❚', () => act(input, 'PAUSE'), 'Pause')}{b('▶▶', () => act(input, 'NEXT'), 'Next')}{b('▶|', () => act(input, 'STOP'), 'Stop')}<button onClick={() => setLoop(!loop)} className={'flex-1 text-[12px] ' + (loop ? 'text-[#e8821e]' : 'text-[#5d6978]')} title="Loop (UI only)">⟳</button></div>
+      <div className="text-center font-mono text-[#3aa7c9] text-[14px] bg-[#0e1013] shrink-0">{ff(t)}</div>
+    </div>
+  );
+}
+function Gfx({ n, o, img }: { n: number; o: string; img: string }) {
+  const { overlays, toggleOverlay } = useStore(); const [lock, setLock] = useState(false);
+  return (
+    <div className="flex flex-col min-h-0 min-w-0 flex-1">
+      <div className={bar}>{'GRAPHIC ' + n}</div>
+      <div className="flex-1 min-h-0 flex gap-1"><div className="flex flex-col gap-1 pt-1"><Ico c="📂" t="Open (unwired)" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /></div>
+        <button onClick={() => toggleOverlay(o)} className={'flex-1 min-w-0 relative overflow-hidden border-2 ' + (overlays[o] ? 'border-[#e53935]' : 'border-[#0d1014]')} title={o + ' overlay (wired)'}><img src={img} className="w-full h-full object-cover" /><span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{o}{overlays[o] ? ' ON' : ''}</span></button></div>
+    </div>
+  );
+}
+function Players({ v3 }: { v3?: boolean }) {
+  return (
+    <div className={pnl + ' flex flex-col gap-1 p-1 min-h-0 w-full h-full'}>
+      {v3 && <div className={bar + ' -m-1 mb-0'}>MEDIA PLAYERS</div>}
+      <div className="flex gap-1.5 flex-[0.9] min-h-0"><Gfx n={1} o="Logo" img={STOCK_IMAGES[0]} /><Gfx n={2} o="Lower third" img={STOCK_IMAGES[1]} /></div>
+      <div className="flex gap-1.5 flex-[1.2] min-h-0"><Player n={1} input="Media Clip" v3={v3} /><Player n={2} input="Media Sequencer" v3={v3} /></div>
+    </div>
+  );
+}
 
-function Side() { return <Ph />; }
+// ---------- Menu ----------
+function Menu() {
+  const [open, setOpen] = useState('');
+  const setUi = (v: string) => { if (v === 'v1') localStorage.removeItem('remix-ui'); else localStorage.setItem('remix-ui', v); const u = new URL(location.href); u.searchParams.delete('ui'); location.href = u.toString(); };
+  const items: Record<string, [string, (() => void) | null][]> = { File: [['New project (unwired)', null], ['Open (use Project button)', null]], Application: [['Quit (unwired)', null]], Settings: [['Output settings (unwired)', null]], Windows: [['Classic layout (V1)', () => setUi('v1')], ['Layout V2', () => setUi('v2')], ['Layout V3', () => setUi('v3')]], Help: [['About (unwired)', null]] };
+  return (
+    <div className="flex items-center text-[13px] relative">
+      {Object.keys(items).map(m => <div key={m} className="relative"><button onClick={() => setOpen(open === m ? '' : m)} className={'px-2.5 py-0.5 ' + (open === m ? 'bg-[#3a4350]' : 'hover:bg-[#2f3742]')}>{m}</button>
+        {open === m && <div className="absolute left-0 top-full z-50 min-w-[190px] bg-[#222831] border border-[#0d1014] shadow-xl">{items[m].map(([l, f]) => <button key={l} onClick={() => { setOpen(''); f?.(); }} className={'block w-full text-left px-3 py-1 text-[12px] ' + (f ? 'hover:bg-[#2f8f83]' : 'text-[#6d7988]')}>{l}</button>)}</div>}</div>)}
+    </div>
+  );
+}
+
+// Block boxes in % of the window: [x, y, w, h], measured from the two reference screens.
+const L2: Record<string, number[]> = { browser: [0.6, 3.2, 45.7, 68.5], mon: [48.2, 3.2, 35.1, 41], master: [84.6, 3.2, 3.4, 41], rec: [88.4, 3.2, 11.4, 41], tabs: [47.1, 45.5, 41.1, 26.2], bus: [0.3, 73.4, 56.7, 26.4], trans: [57.2, 73.4, 23, 26.4], players: [80.8, 73.4, 19, 26.4] };
+const L3: Record<string, number[]> = { browser: [0.2, 3.2, 36.7, 61], mon: [37.7, 3.2, 38.2, 35.2], master: [0, 0, 0, 0], rec: [76.7, 3.8, 20, 34.6], tabs: [37.5, 39.6, 58.8, 25.2], bus: [0.1, 65.4, 39.1, 34.6], trans: [39.8, 65.4, 28.8, 34.6], players: [70.2, 65.4, 26.5, 34.6] };
+const Box = ({ r, children }: { r: number[]; children: React.ReactNode }) => r[2] ? <div className="absolute min-w-0 min-h-0" style={{ left: r[0] + '%', top: r[1] + '%', width: r[2] + '%', height: r[3] + '%' }}>{children}</div> : null;
 
 export default function V2({ v3 }: { v3?: boolean }) {
   const s = useStore(); const L = v3 ? L3 : L2;
@@ -202,20 +348,19 @@ export default function V2({ v3 }: { v3?: boolean }) {
   const k = Math.min(win.w / 1920, win.h / 1080);
   return (
     <div className="fixed inset-0 bg-black overflow-hidden select-none"><div className="absolute bg-[#171b21] text-[#e6ebf2] overflow-hidden" style={{ width: 1920, height: 1080, left: (win.w - 1920 * k) / 2, top: (win.h - 1080 * k) / 2, transform: `scale(${k})`, transformOrigin: 'top left' }}>
-      <header className="absolute left-0 top-0 right-0 h-[3.1%] bg-gradient-to-b from-[#323945] to-[#262c35] shadow-[0_2px_6px_rgba(0,0,0,.5)] border-b border-[#11151a] flex items-center gap-2 px-2 text-[12px] overflow-hidden">
-        <b className="tracking-wider">{v3 ? 'REMIX V3' : 'REMIX V2'}</b>
+      <header className="absolute left-0 top-0 right-0 h-[3.1%] bg-gradient-to-b from-[#323945] to-[#262c35] shadow-[0_2px_6px_rgba(0,0,0,.5)] flex items-center gap-2 px-2 text-[12px]">
+        <img src={logo} className="h-5" /><Menu />
         <TopTools project={project as any} recSeconds={s.rec ? Math.floor((n - s.recT0) / 1000) : 0} streamSeconds={s.stream ? Math.floor((n - s.streamT0) / 1000) : 0} isRecording={s.rec} isStreaming={s.stream} />
-        <span className="flex-1" /><span className="text-[#8c97a8] whitespace-nowrap">{s.res} {s.vertical ? '9:16' : '16:9'}</span>
+        <span className="flex-1" /><span className="text-[#9fb0c4] whitespace-nowrap">Remix Switcher {v3 ? 'V3' : 'V2'} | {s.res} {s.vertical ? '9:16' : '16:9'}</span>
       </header>
-      <Box r={L.browser}><Browser /></Box>
-      <Box r={L.mon}><Monitors /></Box>
+      <Box r={L.browser}><Gallery v3={v3} /></Box>
+      <Box r={L.mon}><Monitors v3={v3} /></Box>
       <Box r={L.master}><Master /></Box>
-      <Box r={L.rec}><RecPanel /></Box>
-      <Box r={L.tabs}><Tabs v3={v3} /></Box>
-      <Box r={L.side}><Side /></Box>
-      <Box r={L.bus}><BusPanel /></Box>
-      <Box r={L.trans}><TransCtl /></Box>
-      <Box r={L.players}><Players /></Box>
+      <Box r={L.rec}><RecPanel v3={v3} /></Box>
+      <Box r={L.tabs}><Others v3={v3} /></Box>
+      <Box r={L.bus}><Bus v3={v3} /></Box>
+      <Box r={L.trans}><TransCtl v3={v3} /></Box>
+      <Box r={L.players}><Players v3={v3} /></Box>
     </div></div>
   );
 }
