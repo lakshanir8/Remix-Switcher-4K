@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { grab } from '../store';
-import { useVCrop } from '../vcrop';
+import { useVCrop, nudgeVCrop, useVZoom, nudgeVZoom } from '../vcrop';
 import { sceneToStock, stockVideoUrl } from '../stock';
 
 // One small monitor window for a single OBS bus. PREVIEW = plan (next), PROGRAM = live (on air).
 // Frames come from OBS (GetSourceScreenshot). With no OBS video it plays the bundled stock clip of that scene.
 export function Feed({ kind, scene, online, vertical, fill }: { kind: 'preview' | 'program'; scene: string; online: boolean; vertical?: boolean; fill?: boolean }) {
-  const [img, setImg] = useState<string>(); const crop = useVCrop();
+  const [img, setImg] = useState<string>(); const crop = useVCrop(); const zoom = useVZoom();
   useEffect(() => {
     if (!online || !scene) { setImg(undefined); return; }
     let stop = false;
@@ -21,9 +21,11 @@ export function Feed({ kind, scene, online, vertical, fill }: { kind: 'preview' 
         <span className="whitespace-nowrap shrink-0" style={{ color: col }}>{vertical ? (kind === 'program' ? 'PGM 9:16' : 'PRV 9:16') : kind === 'program' ? 'PROGRAM \u00b7 LIVE' : 'PREVIEW \u00b7 PLAN'}</span>
         <span className="truncate ml-2 text-[#cfd6e0]">{vertical ? "crop" : scene || (online ? '...' : 'OBS offline')}</span>
       </div>
-      <div className={(fill ? "flex-1 min-h-0" : vertical ? "aspect-[9/16]" : "aspect-video") + " w-full overflow-hidden bg-black"} data-vertical={vertical ? 1 : 0}>
-        {img ? <img src={img} className="w-full h-full object-cover" style={vertical ? { objectPosition: crop + '% 50%' } : undefined} draggable={false} />
-          : stock ? <video key={stock} src={stockVideoUrl(stock)} autoPlay loop muted className="w-full h-full object-cover scale-[1.25]" style={vertical ? { objectPosition: crop + '% 50%' } : undefined} />
+      <div className={(fill ? "flex-1 min-h-0" : vertical ? "aspect-[9/16]" : "aspect-video") + " w-full overflow-hidden bg-black"} data-vertical={vertical ? 1 : 0} style={vertical ? { cursor: 'ew-resize', touchAction: 'none' } : undefined} title={vertical ? 'Drag to move the 9:16 crop, wheel to zoom (preview only)' : undefined}
+        onWheel={vertical ? e => nudgeVZoom(e.deltaY < 0 ? 0.1 : -0.1) : undefined}
+        onPointerDown={vertical ? e => { const el = e.currentTarget; try { el.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ } let x = e.clientX; const mv = (m: PointerEvent) => { const r = el.getBoundingClientRect(); const range = Math.max(1, r.height * 16 / 9 - r.width); nudgeVCrop(-(m.clientX - x) / range * 100); x = m.clientX; }; const up = () => { el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); }; el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); } : undefined}>
+        {img ? <img src={img} className="w-full h-full object-cover" style={vertical ? { objectPosition: crop + '% 50%', transform: `scale(${zoom})`, transformOrigin: crop + '% 50%' } : undefined} draggable={false} />
+          : stock ? <video key={stock} src={stockVideoUrl(stock)} autoPlay loop muted className="w-full h-full object-cover scale-[1.25]" style={vertical ? { objectPosition: crop + '% 50%', transform: `scale(${zoom})`, transformOrigin: crop + '% 50%' } : undefined} />
           : <span className="text-[#8c97a8] text-[11px]">No video</span>}
       </div>
     </div>

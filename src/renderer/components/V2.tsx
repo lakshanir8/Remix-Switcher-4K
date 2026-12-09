@@ -1,4 +1,4 @@
-import { useVCrop, setVCrop, nudgeVCrop } from '../vcrop';
+import { useVCrop, setVCrop, nudgeVCrop, useVZoom, nudgeVZoom, setVZoom } from '../vcrop';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall } from '../store';
 import { OVERLAYS } from '../obs/setup';
@@ -91,8 +91,8 @@ function Transport({ player, setPlayer }: { player: number; setPlayer: (n: numbe
   );
 }
 function VCropBar() {
-  const c = useVCrop();
-  return <div className="flex items-center gap-1.5 shrink-0 px-1 text-[11px] text-[#9fb0c4]" data-testid="vcrop"><span className="whitespace-nowrap">9:16 crop</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop left" onClick={() => nudgeVCrop(-10)}>{'\u25c0'}</button><input type="range" min={0} max={100} value={c} onChange={e => setVCrop(+e.target.value)} aria-label="Vertical crop position" className="flex-1 min-w-0 accent-[#3aa7c9]" /><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop right" onClick={() => nudgeVCrop(10)}>{'\u25b6'}</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => setVCrop(50)}>Center</button><span className="text-[#7d8998] whitespace-nowrap">preview only</span></div>;
+  const c = useVCrop(); const z = useVZoom();
+  return <div className="flex items-center gap-1.5 shrink-0 px-1 text-[11px] text-[#9fb0c4]" data-testid="vcrop"><span className="whitespace-nowrap">9:16 crop</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop left" onClick={() => nudgeVCrop(-10)}>{'\u25c0'}</button><input type="range" min={0} max={100} value={c} onChange={e => setVCrop(+e.target.value)} aria-label="Vertical crop position" className="flex-1 min-w-0 accent-[#3aa7c9]" /><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Move the vertical crop right" onClick={() => nudgeVCrop(10)}>{'\u25b6'}</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" onClick={() => { setVCrop(50); setVZoom(1); }}>Center</button><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom out" onClick={() => nudgeVZoom(-0.1)}>-</button><span className="w-9 text-center">{Math.round(z * 100)}%</span><button className="px-2 bg-[#2b323c] border border-[#0d1014] hover:bg-[#363f4b]" title="Zoom in" onClick={() => nudgeVZoom(0.1)}>+</button><span className="text-[#7d8998] whitespace-nowrap">preview only</span></div>;
 }
 function Monitors({ v3 }: { v3?: boolean }) {
   const s = useStore(); const [pl, setPl] = useState(0);
