@@ -13,7 +13,7 @@ export const DEV_KINDS: DevKind[] = [
 export type Dev = { kind: string; name: string; value: string; enabled: boolean; tag: string };
 export type Scan = { ok: boolean; err?: string; obs?: string; kinds: { k: DevKind; present: boolean; items: Dev[]; note: string }[]; probed: boolean };
 // A label hint from the device name only. It is a hint, not proof of the hardware.
-export const tagOf = (name: string): string => /pibox|vc[-_ ]?303/i.test(name) ? 'PiBOX (by name)' : /decklink|ultrastudio|blackmagic|web ?presenter|atem|intensity/i.test(name) ? 'Blackmagic (by name)' : '';
+export const tagOf = (name: string): string => /pibox|vc[-_ ]?303/i.test(name) ? 'PiBOX (by name)' : /decklink|ultrastudio|blackmagic|web ?presenter|atem|intensity/i.test(name) ? 'Blackmagic (by name)' : /cam ?link|elgato|game capture|hd60/i.test(name) ? 'Elgato (by name)' : /magewell|usb capture|pro capture/i.test(name) ? 'Magewell (by name)' : /maxtron|matrox|mura|maevex/i.test(name) ? 'Maxtron/Matrox (by name)' : '';
 const items = async (inputName: string, prop: string): Promise<any[] | null> => { const r = await obsCall('GetInputPropertiesListPropertyItems', { inputName, propertyName: prop }); return r.ok ? (r.data.propertyItems ?? []) : null; };
 const toDev = (k: DevKind, it: any): Dev => ({ kind: k.kind, name: String(it.itemName ?? ''), value: String(it.itemValue ?? ''), enabled: it.itemEnabled !== false, tag: tagOf(String(it.itemName ?? '')) });
 // probe=false reads only sources already in OBS. probe=true adds a hidden temporary scene+source per kind, reads its list, then removes both.
