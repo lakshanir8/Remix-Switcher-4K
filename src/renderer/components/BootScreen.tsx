@@ -30,16 +30,19 @@ export function BootScreen() {
     // Launch splash: big title left, artwork right, real loading lines bottom-left, thin real progress along the bottom.
     const lines = boot.steps.slice(-4);
     return (
-      <div className="fixed inset-0 z-[200] overflow-hidden" role="status" aria-live="polite" data-testid="bootscreen" style={{ fontFamily: FONT, background: '#0b0f14', color: '#e9eef4' }}>
-        <Hero className="absolute inset-0 h-full w-full opacity-90 [animation:remix-drift_14s_ease-in-out_infinite_alternate]" />
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#0b0f14 8%,rgba(11,15,20,.55) 48%,rgba(11,15,20,0) 80%)' }} />
-        <div className="absolute left-[8vw] top-[20vh] [animation:remix-rise_0.9s_ease-out_both]"><Mark size={44} />
-          <h1 className="mt-6 text-[56px] font-semibold leading-none tracking-[-0.03em]">Remix Switcher</h1><div className="mt-2 text-[20px] text-[#7f8b99]">v0.3 test build</div></div>
-        <div className="absolute bottom-[9vh] left-[8vw] w-[460px] max-w-[84vw] font-mono text-[11px] uppercase leading-[18px] tracking-[0.12em] text-[#8da0b5]">
-          {lines.map((l, k) => <div key={l.label + k} style={{ opacity: 0.35 + 0.65 * (k + 1) / lines.length }}>{l.status === 'run' ? 'Loading ' : ''}{l.label}</div>)}
+      <div className="fixed inset-0 z-[200] flex flex-col items-center justify-center overflow-hidden" role="status" aria-live="polite" data-testid="bootscreen" style={{ fontFamily: FONT, background: 'radial-gradient(1100px 600px at 50% 40%, #16202c 0%, #0b0f14 72%)', color: '#e9eef4' }}>
+        <div className="relative overflow-hidden rounded-[6px] shadow-[0_30px_90px_rgba(0,0,0,.55)] [animation:remix-rise_0.9s_ease-out_both]" style={{ width: 'min(86vw, 1180px)', aspectRatio: '2.1 / 1', background: '#0d131a', border: '1px solid rgba(255,255,255,.06)' }} data-testid="splash-card">
+          <Hero className="absolute inset-0 h-full w-full opacity-90 [animation:remix-drift_14s_ease-in-out_infinite_alternate]" />
+          <div className="absolute inset-0" style={{ background: 'linear-gradient(90deg,#0d131a 6%,rgba(13,19,26,.82) 38%,rgba(13,19,26,0) 74%)' }} />
+          <div className="absolute left-[5%] top-[14%]"><h1 className="text-[44px] font-semibold leading-none tracking-[-0.02em]">Remix Switcher</h1><div className="mt-2 text-[22px] text-[#8896a6]">0.3</div></div>
+          <div className="absolute bottom-[9%] left-[5%] w-[46%]">
+            <div className="mb-2 space-y-[3px] text-[10px] uppercase tracking-[0.12em] text-[#6f7d8d]" data-testid="splash-steps">{lines.filter(l => l.status !== 'run').slice(-3).map((l, k) => <div key={l.label + k}>{l.status === 'ok' ? '\u2713 ' : '\u2022 '}{l.label}</div>)}</div>
+            <div className="text-[11px] uppercase tracking-[0.12em] text-[#c3cedb]" data-testid="splash-status">{cur ? cur.label + '...' : 'Starting'}</div>
+            <div className="mt-2 text-[8px] leading-[11px] text-[#5c6877]">Free and open source. Built on OBS Studio (GPL v2 or later), obs-websocket (GPL v2), FFmpeg (GPL v3 or later), Aitum Vertical Canvas 1.6.8 (GPL v2, update call removed), Inter (OFL), Lucide (ISC). Full notices ship in the licenses folder. Checks run on this computer only.</div>
+          </div>
+          <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10"><div className="h-full transition-[width] duration-500 ease-out" style={{ width: boot.pct + '%', background: accent }} /></div>
         </div>
-        <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10"><div className="h-full transition-[width] duration-500 ease-out" style={{ width: boot.pct + '%', background: accent }} /></div>
-        <button className="absolute bottom-[7vh] right-[6vw] rounded-full border border-white/15 px-5 py-1.5 text-[13px] text-[#9aa7b6]" onClick={openApp}>Skip</button>
+        <button className="mt-6 rounded-full border border-white/15 px-5 py-1.5 text-[13px] text-[#9aa7b6]" onClick={openApp}>Skip</button>
       </div>);
   }
   return (
