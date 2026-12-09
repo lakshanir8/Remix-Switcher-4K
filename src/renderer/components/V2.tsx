@@ -6,6 +6,7 @@ import { sceneToStock, stockVideoUrl, STOCK_IMAGES } from '../stock';
 import { Feed } from './Feed';
 import TopTools from './TopTools';
 import { InputsTab } from './InputsTab';
+import { ReplayTab } from './ReplayTab';
 import logo from '../assets/logo-c.svg';
 
 // V2 (classic 4-bus layout) and V3 (gallery + other-controls layout). UI test variants.
@@ -184,7 +185,7 @@ function Strip({ x }: { x: typeof STR[0] }) {
 }
 function Others({ v3 }: { v3?: boolean }) {
   const { overlays, toggleOverlay, prog, prev, preview, program, rec, recT0, trans, setTrans, mix, res } = useStore();
-  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
+  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
   const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow(); const [page, setPage] = useState(2);
   const [caps, setCaps] = useState<string[]>([]); const [sel, setSel] = useState(0); const [jobs, setJobs] = useState<string[]>([]); const [inSrc, setInSrc] = useState('PGM'); const [free, setFree] = useState('n/a');
   useEffect(() => { (navigator as any).storage?.estimate?.().then((e: any) => e && setFree(Math.round((e.quota - e.usage) / 1048576) + ' MB')).catch(() => {}); }, []);
@@ -205,6 +206,7 @@ function Others({ v3 }: { v3?: boolean }) {
         {tab === 'SCHEDULER' && <div className="h-full flex flex-col gap-1.5"><div className="text-[12px] text-[#9fb0c4]">Take preview to program after a delay (wired, runs while the window is open).</div><div className="flex gap-1.5">{[5, 10, 30, 60].map(sec => <button key={sec} className={key + ' !h-7'} onClick={() => { setJobs(j => [`${new Date(Date.now() + sec * 1000).toLocaleTimeString()}  take ${prev || 'preview'}`, ...j]); setTimeout(() => mix(), sec * 1000); }}>in {sec}s</button>)}</div><div className="flex-1 min-h-0 overflow-auto bg-[#12151a] border border-[#0d1014] p-1 text-[12px]">{jobs.length ? jobs.map((j, k) => <div key={k}>{j}</div>) : 'No jobs yet'}</div></div>}
         {tab === 'OVERLAY' && <div className="h-full grid grid-cols-2 gap-2 content-center">{OVERLAYS.map(n => <button key={n} onClick={() => toggleOverlay(n)} className={'py-4 rounded-[3px] border border-[#0d1014] font-bold text-[13px] ' + (overlays[n] ? 'bg-[#e53935] text-white' : 'bg-[#cfd6e0] text-[#1f242c]')}>{n}{overlays[n] ? ' (on)' : ''}</button>)}</div>}
         {tab === 'CLOCK' && <div className="h-full flex flex-col items-center justify-center font-mono"><div className="text-[44px]">{new Date(now).toLocaleTimeString([], { hour12: false })}</div><div className="text-[12px] text-[#9fb0c4]">{new Date(now).toDateString()} | REC {hhmmss(rec ? Math.floor((now - recT0) / 1000) : 0)}</div></div>}
+        {tab === 'REPLAY' && <ReplayTab />}
         {tab === 'CAPTURE' && (
           <div className="h-full flex gap-2 min-h-0">
             <div className="flex-1 min-w-0 min-h-0 flex flex-col"><div className="flex-1 min-h-0 grid grid-cols-5 gap-1 content-start overflow-hidden">{Array.from({ length: 15 }, (_, k) => <button key={k} onClick={() => setSel(k)} className={'relative aspect-video bg-[#e8e8e8] border-2 overflow-hidden ' + (sel === k ? 'border-[#f2ba36]' : caps[k] ? 'border-[#3fae5a]' : 'border-[#0d1014]')}>{caps[k] ? <img src={caps[k]} className="w-full h-full object-cover" /> : <span className="absolute inset-0 flex items-end justify-center"><span className="w-[46%] h-[70%] rounded-t-full bg-[#2a2a2a]" /></span>}<span className="absolute left-0.5 top-0 text-[9px] text-[#222] font-bold bg-white/70 px-0.5">{String(k + 1).padStart(2, '0')}</span><span className="absolute right-0.5 top-0 text-[9px] text-[#d98a00] bg-black/60 px-0.5">{caps[k] ? '01/60' : '00/60'}</span><span className="absolute inset-x-0 bottom-0 text-[11px] bg-black/70 text-white">Take {String(k + 1).padStart(2, '0')}</span></button>)}</div></div>

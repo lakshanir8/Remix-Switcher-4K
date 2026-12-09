@@ -4,7 +4,7 @@ export const SCENES = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip',
 export const TRANSITIONS = ['Cut', 'Fade', 'Swipe', 'Slide', 'Stinger', 'Luma Wipe', 'Fade to Color'];
 export function startMock(port = 4455, quiet = false) {
   const wss = new WebSocketServer({ port });
-  const st = { prog: 'Input 2', prev: 'Input 3', stream: false, rec: false, paused: false, trans: 'Fade', dur: 500 };
+  const st = { prog: 'Input 2', prev: 'Input 3', stream: false, rec: false, paused: false, trans: 'Fade', dur: 500, rb: false };
   const log: { type: string; data: any }[] = [];
   // Mock scene items / inputs so the Inputs panel can be tested (invented, UI tests only).
   const items: Record<string, { sourceName: string; inputKind: string; sceneItemId: number; sceneItemEnabled: boolean }[]> = {};
@@ -31,7 +31,13 @@ export function startMock(port = 4455, quiet = false) {
         case 'SetInputSettings': if (inputs[r.inputName]) inputs[r.inputName].settings = { ...inputs[r.inputName].settings, ...r.inputSettings }; break;
         case 'SetSceneItemEnabled': { const it = (items[r.sceneName] ?? []).find(i => i.sceneItemId === r.sceneItemId); if (it) it.sceneItemEnabled = r.sceneItemEnabled; break; }
         case 'TriggerMediaInputAction': case 'PressInputPropertiesButton': break;
-        case 'CreateScene': case 'RemoveScene': break;
+        case 'CreateScene': if (!(r.sceneName in items)) items[r.sceneName] = []; else return send(ws, 7, { requestType: t, requestId: id, requestStatus: { result: false, code: 601, comment: 'exists' } }); break;
+        case 'RemoveScene': break;
+        case 'GetReplayBufferStatus': out = { outputActive: !!st.rb }; break;
+        case 'StartReplayBuffer': st.rb = true; break;
+        case 'StopReplayBuffer': st.rb = false; break;
+        case 'SaveReplayBuffer': break;
+        case 'GetLastReplayBufferReplay': out = { savedReplayPath: 'C:/Videos/Replay 2026-12-09 17-40-00.mp4' }; break;
         case 'RemoveInput': delete inputs[r.inputName]; for (const k of Object.keys(items)) items[k] = items[k].filter(i => i.sourceName !== r.inputName); break;
         case 'CreateInput': { inputs[r.inputName] = { kind: r.inputKind, settings: r.inputSettings ?? {} }; const id = nid++; (items[r.sceneName] ??= []).push({ sourceName: r.inputName, inputKind: r.inputKind, sceneItemId: id, sceneItemEnabled: r.sceneItemEnabled !== false }); out = { sceneItemId: id }; break; }
         // MOCK device lists (invented names, for UI tests only)
