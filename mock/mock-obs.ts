@@ -4,7 +4,7 @@ export const SCENES = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip',
 export const TRANSITIONS = ['Cut', 'Fade', 'Swipe', 'Slide', 'Stinger', 'Luma Wipe', 'Fade to Color'];
 export function startMock(port = 4455, quiet = false) {
   const wss = new WebSocketServer({ port });
-  const st = { prog: 'Input 2', prev: 'Input 3', stream: false, rec: false, paused: false, trans: 'Fade', dur: 500, rb: false };
+  const st = { prog: 'Input 2', prev: 'Input 3', stream: false, rec: false, paused: false, trans: 'Fade', dur: 500, rb: false, recT: 0 };
   const log: { type: string; data: any }[] = [];
   // Mock scene items / inputs so the Inputs panel can be tested (invented, UI tests only).
   const items: Record<string, { sourceName: string; inputKind: string; sceneItemId: number; sceneItemEnabled: boolean }[]> = {};
@@ -71,12 +71,12 @@ const inputs: Record<string, { kind: string; settings: any }> = {};
         case 'SetCurrentSceneTransitionDuration': st.dur = r.transitionDuration; break;
         case 'StartStream': st.stream = true; all('StreamStateChanged', { outputActive: true }); break;
         case 'StopStream': st.stream = false; all('StreamStateChanged', { outputActive: false }); break;
-        case 'StartRecord': st.rec = true; st.paused = false; all('RecordStateChanged', { outputActive: true }); break;
-        case 'StopRecord': st.rec = false; all('RecordStateChanged', { outputActive: false }); out = { outputPath: 'C:/Videos/rec.mp4' }; break;
+        case 'StartRecord': st.rec = true; st.paused = false; st.recT = Date.now(); all('RecordStateChanged', { outputActive: true, outputState: 'OBS_WEBSOCKET_OUTPUT_STARTED' }); break;
+        case 'StopRecord': st.rec = false; all('RecordStateChanged', { outputActive: false, outputState: 'OBS_WEBSOCKET_OUTPUT_STOPPED', outputPath: 'C:/Videos/rec.mp4' }); out = { outputPath: 'C:/Videos/rec.mp4' }; break;
         case 'PauseRecord': st.paused = true; break;
         case 'ResumeRecord': st.paused = false; break;
         case 'GetStreamStatus': out = { outputActive: st.stream, outputDuration: 0 }; break;
-        case 'GetRecordStatus': out = { outputActive: st.rec, outputPaused: st.paused, outputDuration: 0 }; break;
+        case 'GetRecordStatus': out = { outputActive: st.rec, outputPaused: st.paused, outputDuration: st.rec ? Date.now() - (st.recT || Date.now()) : 0, outputBytes: st.rec ? Math.round((Date.now() - (st.recT || Date.now())) * 650) : 0 }; break;
         case 'GetSceneItemId': out = { sceneItemId: 1 }; break;
         case 'GetSourceScreenshot': { const n = String(r.sourceName); if (COL[n]) { const live = (items[n] ?? []).some(i => i.inputKind === 'ffmpeg_source' && i.sceneItemEnabled); const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="${COL[n]}"/><text x="160" y="95" font-size="28" fill="#fff" text-anchor="middle" font-family="sans-serif">MOCK ${n}${live ? ' (stream)' : ''}</text></svg>`; out = { imageData: 'data:image/svg+xml;base64,' + Buffer.from(svg).toString('base64') }; break; } }
         // falls through to "no video" for other sources

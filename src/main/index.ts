@@ -1,6 +1,6 @@
 import { app, BrowserWindow, screen, ipcMain } from 'electron';
 import { join } from 'path';
-import { writeFileSync, statfsSync, existsSync } from 'fs';
+import { writeFileSync, statfsSync, statSync, existsSync } from 'fs';
 import { registerObs } from './obs-manager';
 import { registerHardware, registerFitCleanup } from './hardware';
 import { registerSecrets } from './secrets';
@@ -8,6 +8,7 @@ import { registerSecrets } from './secrets';
 // Second-screen output: open the Preview or Program monitor full screen on another display.
 function registerScreens() {
   // Free disk space of the folder OBS records to (when OBS runs on this PC).
+  ipcMain.handle('file:size', (_e, f: string) => { try { if (typeof f !== 'string' || !existsSync(f)) return { ok: false }; return { ok: true, bytes: statSync(f).size }; } catch { return { ok: false }; } });
   ipcMain.handle('disk:free', (_e, dir: string) => { try { if (typeof dir !== 'string' || !existsSync(dir)) return { ok: false }; const f = statfsSync(dir); return { ok: true, freeBytes: Number(f.bavail) * Number(f.bsize) }; } catch { return { ok: false }; } });
   ipcMain.handle('win:minimize', e => BrowserWindow.fromWebContents(e.sender)?.minimize());
   ipcMain.handle('win:close', e => BrowserWindow.fromWebContents(e.sender)?.close());

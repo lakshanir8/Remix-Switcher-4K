@@ -6,5 +6,5 @@ contextBridge.exposeInMainWorld('remixScreens', { list: () => ipcRenderer.invoke
 contextBridge.exposeInMainWorld('remixSecrets', { available: () => ipcRenderer.invoke('secret:available'), set: (n: string, v: string) => ipcRenderer.invoke('secret:set', n, v), get: (n: string) => ipcRenderer.invoke('secret:get', n), del: (n: string) => ipcRenderer.invoke('secret:del', n) });
 
 contextBridge.exposeInMainWorld('remixFiles', { path: (f: File) => { try { return webUtils.getPathForFile(f); } catch { return ''; } } });
-contextBridge.exposeInMainWorld('remixDisk', { free: (dir: string) => ipcRenderer.invoke('disk:free', dir) });
+contextBridge.exposeInMainWorld('remixDisk', { free: (dir: string) => ipcRenderer.invoke('disk:free', dir), size: (f: string) => ipcRenderer.invoke('file:size', f) });
 contextBridge.exposeInMainWorld('remixWin', { minimize: () => ipcRenderer.invoke('win:minimize'), close: () => ipcRenderer.invoke('win:close') });

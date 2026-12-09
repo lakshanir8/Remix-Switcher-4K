@@ -23,7 +23,7 @@ type S = {
   obsNote: string; obsState: string; obsManaged: boolean;
   online: boolean; launched: boolean; res: ResKey; res2: ResKey; format: Format; enc: Enc; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
-  trStart: number; rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
+  trStart: number; lastRecPath: string; rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
   start: (url?: string) => Promise<void>; connect: (url?: string) => Promise<void>;
   preview: (s: string) => void; program: (s: string) => void; cut: () => void; mix: () => void; ftb: () => void;
@@ -35,12 +35,14 @@ type S = {
 // Meter levels live outside the main store so 10 updates a second do not re-render everything.
 export const useLevels = create<{ lv: Record<string, number> }>(() => ({ lv: {} }));
 let client: ObsClient | undefined;
+export const CAPLOG = 'remix-caplog';
+export const addCapLog = (m: string) => { try { const a = JSON.parse(localStorage.getItem(CAPLOG) || '[]'); a.push(new Date().toLocaleTimeString('en-GB') + '  ' + m); localStorage.setItem(CAPLOG, JSON.stringify(a.slice(-300))); window.dispatchEvent(new Event('remix-caplog')); } catch { /* ignore */ } };
 const q = (type: string, data: object = {}) => client ? client.request(type, data).catch(e => { console.warn('OBS request failed:', type, e); raiseFromRequest(e, type); return undefined; }) : Promise.resolve(undefined);
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
   boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: (localStorage.getItem('remix-res') as ResKey) || '1080P', res2: (localStorage.getItem('remix-res2') as ResKey) || '1080P', format: (localStorage.getItem('remix-format') as Format) || '16:9', enc: (localStorage.getItem('remix-enc') as Enc) || 'auto', vertical: localStorage.getItem('remix-format') === '9:16', theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
-  prog: '', prev: '', trans: 'Fade', rate: 500, trStart: 0, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
+  prog: '', prev: '', trans: 'Fade', rate: 500, trStart: 0, lastRecPath: '', rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
   connect: async (url = new URLSearchParams(location.search).get('ws') || 'ws://127.0.0.1:4455') => {
@@ -54,7 +56,7 @@ export const useStore = create<S>((set, get) => ({
       else if (t === 'SceneTransitionStarted') set({ trStart: Date.now() });
       else if (t === 'SceneTransitionEnded') set({ trStart: 0 });
       else if (t === 'StreamStateChanged') set({ stream: d.outputActive, streamT0: d.outputActive ? Date.now() : 0 });
-      else if (t === 'RecordStateChanged') set({ rec: d.outputActive, paused: false, recT0: d.outputActive ? Date.now() : 0 });
+      else if (t === 'RecordStateChanged') { set({ rec: d.outputActive, paused: false, recT0: d.outputActive ? Date.now() : 0 }); if (d.outputState === 'OBS_WEBSOCKET_OUTPUT_STARTED') addCapLog('OBS: recording started'); else if (d.outputState === 'OBS_WEBSOCKET_OUTPUT_STOPPED') { addCapLog('OBS: recording stopped' + (d.outputPath ? ', file ' + d.outputPath : '')); if (d.outputPath) set({ lastRecPath: String(d.outputPath) }); } }
       else if (t === 'InputVolumeMeters') { const lv: Record<string, number> = {}; for (const i of d.inputs) lv[i.inputName] = Math.max(0, ...i.inputLevelsMul.map((c: number[]) => c[0] || 0)); useLevels.setState({ lv }); }
     }, async open => {
       set({ online: open }); if (!open) return;
@@ -117,7 +119,7 @@ export const useStore = create<S>((set, get) => ({
   ftb: () => { q('SetCurrentProgramScene', { sceneName: 'Black' }); },
   setTrans: t => { set({ trans: t }); q('SetCurrentSceneTransition', { transitionName: t }); },
   setRate: ms => { set({ rate: ms }); q('SetCurrentSceneTransitionDuration', { transitionDuration: ms }); },
-  toggleRec: () => { if (get().rec) watcher.markUserStop('rec'); q(get().rec ? 'StopRecord' : 'StartRecord'); },
+  toggleRec: () => { const was = get().rec; if (was) watcher.markUserStop('rec'); addCapLog(was ? 'Stop requested' : 'Start requested'); q(was ? 'StopRecord' : 'StartRecord').then(r => { if (r === undefined) addCapLog('ERROR: OBS did not accept the ' + (was ? 'stop' : 'start') + ' request (check Output settings and disk)'); }); },
   togglePause: () => { const p = get().paused; q(p ? 'ResumeRecord' : 'PauseRecord').then(() => set({ paused: !p })); },
   toggleStream: () => { if (get().stream) watcher.markUserStop('stream'); q(get().stream ? 'StopStream' : 'StartStream'); },
   // 'Master' is not an OBS input: it means OBS's Desktop Audio (global audio device 1), found with GetSpecialInputs.
