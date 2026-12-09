@@ -20,3 +20,6 @@ The test only streams to a loopback RTMP sink (local ffmpeg), never to the inter
 | Pre-Flight | GetVersion, GetStats, GetInputKindList, GetProfileParameter, GetRecordDirectory, GetStreamServiceSettings ... | pass, also runs every 60 s in the background and logs changes to the Blackbox |
 
 Not covered: NDI (needs the free NDI runtime and the DistroAV plugin), SRT/other protocols beyond RTMP, hardware encoders (NVENC, QSV, VideoToolbox), real cameras, Windows/macOS runs.
+
+## Installer (Windows, NSIS, per-user)
+`npm run dist:win` builds the app, downloads the official OBS Studio Windows x64 zip, checks its SHA-256 against the value GitHub publishes for the asset, unpacks it to `build/obs`, and packs it into `resources/obs` of the installer. At start the app checks the OBS binary against `MANIFEST.sha256`, seeds a private OBS config (random WebSocket password, Remix scene collection, record profile), starts OBS (`--portable`), and stops it on exit. Status of this build: `dist/win-unpacked` was produced and the bundle checked, the final Setup.exe compile did not finish inside the sandbox time limit, and nothing was run on Windows.

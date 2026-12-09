@@ -1,7 +1,7 @@
 {
   "name": "remix-switcher",
   "version": "0.3.0",
-  "description": "Remix Switcher: live switcher front-end that drives OBS Studio via obs-websocket v5",
+  "description": "Free open-source switcher for OBS",
   "license": "GPL-3.0-or-later",
   "main": "out/main/index.js",
   "type": "commonjs",
@@ -10,7 +10,9 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "test": "vitest run",
-    "mock": "tsx mock/mock-obs.ts"
+    "mock": "tsx mock/mock-obs.ts",
+    "fetch-obs": "node scripts/fetch-obs.mjs win",
+    "dist:win": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -20,6 +22,7 @@
     "@vitejs/plugin-react": "^6.3.1",
     "autoprefixer": "^10.7.1",
     "electron": "^45.6.1",
+    "electron-builder": "^26.18.0",
     "electron-vite": "^6.0.0",
     "postcss": "^8.5.34",
     "postcss-pxtorem": "^6.1.0",
@@ -39,5 +42,36 @@
     "react-dom": "^19.3.1",
     "ws": "^8.23.1",
     "zustand": "^5.1.0"
+  },
+  "author": "Remix Switcher contributors",
+  "build": {
+    "appId": "org.remixswitcher.app",
+    "productName": "Remix Switcher",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "out/**",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/obs",
+        "to": "obs"
+      },
+      {
+        "from": "build/obs-seed",
+        "to": "obs-seed"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "signAndEditExecutable": false
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false
+    }
   }
 }
