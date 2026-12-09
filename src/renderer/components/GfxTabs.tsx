@@ -117,3 +117,30 @@ function TextOverlay({ name, def }: { name: string; def: { l1: string; l2: strin
       <div className="flex gap-1 items-center"><button className={btn} onClick={() => ap()}>Update</button><button className={live ? on : btn} onClick={async () => { if (!live) await ap(); toggleOverlay(name); }}>{live ? 'ON AIR, hide' : 'SHOW'}</button></div><Msg m={m} /></div></div>;
 }
 export const OverlayTab = () => <div className="h-full flex gap-2 min-h-0"><TextOverlay name="Lower third" def={{ l1: 'Guest Name', l2: 'Title or company', fg: '#ffffff', bg: '#1b4f9c', corner: 'BL' }} /><TextOverlay name="Score" def={{ l1: 'HOME 0 - 0 AWAY', l2: '', fg: '#ffffff', bg: '#b71c1c', corner: 'TL' }} /></div>;
+
+import { FILTERS, defaults, applyFilter, readState } from '../obs/filters';
+const FIN = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip', 'Media Sequencer'];
+export function FiltersTab() {
+  const [src, setSrc] = useState(FIN[0]); const [f, setF] = useState(FILTERS[0].id); const [m, setM] = useState('');
+  const key = (s: string) => 'remix-flt-' + s;
+  const [vals, setVals] = useState<Record<string, Record<string, number>>>({}); const [en, setEn] = useState<Record<string, boolean>>({});
+  useEffect(() => { let a = true; try { setVals(JSON.parse(localStorage.getItem(key(src)) || '{}')); } catch { setVals({}); } readState(src).then(s => a && setEn(s)); return () => { a = false; }; }, [src]);
+  const def = FILTERS.find(x => x.id === f)!; const v = { ...defaults(def), ...(vals[f] || {}) };
+  const push = async (id: string, on: boolean, nv: Record<string, number>) => { const d = FILTERS.find(x => x.id === id)!; setM(await applyFilter(src, d, on, nv)); };
+  const setV = (k: string, x: number) => { const nv = { ...v, [k]: x }; const all = { ...vals, [f]: nv }; setVals(all); localStorage.setItem(key(src), JSON.stringify(all)); if (en[f]) push(f, true, nv); };
+  const toggle = async (on: boolean) => { setEn({ ...en, [f]: on }); await push(f, on, v); };
+  const reset = async () => { const d = defaults(def); const all = { ...vals, [f]: d }; setVals(all); localStorage.setItem(key(src), JSON.stringify(all)); if (en[f]) push(f, true, d); };
+  return <div className="h-full flex gap-2 min-h-0"><div className="w-[34%] flex flex-col gap-1 justify-center"><Lab t="Input"><select className={inp + ' flex-1'} value={src} onChange={e => setSrc(e.target.value)}>{FIN.map(n => <option key={n}>{n}</option>)}</select></Lab>
+    <div className="flex flex-col gap-0.5 overflow-y-auto">{FILTERS.map(x => <button key={x.id} onClick={() => setF(x.id)} className={'text-left px-1.5 py-0.5 text-[11px] rounded-[2px] ' + (f === x.id ? 'bg-[#3aa7c9] text-white' : 'bg-[#2a313b] text-[#cfd8e3]')}>{en[x.id] ? '● ' : '○ '}{x.label}</button>)}</div></div>
+    <div className="flex-1 min-w-0 flex flex-col gap-1 justify-center overflow-y-auto"><div className="flex items-center gap-2"><button className={en[f] ? on : btn} onClick={() => toggle(!en[f])}>{en[f] ? 'ON, click to switch off' : 'SWITCH ON'}</button><button className={btn} onClick={reset}>Reset values</button><Msg m={m} /></div>
+      {def.ctl.map(c => <div key={c.key} className="flex items-center gap-2 text-[11px] text-[#9fb0c4]"><span className="w-20">{c.label}</span><input className="flex-1" type="range" min={c.min} max={c.max} step={c.step} value={v[c.key]} onChange={e => setV(c.key, +e.target.value)} /><span className="w-10 text-right text-[#e9edf2]">{v[c.key]}</span></div>)}</div></div>;
+}
+
+import * as PL from '../obs/playlist';
+export function PlaylistTab() {
+  const [, t] = useState(0); useEffect(() => PL.subscribe(() => t(x => x + 1)), []); const s = PL.state(); const ref = useRef<HTMLInputElement>(null); const [m, setM] = useState('');
+  return <div className="h-full flex gap-2 min-h-0"><div className="flex-1 min-w-0 overflow-auto bg-[#12151a] border border-[#0d1014] p-1 text-[11px]">{s.items.length ? s.items.map((it, i) => <div key={i} className={'flex items-center gap-1 ' + (s.idx === i ? 'text-[#4fc3f7]' : 'text-[#e9edf2]')}><span className="w-4">{s.idx === i ? '▶' : i + 1}</span><span className="flex-1 truncate" title={it.path}>{it.name}</span><input className={inp + ' w-12'} type="number" min={0} value={it.secs} title="seconds to show (0 = until the file ends)" onChange={e => PL.setSecs(i, +e.target.value)} /><button onClick={() => PL.move(i, -1)}>↑</button><button onClick={() => PL.move(i, 1)}>↓</button><button className="text-[#e57373]" onClick={() => PL.remove(i)}>x</button></div>) : 'No files yet. Press Add files.'}</div>
+    <div className="w-[34%] flex flex-col gap-1 justify-center"><input ref={ref} type="file" multiple accept="video/*,audio/*,.mkv,.mov,.mp4,.mp3,.wav" className="hidden" onChange={e => { for (const f of Array.from(e.target.files || [])) { const p = (window as any).remixFiles?.path?.(f) || (f as any).path; if (p) PL.add({ path: p, name: f.name, secs: 0 }); else setM('Could not read a file path.'); } e.target.value = ''; }} />
+      <div className="flex gap-1 flex-wrap"><button className={btn} onClick={() => ref.current?.click()}>Add files</button><button className={s.running ? on : btn} onClick={async () => setM(s.running ? (PL.stop(), 'Stopped.') : await PL.play())}>{s.running ? 'STOP' : 'PLAY'}</button><button className={btn} onClick={PL.next}>Next</button></div>
+      <Lab t="Loop"><input type="checkbox" checked={s.loop} onChange={e => PL.setLoop(e.target.checked)} /></Lab><Msg m={m || 'Plays through the Media Sequencer input. Seconds 0 = until the file ends.'} /></div></div>;
+}

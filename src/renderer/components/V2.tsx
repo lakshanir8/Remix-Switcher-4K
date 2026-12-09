@@ -1,4 +1,4 @@
-import { LogoTab, TickerTab, ClockTab, MediaSlot, SchedulerTab, OverlayTab } from './GfxTabs';
+import { LogoTab, TickerTab, ClockTab, MediaSlot, SchedulerTab, OverlayTab, FiltersTab, PlaylistTab } from './GfxTabs';
 import { useVCrop, setVCrop, nudgeVCrop, useVZoom, nudgeVZoom, setVZoom, useVLocked, unlockVCrop, lockVCrop } from '../vcrop';
 import { useEffect, useRef, useState } from 'react';
 import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall, toggleMasterMute, toggleMute } from '../store';
@@ -205,7 +205,7 @@ function Strip({ x }: { x: typeof STR[0] }) {
 }
 function Others({ v3 }: { v3?: boolean }) {
   const { overlays, toggleOverlay, prog, prev, preview, program, rec, recT0, trans, setTrans, mix, res } = useStore();
-  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'REPLAY', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
+  const TABS = v3 ? ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'MULTIVIEWER', 'FX SEQUENCER', 'REPLAY', 'FILTERS', 'PLAYLIST', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK', '3D TEXT'] : ['AUDIO MIXER', 'MS 1', 'MS 2', 'LOGO', 'TICKER', 'INPUT PREVIEWS', 'FX SEQUENCER', 'REPLAY', 'FILTERS', 'PLAYLIST', 'CAPTURE', 'SCHEDULER', 'OVERLAY', 'CLOCK'];
   const [tab, setTab] = useState(v3 ? 'CAPTURE' : 'AUDIO MIXER'); const now = useNow(); const [page, setPage] = useState(2); const [fadedOut, setFadedOut] = useState(false); const faders = useStore(s => s.faders); const setVolume = useStore(s => s.setVolume);
   const [caps, setCaps] = useState<string[]>([]); const [sel, setSel] = useState(0); const [jobs, setJobs] = useState<string[]>([]); const [inSrc, setInSrc] = useState('PGM'); const [free, setFree] = useState('n/a');
   useEffect(() => { (navigator as any).storage?.estimate?.().then((e: any) => e && setFree(Math.round((e.quota - e.usage) / 1048576) + ' MB')).catch(() => {}); }, []);
@@ -225,7 +225,7 @@ function Others({ v3 }: { v3?: boolean }) {
         {tab === 'FX SEQUENCER' && <FxSequencer scenes={[...SRC, 'Replay']} trans={trans} transList={TRANSITIONS} prog={prog} prev={prev} setTrans={setTrans} preview={preview} mix={mix} />}
         {tab === 'SCHEDULER' && <SchedulerTab />}
         {tab === 'OVERLAY' && <OverlayTab />}
-        {tab === 'CLOCK' && <ClockTab />}
+        {tab === 'CLOCK' && <ClockTab />}{tab === 'FILTERS' && <FiltersTab />}{tab === 'PLAYLIST' && <PlaylistTab />}
         {tab === 'REPLAY' && <ReplayTab />}
         {tab === 'CAPTURE' && (
           <div className="h-full flex gap-2 min-h-0">
