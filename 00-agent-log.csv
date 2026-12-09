@@ -33,3 +33,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09 18:05,84403171/84417148,audit code+visual,fixed V1 meters/disk/minimize/close/topbar; V2 tab scroll; not pushed
 2026-12-09 18:23,84465977/84469360,Logo/Ticker/Clock/MS1/MS2 rebuilt as real panels (obs/gfx.ts, GfxTabs.tsx); mock-tested only; not pushed
 2026-12-09 18:32,84532365/84535003/84536789/84557665,MS preview, logo/ticker templates+preview, scheduler rundown, overlay editors, two production clocks; mock-tested; not pushed
+2026-12-09 18:36,84568058,vMix checklist table; built FILTERS + PLAYLIST tabs; mock-tested; not pushed
