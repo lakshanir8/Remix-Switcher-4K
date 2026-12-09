@@ -44,3 +44,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09,84805106 round 2 shapes,done
 2026-12-09,84864889 logo single source + tbar badge,done local
 2026-12-09,84900000 CI install+e2e: driver+workflow committed; local run 0 fail; pushing v0.3-v2 per his request
+2026-12-09,CI run 48336764113: layouts all pass, install ok, but exe icon default Electron (signAndEditExecutable false) and ffmpeg died between steps; fixes committed locally, NOT pushed (needs his yes)
