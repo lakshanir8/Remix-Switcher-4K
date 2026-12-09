@@ -47,6 +47,10 @@ export function startMock(port = 4455, quiet = false) {
         case 'GetSceneList': out = { currentProgramSceneName: st.prog, currentPreviewSceneName: st.prev, scenes: SCENES.map((s, i) => ({ sceneName: s, sceneIndex: i })) }; break;
         case 'CreateSceneItem': { const id = nid++; (items[r.sceneName] ??= []).push({ sourceName: r.sourceName, inputKind: 'scene', sceneItemId: id, sceneItemEnabled: true }); out = { sceneItemId: id }; break; }
         case 'SetSceneItemTransform': break;
+        case 'GetRecordDirectory': out = { recordDirectory: '/tmp' }; break;
+        case 'GetProfileParameter': out = { parameterValue: '5000' }; break;
+        case 'GetInputMute': out = { inputMuted: false }; break;
+        case 'SetInputMute': case 'CreateRecordChapter': break;
         case 'GetSpecialInputs': out = { desktop1: 'Desktop Audio', mic1: null }; break;
         case 'GetStudioModeEnabled': out = { studioModeEnabled: true }; break;
         case 'GetSceneTransitionList': out = { currentSceneTransitionName: st.trans, transitions: TRANSITIONS.map(n => ({ transitionName: n })) }; break;

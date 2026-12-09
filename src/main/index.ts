@@ -1,12 +1,14 @@
 import { app, BrowserWindow, screen, ipcMain } from 'electron';
 import { join } from 'path';
-import { writeFileSync } from 'fs';
+import { writeFileSync, statfsSync, existsSync } from 'fs';
 import { registerObs } from './obs-manager';
 import { registerHardware, registerFitCleanup } from './hardware';
 import { registerSecrets } from './secrets';
 
 // Second-screen output: open the Preview or Program monitor full screen on another display.
 function registerScreens() {
+  // Free disk space of the folder OBS records to (when OBS runs on this PC).
+  ipcMain.handle('disk:free', (_e, dir: string) => { try { if (typeof dir !== 'string' || !existsSync(dir)) return { ok: false }; const f = statfsSync(dir); return { ok: true, freeBytes: Number(f.bavail) * Number(f.bsize) }; } catch { return { ok: false }; } });
   ipcMain.handle('screen:list', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, label: `Screen ${i + 1} (${d.size.width}x${d.size.height})${d.id === screen.getPrimaryDisplay().id ? ' main' : ''}`, primary: d.id === screen.getPrimaryDisplay().id })));
   ipcMain.handle('screen:detect', () => screen.getAllDisplays().map((d, i) => ({ id: d.id, n: i + 1, primary: d.id === screen.getPrimaryDisplay().id, label: d.label || '', w: d.size.width, h: d.size.height, scale: d.scaleFactor, pw: Math.round(d.size.width * d.scaleFactor), ph: Math.round(d.size.height * d.scaleFactor), hz: d.displayFrequency || 0, x: d.bounds.x, y: d.bounds.y, rotation: d.rotation, internal: !!d.internal, depth: d.colorDepth, hdr: !!(d as any).colorSpace && /hdr|2020|pq|hlg/i.test(String((d as any).colorSpace)) })));
   ipcMain.handle('screen:open', (_e, displayId: number, view: string) => {

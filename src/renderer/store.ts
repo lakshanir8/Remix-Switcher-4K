@@ -140,6 +140,8 @@ export const grab = async (sourceName: string): Promise<string | undefined> => {
 const watcher = makeWatcher(() => ({ stream: useStore.getState().stream, rec: useStore.getState().rec }), (t: string) => q(t));
 let masterCache: string | undefined;
 const masterName = async (): Promise<string | undefined> => { if (masterCache) return masterCache; const r = await obsCall('GetSpecialInputs'); masterCache = r.ok ? (r.data.desktop1 || undefined) : undefined; return masterCache; };
+export const toggleMute = async (name: string) => { const g = await obsCall('GetInputMute', { inputName: name }); if (!g.ok) return; await obsCall('SetInputMute', { inputName: name, inputMuted: !g.data.inputMuted }); };
+export const toggleMasterMute = async () => { const n = await masterName(); if (n) await toggleMute(n); };
 export const obsCall = async (type: string, data: object = {}): Promise<{ ok: true; data: any } | { ok: false; err: string }> => {
   if (!client) return { ok: false, err: 'offline' };
   try { return { ok: true, data: await Promise.race([client.request(type, data), new Promise((_, rej) => setTimeout(() => rej(new Error('OBS did not answer ' + type + ' in 6 s')), 6000))]) }; } catch (e) { return { ok: false, err: String(e) }; }

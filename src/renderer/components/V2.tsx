@@ -1,6 +1,6 @@
 import { useVCrop, setVCrop, nudgeVCrop, useVZoom, nudgeVZoom, setVZoom, useVLocked, unlockVCrop, lockVCrop } from '../vcrop';
 import { useEffect, useRef, useState } from 'react';
-import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall } from '../store';
+import { useStore, useLevels, INPUTS, MEDIA, TRANSITIONS, grab, obsCall, toggleMasterMute, toggleMute } from '../store';
 import { OVERLAYS } from '../obs/setup';
 import { sceneToStock, stockVideoUrl, STOCK_IMAGES } from '../stock';
 import { Feed } from './Feed';
@@ -21,6 +21,11 @@ const dim = 'h-full w-full rounded-[3px] border border-[#0d1014] text-[12px] fon
 const hhmmss = (s: number) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(n => String(n).padStart(2, '0')).join(':');
 const ff = (s: number) => hhmmss(Math.floor(s)) + ':' + String(Math.floor((s % 1) * 25)).padStart(2, '0');
 function useNow(on = true) { const [n, set] = useState(Date.now()); useEffect(() => { if (!on) return; const t = setInterval(() => set(Date.now()), 500); return () => clearInterval(t); }, [on]); return n; }
+// Open a media file into an OBS media source (Media Clip / Media Sequencer). Needs the file's real path (Electron).
+function OpenMedia({ input, t = 'Open a video or audio file into this player' }: { input: string; t?: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  return <><Ico c="📂" t={t} f={() => ref.current?.click()} /><input ref={ref} type="file" accept="video/*,audio/*,.mkv,.mov,.mp4,.mp3,.wav" className="hidden" onChange={async e => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; const path = (window as any).remixFiles?.path?.(f) || (f as any).path; if (!path) { alert('Could not read the file path.'); return; } const r = await obsCall('SetInputSettings', { inputName: input, inputSettings: { local_file: path, is_local_file: true, close_when_inactive: false }, overlay: true }); alert(r.ok ? input + ' now plays ' + f.name : 'OBS refused: ' + r.err); }} /></>;
+}
 const Thumb = ({ name }: { name: string }) => { const s = sceneToStock[name]; return s ? <video src={stockVideoUrl(s)} autoPlay loop muted className="w-full h-full object-cover" /> : <div className="w-full h-full bg-[#12151a]" />; };
 const Ph = ({ label = 'RESERVED' }: { label?: string }) => <div className="w-full h-full min-h-0 border border-dashed border-[#3a4351] rounded-[3px] bg-[#171b21]/60 flex items-center justify-center text-[11px] tracking-[0.2em] text-[#4d596a]">{label}</div>;
 const Chk = ({ on, set, label }: { on: boolean; set?: (v: boolean) => void; label: string }) => <label className="flex items-center gap-1 text-[11px] text-[#cfd8e3] cursor-pointer"><span onClick={() => set?.(!on)} className={'w-[11px] h-[11px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9]' : 'bg-[#2a313b]')} />{label}</label>;
@@ -43,7 +48,7 @@ function TransTile({ i, code, on, label, pick }: { i: number; code: string; on: 
   );
 }
 function Gallery({ v3 }: { v3?: boolean }) {
-  const { trans, setTrans, setRate, prev, prog, preview, toggleOverlay, overlays } = useStore();
+  const { trans, setTrans, setRate, prev, prog, preview, toggleOverlay, overlays, cut } = useStore();
   const [tab, setTab] = useState('Transition'); const [chip, setChip] = useState(v3 ? 'Portrait' : 'SOURCES'); const [list, setList] = useState(v3 ? 'Event 1' : '3 Live'); const [size, setSize] = useState(50); const [q, setQ] = useState('');
   const chips = v3 ? ['Graphic', 'Image', 'Video', 'Portrait'] : ['Library', 'WIPE', 'TRANSITION', '3D', 'GRAPHICS', 'SOURCES', 'TITLES', 'OTHER'];
   const lists = v3 ? ['Library', 'Event 1'] : ['★ Favourites', 'Stingers', '2 Live', '3 Live', '4 Live', '5 Sources', '6 Sources', '5-Src PiP', '6-Src PiP'];
@@ -64,15 +69,15 @@ function Gallery({ v3 }: { v3?: boolean }) {
       {v3 && <div className={bar}>TRANSITION/MEDIA GALLERY</div>}
       <Tabs list={['Media', 'Transition', 'Dual']} cur={tab} set={setTab} />
       <div className="flex items-center gap-1.5 px-1.5 py-1 shrink-0 border-b border-[#0d1014]">
-        <Ico c="📂" t="Open folder (unwired)" /><Ico c="⚙" t="Settings (unwired)" /><span className="flex-1" />
-        <Ico c="▣" t="Monitor (unwired)" /><Ico c="⇄" t="Swap (unwired)" />
+        <Ico c="📂" t="Stinger and favourite lists" f={() => { setList('Stingers'); setTab('Transition'); }} /><Ico c="⚙" t="Output settings" f={() => window.dispatchEvent(new Event('remix-open-output'))} /><span className="flex-1" />
+        <Ico c="▣" t="Show Preview or Program on another screen" f={() => window.dispatchEvent(new Event('remix-open-screens'))} /><Ico c="⇄" t="Swap Preview and Program (cut)" f={cut} />
         <span className="text-[12px] text-[#9fb0c4]">-</span><input type="range" min={0} max={100} value={size} onChange={e => setSize(+e.target.value)} className="w-24 accent-[#9fb3c8]" title="Tile size (wired)" /><span className="text-[12px] text-[#9fb0c4]">+</span>
         <input value={q} onChange={e => setQ(e.target.value)} placeholder="search" className="w-28 bg-[#12161b] border border-[#0d1014] text-[12px] px-1 py-0.5 text-[#e6ebf2]" /><Ico c="🔍" t="Search (wired)" />
       </div>
       <div className="flex shrink-0 text-[12px] border-b border-[#0d1014] gap-1 px-1 py-1 pl-[96px]">{chips.map(c => <button key={c} onClick={() => setChip(c)} className={'flex-1 py-0.5 ' + (chip === c ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{c}</button>)}</div>
       <div className="flex-1 min-h-0 flex">
         <div className="w-[88px] shrink-0 border-r border-[#0d1014] flex flex-col gap-0.5 p-1 text-[12px]">
-          <div className="flex gap-1 pb-1"><Ico c="📂" t="unwired" /><Ico c="⚙" t="unwired" /></div>
+          <div className="flex gap-1 pb-1"><Ico c="📂" t="Stinger and favourite lists" f={() => { setList('Stingers'); setTab('Transition'); }} /><Ico c="⚙" t="Output settings" f={() => window.dispatchEvent(new Event('remix-open-output'))} /></div>
           {lists.map(l => <button key={l} onClick={() => { setList(l); if (LAYOUTS[l]) applyLayout(l).then(setGmsg); }} title={LAYOUTS[l] ? 'Builds this layout in scene PIP and puts it on Preview' : ''} className={'text-left px-1.5 py-0.5 ' + (list === l ? (v3 ? 'bg-[#e8821e] text-white' : 'bg-[#2f8f83] text-white') : 'text-[#cfd8e3] hover:bg-[#2b323c]')}>{l}</button>)}
         </div>
         <div className="flex-1 min-w-0 min-h-0 overflow-auto p-1.5 grid gap-1.5 content-start bg-[#181c22]" style={{ gridTemplateColumns: `repeat(${cols},minmax(0,1fr))` }}>
@@ -93,9 +98,9 @@ function Transport({ player, setPlayer }: { player: number; setPlayer: (n: numbe
   const b = (c: string, f: () => void, t: string) => <button title={t} onClick={f} className="w-[28px] h-[22px] text-[12px] text-[#cfd8e3] hover:bg-[#2b323c] rounded-[2px]">{c}</button>;
   return (
     <div className="flex items-center gap-0.5 shrink-0 h-[26px] px-1 bg-[#161a20] rounded-[2px]">
-      <Ico c="📂" t="Open media (unwired)" />
+      <OpenMedia input="Media Clip" />
       {b('|◀', () => act(inp, 'PREVIOUS'), 'Previous (wired)')}{b('◀◀', () => act(inp, 'RESTART'), 'Restart (wired)')}{b('▶▶', () => act(inp, 'NEXT'), 'Next (wired)')}{b('▶|', () => act(inp, 'NEXT'), 'Next (wired)')}
-      <span className="w-3 h-3 rounded-full bg-[#7a2323] mx-1" title="Record marker (unwired)" />
+      <button className="w-3 h-3 rounded-full bg-[#c0392b] hover:bg-[#e74c3c] mx-1" title="Add a chapter marker to the recording (OBS 30.2+, MP4/Hybrid MP4)" onClick={async () => { const r = await obsCall('CreateRecordChapter', { chapterName: 'Marker ' + new Date().toLocaleTimeString() }); if (!r.ok) alert('OBS refused the marker: ' + r.err + ' (recording must be on, in Hybrid MP4/MP4)'); }} />
       {b('❚❚', () => act(inp, 'PAUSE'), 'Pause (wired)')}{b('■', () => act(inp, 'STOP'), 'Stop (wired)')}{b('▶', () => act(inp, 'PLAY'), 'Play (wired)')}
       <span className="flex-1" />
       <button onClick={() => setPlayer(0)} className={'px-2 text-[12px] ' + (player === 0 ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3]')}>DDR1</button>
@@ -106,6 +111,7 @@ function Transport({ player, setPlayer }: { player: number; setPlayer: (n: numbe
 function ScreenBtn() {
   const [list, setList] = useState<{ id: number; label: string; primary: boolean }[]>([]); const [open, setOpen] = useState(false); const [msg, setMsg] = useState('');
   const api = (window as any).remixScreens;
+  useEffect(() => { const f = () => toggle(); window.addEventListener('remix-open-screens', f); return () => window.removeEventListener('remix-open-screens', f); });
   const toggle = async () => { if (!open) setList(await api?.list?.().catch(() => []) ?? []); setOpen(!open); setMsg(''); };
   const go = async (id: number, view: string) => { const r = await api?.open?.(id, view); setMsg(r?.ok ? 'Opened. Press Esc on that screen to close.' : 'Could not open: ' + (r?.error || 'not available')); };
   if (!api) return null;
@@ -142,12 +148,14 @@ function Master() {
         <div className="flex flex-col items-center min-h-0"><input type="range" min={0} max={1} step={0.01} value={f} onChange={e => setVolume('Master', +e.target.value)} aria-label="Master fader" className="flex-1 min-h-0 accent-[#9fb3c8]" style={{ writingMode: 'vertical-lr', direction: 'rtl', width: 12 }} /><span className="mt-0.5 text-[9px] text-[#7d8998]">FDR</span></div>
         {(['L', 'R'] as const).map(ch => <div key={ch} className="flex flex-col items-center min-h-0"><div className="flex-1 min-h-0 w-2 bg-[#0e1013] border border-[#0d1014] flex items-end"><div className="w-full bg-gradient-to-t from-[#3fae5a] via-[#e6c53a] to-[#e53935]" style={{ height: Math.min(100, lv * 140) + '%' }} /></div><span className="mt-0.5 text-[10px] font-bold text-[#9fb0c4]">{ch}</span></div>)}
       </div>
-      <div className="flex gap-0.5"><Ico c="🔈" t="Monitor out (unwired)" /></div>
+      <div className="flex gap-0.5"><Ico c="🔈" t="Mute or unmute the master (OBS Desktop Audio)" f={toggleMasterMute} /></div>
     </div>
   );
 }
 function RecPanel({ v3 }: { v3?: boolean }) {
   const s = useStore(); useNow(s.rec || s.stream); const [tab, setTab] = useState(v3 ? 'RECORDER' : 'REC');
+  const [disk, setDisk] = useState('checking...'); const [recDir, setRecDir] = useState('');
+  useEffect(() => { let on = true; const f = async () => { const d = await obsCall('GetRecordDirectory'); if (!d.ok) return on && setDisk('no answer from OBS'); setRecDir(String(d.data.recordDirectory)); const api = (window as any).remixDisk; const r = api ? await api.free(d.data.recordDirectory) : { ok: false }; if (!on) return; if (!r?.ok) return setDisk('unknown (OBS folder not on this PC)'); const vb = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'VBitrate' }); const kb = (vb.ok && +vb.data.parameterValue) || 2500; const mins = Math.floor((r.freeBytes * 8) / ((kb + 160) * 1000) / 60); setDisk((r.freeBytes / 1e9).toFixed(0) + ' GB free, about ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm at ' + kb + ' kbps'); }; f(); const t = setInterval(f, 15000); return () => { on = false; clearInterval(t); }; }, []);
   const sec = s.rec ? Math.floor((Date.now() - s.recT0) / 1000) : 0, ssec = s.stream ? Math.floor((Date.now() - s.streamT0) / 1000) : 0;
   const b = 'h-6 rounded-[3px] border border-[#0d1014] text-[11px] font-bold min-w-0 overflow-hidden ';
   const live = tab !== 'REC' && tab !== 'RECORDER';
@@ -160,8 +168,8 @@ function RecPanel({ v3 }: { v3?: boolean }) {
       <div className="flex-1 min-h-0 flex flex-col gap-1.5 p-2">
         <div className="text-center font-mono text-[#e53935] bg-[#0e1013] border border-[#0d1014] py-1 leading-none" style={{ fontSize: 34 }}>{hhmmss(live ? ssec : sec)}</div>
         <div className="text-[12px] text-[#cfd8e3] grid grid-cols-[auto_1fr] gap-x-2 gap-y-1.5">
-          <span>Name:</span><span className="bg-[#12161b] border border-[#0d1014] px-1 truncate text-[#9fb0c4]">{live ? 'stream-' + (s.stream ? 'live' : 'off') : 'remix_' + String(1).padStart(3, '0') + '.mkv'}</span>
-          <span>Remaining:</span><span className="text-[#9fb0c4]">unwired (needs disk info)</span>
+          <span>Name:</span><span className="bg-[#12161b] border border-[#0d1014] px-1 truncate text-[#9fb0c4]">{live ? 'stream-' + (s.stream ? 'live' : 'off') : (recDir ? recDir.split(/[\\/]/).filter(Boolean).pop() + ' (folder)' : 'OBS names the file')}</span>
+          <span>Remaining:</span><span className="text-[#9fb0c4]" data-testid="disk-left">{disk}</span>
           <span>Resolution:</span><span className="text-[#9fb0c4]">{s.res} {s.vertical ? '9:16' : '16:9'}</span>
         </div>
         <div className="flex-1 min-h-0 flex items-center justify-center gap-2"><img src={logo} className="h-[60%] max-h-16" /><div className="leading-tight"><b className="text-[16px] tracking-widest">REMIX</b><div className="text-[11px] text-[#9fb0c4]">switcher</div></div></div>
@@ -315,7 +323,7 @@ function TransCtl({ v3 }: { v3?: boolean }) {
         <div className="grid grid-cols-5 gap-0.5 mt-0.5">{Array.from({ length: 10 }, (_, i) => <button key={i} onClick={() => { setSpd(i + 1); setRate((i + 1) * 250); }} className={(v3 ? 'rounded-[2px] ' : 'rounded-full ') + 'aspect-square text-[11px] border border-[#0d1014] ' + (spd === i + 1 ? (v3 ? 'bg-[#e8821e]' : 'bg-[#2f8f83]') + ' text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{i + 1}</button>)}</div>
       </div>
       <div className="absolute" style={{ left: '32%', top: v3 ? '12%' : '8%', width: '28%' }}>
-        <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={key} onClick={() => { setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => setDve(!dve)} title="DVE toggle (unwired effect)" className={'rounded-[3px] border border-[#0d1014] text-[13px] font-bold ' + (dve ? 'bg-gradient-to-b from-[#5fd0ee] to-[#1f8fb5] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>DVE</button></div>
+        <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={key} onClick={() => { setDve(false); setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => { setDve(true); setTrans('Slide'); mix(); }} title="DVE: take with a Slide (digital video effect) transition" className={'rounded-[3px] border border-[#0d1014] text-[13px] font-bold ' + (dve ? 'bg-gradient-to-b from-[#5fd0ee] to-[#1f8fb5] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>DVE</button></div>
         <div className="grid grid-cols-2 gap-1.5"><div>{sm('RATE')}{rb}</div><div>{sm('RATE')}{rb}</div></div>
         <div className="text-[11px] text-[#cfd8e3] mt-3">DIRECTION</div>
         <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => { setDir(i); if (i < 2) obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: i === 0 ? 'left' : 'right' }, overlay: true }); }} title={i < 2 ? 'Direction for Swipe/Slide (OBS setting)' : 'Alternate (not wired)'} className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<button className="text-[#9fb0c4] text-[12px] ml-1 hover:text-white" title="Up/down direction for Swipe/Slide (click to toggle)" onClick={() => { const u = localStorage.getItem('remix-vdir') !== 'up'; localStorage.setItem('remix-vdir', u ? 'up' : 'down'); obsCall('SetCurrentSceneTransitionSettings', { transitionSettings: { direction: u ? 'up' : 'down' }, overlay: true }); }}>↑↓</button></div>
@@ -337,7 +345,7 @@ function Player({ n, input, v3 }: { n: number; input: string; v3?: boolean }) {
     <div className="flex flex-col min-h-0 min-w-0 flex-1">
       <div className={bar}>{'DIGITAL PLAYER ' + n}</div>
       <div className="flex-1 min-h-0 flex gap-1">
-        <div className="flex flex-col gap-1 pt-1"><Ico c="📂" t="Open (unwired)" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /><Ico c="🔊" t="Volume (unwired)" /></div>
+        <div className="flex flex-col gap-1 pt-1"><OpenMedia input="Media Clip" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /><Ico c="🔊" t="Mute or unmute this player" f={() => toggleMute('Media Clip')} /></div>
         <div className={'flex-1 min-w-0 overflow-hidden border-2 ' + (prog === input ? 'border-[#e53935]' : prev === input ? 'border-[#2f9e4f]' : 'border-[#0d1014]')}><Thumb name={input} /></div>
       </div>
       <div className="flex shrink-0 pl-8">{b('|◀', () => act(input, 'PREVIOUS'), 'Previous')}{b('◀◀', () => act(input, 'RESTART'), 'Restart')}{b('▶', () => act(input, 'PLAY'), 'Play')}{b('❚❚', () => act(input, 'PAUSE'), 'Pause')}{b('▶▶', () => act(input, 'NEXT'), 'Next')}{b('▶|', () => act(input, 'STOP'), 'Stop')}<button onClick={() => setLoop(!loop)} className={'flex-1 text-[12px] ' + (loop ? 'text-[#e8821e]' : 'text-[#5d6978]')} title="Loop (UI only)">⟳</button></div>
@@ -350,7 +358,7 @@ function Gfx({ n, o, img }: { n: number; o: string; img: string }) {
   return (
     <div className="flex flex-col min-h-0 min-w-0 flex-1">
       <div className={bar}>{'GRAPHIC ' + n}</div>
-      <div className="flex-1 min-h-0 flex gap-1"><div className="flex flex-col gap-1 pt-1"><Ico c="📂" t="Open (unwired)" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /></div>
+      <div className="flex-1 min-h-0 flex gap-1"><div className="flex flex-col gap-1 pt-1"><OpenMedia input="Media Sequencer" /><Ico c="🔒" t="Lock (UI only)" on={lock} f={() => setLock(!lock)} /></div>
         <button onClick={() => toggleOverlay(o)} className={'flex-1 min-w-0 relative overflow-hidden border-2 ' + (overlays[o] ? 'border-[#e53935]' : 'border-[#0d1014]')} title={o + ' overlay (wired)'}><img src={img} className="w-full h-full object-cover" /><span className="absolute left-0 bottom-0 bg-black/70 text-[11px] px-1">{o}{overlays[o] ? ' ON' : ''}</span></button></div>
     </div>
   );
