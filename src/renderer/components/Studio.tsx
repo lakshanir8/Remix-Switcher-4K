@@ -1850,6 +1850,26 @@ export default function App() {
                         <Volume2 size={12} className="text-[#f2ba36]" />
                         <span>FX Sequencer...</span>
                       </button>
+                      <button
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setActiveModal('panel-layouts' as any);
+                        }}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
+                      >
+                        <Volume2 size={12} className="text-[#f2ba36]" />
+                        <span>Multi-source layouts (PIP)...</span>
+                      </button>
+                      <button
+                        onClick={() => {
+                          setOpenMenu(null);
+                          setActiveModal('panel-stingers' as any);
+                        }}
+                        className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
+                      >
+                        <Volume2 size={12} className="text-[#f2ba36]" />
+                        <span>Stinger slots...</span>
+                      </button>
                       <div className="my-1 border-t border-[#343b47]" />
                       <button
                         onClick={() => {

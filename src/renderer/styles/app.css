@@ -117,3 +117,9 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,[role=slid
 @keyframes remix-drift{from{transform:scale(1.04) translateX(0)}to{transform:scale(1.1) translateX(-2%)}}
 @keyframes remix-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* Touch mode: bigger tap area around every button without moving anything, no text selection, no double-tap zoom. */
+html.touch button, html.touch select, html.touch input[type=range] { touch-action: manipulation; }
+html.touch { user-select: none; -webkit-user-select: none; }
+html.touch button { position: relative; }
+html.touch button::after { content: ''; position: absolute; inset: -7px; }
