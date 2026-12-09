@@ -53,3 +53,4 @@ License: GPL-3.0-or-later.
 - Bundled free stock video, images and music (CC0 / CC BY, credits in src/renderer/assets/stock/CREDITS.md). Drives input tiles, monitors and meters offline.
 - Topbar tools: OBS link status, REC / ON AIR timers, Fullscreen, Pre-Flight check, Scripts (ideas from HongMix and 3Mix, own code).
 - Audio AUTO/ON/MUTE + gain (right-click the dot), Project save/load, Incident blackbox (test build, mock-tested).
+- Real OBS integration: password login, bundled OBS launcher, OBS setup, real Pre-Flight, installer config. See docs/OBS-MAPPING.md.

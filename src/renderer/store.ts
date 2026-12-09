@@ -59,7 +59,8 @@ export const useStore = create<S>((set, get) => ({
     for (let i = 0; i < 40 && !get().online; i++) { await step('Waiting for OBS to start...'); }
     if (!get().online) { const st = get(); return set({ checking: null, error: client?.authFailed ? 'OBS wants a password. Open Pre-Flight, type the OBS WebSocket password and save it.' : st.obsManaged || st.obsNote ? 'OBS is not ready: ' + (st.obsNote || st.obsState) : 'OBS WebSocket is not reachable on 127.0.0.1:4455. Open OBS, then Tools > WebSocket Server Settings > Enable.' }); }
     await step('Checking scenes...'); const sl = await q('GetSceneList');
-    const names: string[] = (sl?.scenes || []).map((s: any) => s.sceneName); const miss = INPUTS.filter(n => !names.includes(n));
+    const names: string[] = (sl?.scenes || []).map((s: any) => s.sceneName); let miss = INPUTS.filter(n => !names.includes(n));
+    if (miss.length && client) { await step('Setting up OBS scenes and sources...'); try { await setupObs(client); } catch (e) { console.warn('OBS setup failed', e); } const s2 = await q('GetSceneList'); names.splice(0, names.length, ...(s2?.scenes || []).map((x: any) => x.sceneName)); miss = INPUTS.filter(n => !names.includes(n)); }
     if (miss.length) return set({ checking: null, error: 'OBS is missing scenes: ' + miss.join(', ') + '. Create them in OBS and try again.' });
     await step('Setting video size...'); const [w, h] = RES[res];
     await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
