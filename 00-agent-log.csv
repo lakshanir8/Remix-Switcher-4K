@@ -24,3 +24,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09 17:06,telegram 84140188,build exe request; push/Actions authorization not in user's own words; asked parent to confirm,waiting
 2026-12-09 17:17,actions run 48293352921,failed: installer built, electron-builder auto-publish needed GH_TOKEN; fix --publish never committed locally not pushed,waiting for yes to 2nd run
 2026-12-09 17:27,telegram 84144976/84217439 steering 84236746,Inputs popup built: 4 live tiles + refresh + RTMP/stream source per input; mock tested + screenshot; local commit,done local; next: PIP/stream settings/transitions etc
+2026-12-09T17:30:00+05:30,84252911,Inputs moved into INPUT PREVIEWS tab; Stream popup moved to Output popup; topbar last button right edge 1811,local commit not pushed
