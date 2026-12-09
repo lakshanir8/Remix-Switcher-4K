@@ -22,3 +22,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09 17:06,Telegram 84135197,Make Remix support poster features and DJI via NDI or drivers,Grepped Remix code for each feature; read DJI SDK registration and RTMP pages; reported gap list and proposal; nothing built,Awaiting go,Pages read; MediaMTX MIT licence line,No DJI hardware; NDI/driver path not found; MediaMTX not run; virtual cam not verified
 2026-12-09 17:06,telegram 84138730,Output popup bitrate+fps selectors built; mock shows VBitrate/ABitrate/SetVideoSettings sent; committed 8b9eaa7,done local
 2026-12-09 17:06,telegram 84140188,build exe request; push/Actions authorization not in user's own words; asked parent to confirm,waiting
+2026-12-09 17:17,actions run 48293352921,failed: installer built, electron-builder auto-publish needed GH_TOKEN; fix --publish never committed locally not pushed,waiting for yes to 2nd run
