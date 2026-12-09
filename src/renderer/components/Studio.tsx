@@ -2056,7 +2056,7 @@ export default function App() {
         {/* LEFT COLUMN (~27%): GFX & TRANSITIONS LIBRARY                      */}
         {/* ------------------------------------------------------------------ */}
         {panelVisibility.gfx && (
-        <aside className="w-[32.6vw] shrink-0 flex flex-col gap-1.5 min-h-0">
+        <aside className="w-[23vw] shrink-0 flex flex-col gap-1.5 min-h-0">
           {/* Header Bar */}
           <div className="h-[3.6vh] bg-[#2f353f] border border-[#1d2128] rounded-[2px] px-1.5 flex items-center justify-between gap-1.5 shrink-0">
             <div className="flex items-center gap-1.5">
@@ -2350,7 +2350,7 @@ export default function App() {
             )}
 
             {/* Main Program Monitor Canvas */}
-            <div className="flex-1 min-w-0 self-start h-[37.1vh] flex gap-[0.6vw]">
+            <div className="flex-1 min-w-0 self-start h-[37.1vh] flex items-center gap-[0.6vw]">
               <Feed kind="preview" scene={obs.prev} online={obs.online} />
               <Feed kind="program" scene={obs.prog} online={obs.online} />
               <canvas ref={programCanvasRef} width={640} height={360} className="hidden" />
