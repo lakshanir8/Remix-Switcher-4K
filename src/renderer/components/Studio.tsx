@@ -879,7 +879,7 @@ export default function App() {
   useEffect(() => { if (obs.stream !== isStreaming) setIsStreaming(obs.stream); }, [obs.stream]); // eslint-disable-line
   useUserEffect(() => { if (obs.online && isRecPaused !== obs.paused && isRecording) obs.togglePause(); }, [isRecPaused]); // eslint-disable-line
   // Mute, AUTO, gain and fader go to OBS only when the user changes them (first pass just records the state).
-  useEffect(() => { if (!obs.online) return; channels.forEach((c) => { const eff = c.muted || (!!c.auto && c.id !== programId); const sig = `${eff}|${c.volume}|${c.gainDb || 0}`; const prev = (sentVol.current as Record<string, unknown>)[c.id]; if (prev !== undefined && prev !== sig) obs.setAudio(OBS_NAME[c.id], eff, c.volume / 100, c.gainDb || 0); (sentVol.current as Record<string, unknown>)[c.id] = sig; }); }, [channels, programId, obs.online]); // eslint-disable-line
+  useEffect(() => { if (!obs.online) return; channels.forEach((c) => { const eff = c.muted || (!!c.auto && c.id !== programId); const sig = `${eff}|${c.volume}|${c.gainDb || 0}`; const prev = (sentVol.current as Record<string, unknown>)[c.id]; if (prev !== undefined && prev !== sig) obs.setAudio(OBS_NAME[c.id] + ' Audio', eff, c.volume / 100, c.gainDb || 0); (sentVol.current as Record<string, unknown>)[c.id] = sig; }); }, [channels, programId, obs.online]); // eslint-disable-line
   useUserEffect(() => { if (!obs.online) return; (['logo', 'ticker'] as const).forEach((k) => { const n = k === 'logo' ? 'Logo' : 'Ticker'; if (!!obs.overlays[n] !== overlays[k]) obs.toggleOverlay(n); }); }, [overlays.logo, overlays.ticker]); // eslint-disable-line
 
   const showToast = useCallback((message: string) => {

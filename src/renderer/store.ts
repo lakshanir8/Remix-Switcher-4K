@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { ObsClient } from './obs/client';
+import { setupObs } from './obs/setup';
 
 export const INPUTS = ['Input 1', 'Input 2', 'Input 3', 'Input 4'] as const;
 export const MEDIA = ['Media Clip', 'Media Sequencer'] as const;
@@ -9,11 +10,12 @@ export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 108
 export type ResKey = keyof typeof RES;
 
 type S = {
+  obsNote: string; obsState: string; obsManaged: boolean;
   online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
   rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
-  start: (url?: string) => Promise<void>; connect: (url?: string) => void;
+  start: (url?: string) => Promise<void>; connect: (url?: string) => Promise<void>;
   preview: (s: string) => void; program: (s: string) => void; cut: () => void; mix: () => void; ftb: () => void;
   setTrans: (t: string) => void; setRate: (ms: number) => void;
   toggleRec: () => void; togglePause: () => void; toggleStream: () => void;
@@ -27,13 +29,16 @@ const q = (type: string, data: object = {}) => client ? client.request(type, dat
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
-  online: false, launched: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
-  connect: (url = new URLSearchParams(location.search).get('ws') || 'ws://127.0.0.1:4455') => {
+  connect: async (url = new URLSearchParams(location.search).get('ws') || 'ws://127.0.0.1:4455') => {
     client?.close();
-    client = new ObsClient(url, (t, d) => {
+    // Bundled/managed OBS: the app starts it and gives us its password. Otherwise use the password the user typed (or ?pw=).
+    const bridge = (window as any).remixObs; let pw = new URLSearchParams(location.search).get('pw') || localStorage.getItem('remix-obs-pw') || undefined;
+    if (bridge && !new URLSearchParams(location.search).get('ws')) { try { const i = await bridge.ensure(); set({ obsNote: i.note, obsState: i.state, obsManaged: i.managed }); if (i.password) { pw = i.password; localStorage.setItem('remix-obs-pw', pw!); } } catch (e) { console.warn('OBS launcher failed', e); } }
+    const mine = new ObsClient(url, (t, d) => {
       if (t === 'CurrentProgramSceneChanged') set({ prog: d.sceneName });
       else if (t === 'CurrentPreviewSceneChanged') set({ prev: d.sceneName });
       else if (t === 'StreamStateChanged') set({ stream: d.outputActive, streamT0: d.outputActive ? Date.now() : 0 });
@@ -45,13 +50,14 @@ export const useStore = create<S>((set, get) => ({
       const t = await q('GetSceneTransitionList'); if (t) set({ trans: t.currentSceneTransitionName });
       const r = await q('GetRecordStatus'); if (r) set({ rec: r.outputActive, paused: r.outputPaused, recT0: r.outputActive ? Date.now() - (r.outputDuration || 0) : 0 });
       const s = await q('GetStreamStatus'); if (s) set({ stream: s.outputActive, streamT0: s.outputActive ? Date.now() - (s.outputDuration || 0) : 0 });
-    });
-    client.connect();
+    }, pw);
+    client = mine; mine.connect();
   },
   start: async () => {
-    const { res, vertical, online } = get(); const step = (m: string) => { set({ checking: m }); return new Promise(r => setTimeout(r, 350)); };
+    const { res, vertical } = get(); const step = (m: string) => { set({ checking: m }); return new Promise(r => setTimeout(r, 350)); };
     await step('Checking files...'); await step('Checking codecs...'); await step('Connecting to OBS WebSocket...');
-    if (!online) return set({ checking: null, error: 'OBS WebSocket is not reachable on 127.0.0.1:4455. Open OBS, then Tools > WebSocket Server Settings > Enable.' });
+    for (let i = 0; i < 40 && !get().online; i++) { await step('Waiting for OBS to start...'); }
+    if (!get().online) { const st = get(); return set({ checking: null, error: client?.authFailed ? 'OBS wants a password. Open Pre-Flight, type the OBS WebSocket password and save it.' : st.obsManaged || st.obsNote ? 'OBS is not ready: ' + (st.obsNote || st.obsState) : 'OBS WebSocket is not reachable on 127.0.0.1:4455. Open OBS, then Tools > WebSocket Server Settings > Enable.' }); }
     await step('Checking scenes...'); const sl = await q('GetSceneList');
     const names: string[] = (sl?.scenes || []).map((s: any) => s.sceneName); const miss = INPUTS.filter(n => !names.includes(n));
     if (miss.length) return set({ checking: null, error: 'OBS is missing scenes: ' + miss.join(', ') + '. Create them in OBS and try again.' });
@@ -78,6 +84,9 @@ export const useStore = create<S>((set, get) => ({
 }));
 
 // Live picture of a scene from OBS (base64 data URL), or undefined when OBS has no video.
+export const runSetup = async () => { if (!client) throw new Error('offline'); return setupObs(client); };
+export const setObsPassword = (pw: string) => { localStorage.setItem('remix-obs-pw', pw); useStore.getState().connect(); };
+export const obsNeedsPassword = () => !!client?.authFailed;
 export const grab = async (sourceName: string): Promise<string | undefined> => {
   if (!client) return undefined;
   try { const r = await client.request('GetSourceScreenshot', { sourceName, imageFormat: 'jpg', imageWidth: 960, imageCompressionQuality: 70 }); return r.imageData; } catch { return undefined; }

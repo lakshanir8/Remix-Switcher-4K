@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { startBlackbox, bbDump, bbCounts, bbRecent, bbEvent } from '../blackbox';
-import { useStore, obsCall, INPUTS, MEDIA } from '../store';
+import { useStore, obsCall, INPUTS, MEDIA, runSetup, setObsPassword, obsNeedsPassword } from '../store';
+import { audioName, OVERLAYS } from '../obs/setup';
 
 // Topbar tools: OBS link status, REC and ON AIR timers, Fullscreen, Pre-Flight check, Scripts.
 // Ideas (not code) from other open broadcast switchers: pre-flight list, scriptable sequences with Sleep.
@@ -14,21 +15,40 @@ const SCENES = [...INPUTS, ...MEDIA] as string[];
 async function preflight(): Promise<Check[]> {
   const out: Check[] = [];
   const ver = await obsCall('GetVersion');
-  if (!ver.ok) return [{ level: 'block', label: 'OBS WebSocket reachable', note: 'Open OBS > Tools > WebSocket Server Settings > Enable, port 4455.' }];
-  out.push({ level: 'ok', label: 'OBS WebSocket reachable', note: ver.data.obsVersion ? 'OBS ' + ver.data.obsVersion : undefined });
+  if (!ver.ok) return [{ level: 'block', label: 'OBS WebSocket reachable', note: obsNeedsPassword() ? 'OBS wants a password. Type it below.' : (useStore.getState().obsNote || 'Open OBS, Tools > WebSocket Server Settings > Enable, port 4455.') }];
+  const major = parseInt(String(ver.data.obsVersion), 10);
+  out.push({ level: major >= 28 ? 'ok' : 'block', label: 'OBS version (needs 28+)', note: 'OBS ' + ver.data.obsVersion + ', websocket ' + ver.data.obsWebSocketVersion });
   const sm = await obsCall('GetStudioModeEnabled');
-  out.push(sm.ok && sm.data.studioModeEnabled ? { level: 'ok', label: 'Studio Mode on' } : { level: 'block', label: 'Studio Mode on', note: 'Needed for preview and program. Turn it on in OBS.' });
+  out.push(sm.ok && sm.data.studioModeEnabled ? { level: 'ok', label: 'Studio Mode on' } : { level: 'block', label: 'Studio Mode on', note: 'Needed for preview and program. Press "Fix OBS setup".' });
   const sl = await obsCall('GetSceneList'); const names: string[] = sl.ok ? sl.data.scenes.map((s: any) => s.sceneName) : [];
-  const miss = SCENES.filter(n => !names.includes(n));
-  out.push(miss.length ? { level: 'block', label: 'Scenes for all 6 sources', note: 'Missing: ' + miss.join(', ') } : { level: 'ok', label: 'Scenes for all 6 sources' });
+  const miss = [...SCENES, 'Black'].filter(n => !names.includes(n));
+  out.push(miss.length ? { level: 'block', label: 'Scenes for all 6 sources + Black', note: 'Missing: ' + miss.join(', ') + '. Press "Fix OBS setup".' } : { level: 'ok', label: 'Scenes for all 6 sources + Black' });
+  const il = await obsCall('GetInputList'); const ins: string[] = il.ok ? il.data.inputs.map((i: any) => i.inputName) : [];
+  const missA = SCENES.map(audioName).filter(n => !ins.includes(n));
+  out.push(missA.length ? { level: 'warn', label: 'Audio inputs (mute, gain, AUTO)', note: 'Missing: ' + missA.join(', ') + '. Press "Fix OBS setup".' } : { level: 'ok', label: 'Audio inputs (mute, gain, AUTO)' });
+  const missO = OVERLAYS.filter(n => !ins.includes(n));
+  out.push(missO.length ? { level: 'warn', label: 'Overlay sources', note: 'Missing: ' + missO.join(', ') } : { level: 'ok', label: 'Overlay sources (Logo, Score, Ticker, Lower third)' });
   const tr = await obsCall('GetSceneTransitionList'); const tn: string[] = tr.ok ? tr.data.transitions.map((t: any) => t.transitionName) : [];
-  const needT = ['Cut', 'Fade'].filter(n => !tn.includes(n));
-  out.push(needT.length ? { level: 'warn', label: 'Cut and Fade transitions', note: 'Missing: ' + needT.join(', ') } : { level: 'ok', label: 'Cut and Fade transitions' });
+  const needT = TRANSITIONS.filter(n => !tn.includes(n));
+  out.push(needT.length ? { level: 'warn', label: 'All 7 transitions', note: 'Missing in OBS: ' + needT.join(', ') + '. The Remix scene collection has them; Swipe, Slide, Stinger, Luma Wipe and Fade to Color cannot be added over WebSocket.' } : { level: 'ok', label: 'All 7 transitions' });
+  const kinds = await obsCall('GetInputKindList'); const kl: string[] = kinds.ok ? kinds.data.inputKinds : [];
+  out.push(kl.some(k => /input_capture$/.test(k)) ? { level: 'ok', label: 'Audio capture available in OBS' } : { level: 'warn', label: 'Audio capture available in OBS', note: 'No microphone/line-in source kind found.' });
+  out.push(kl.some(k => /v4l2|dshow|av_capture|decklink|ndi/i.test(k)) ? { level: 'ok', label: 'Camera / capture sources available', note: kl.filter(k => /v4l2|dshow|av_capture|decklink|ndi/i.test(k)).join(', ') } : { level: 'warn', label: 'Camera / capture sources available', note: 'No camera source kind in this OBS.' });
+  const st = await obsCall('GetStats');
+  if (st.ok) { const gb = st.data.availableDiskSpace / 1024; out.push({ level: gb < 2 ? 'block' : gb < 10 ? 'warn' : 'ok', label: 'Free disk space', note: gb.toFixed(1) + ' GB' }); out.push({ level: st.data.cpuUsage > 85 ? 'warn' : 'ok', label: 'CPU load', note: Math.round(st.data.cpuUsage) + '%, ' + Math.round(st.data.activeFps) + ' fps' }); }
+  const rf = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecFormat2' });
+  const rq = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecQuality' });
+  out.push({ level: 'ok', label: 'Record format', note: (rf.ok ? rf.data.parameterValue || rf.data.defaultParameterValue : '?') + ' (H.264 + AAC)' });
+  out.push(rq.ok && (rq.data.parameterValue || rq.data.defaultParameterValue) === 'Stream' ? { level: 'warn', label: 'Pause recording', note: 'Record quality is "Same as stream", so OBS cannot pause. Use another quality.' } : { level: 'ok', label: 'Pause recording supported' });
+  const rd = await obsCall('GetRecordDirectory'); out.push({ level: rd.ok ? 'ok' : 'warn', label: 'Record folder', note: rd.ok ? rd.data.recordDirectory : 'unknown' });
+  const sv = await obsCall('GetStreamServiceSettings'); const key = sv.ok ? sv.data.streamServiceSettings?.key : '';
+  out.push(key ? { level: 'ok', label: 'Stream destination set', note: String((sv as any).data?.streamServiceSettings?.server || (sv as any).data?.streamServiceType) } : { level: 'warn', label: 'Stream destination set', note: 'No stream key in OBS yet. Add it in OBS > Settings > Stream before going live.' });
   const rs = await obsCall('GetRecordStatus'); out.push({ level: 'ok', label: 'Recording', note: rs.ok && rs.data.outputActive ? 'Already recording' : 'Idle, ready' });
   const ss = await obsCall('GetStreamStatus'); out.push({ level: ss.ok && ss.data.outputActive ? 'warn' : 'ok', label: 'Streaming', note: ss.ok && ss.data.outputActive ? 'Already live' : 'Idle, ready' });
-  out.push({ level: 'warn', label: 'Not checked here', note: 'Free disk space, stream key, bitrate, camera signals.' });
+  out.push({ level: 'warn', label: 'Not checked here', note: 'Camera signals and network speed.' });
   return out;
 }
+const TRANSITIONS = ['Cut', 'Fade', 'Swipe', 'Slide', 'Stinger', 'Luma Wipe', 'Fade to Color'];
 
 const sceneOf = (a: string) => { const n = parseInt(a, 10); return n >= 1 && n <= 6 ? SCENES[n - 1] : SCENES.find(s => s.toLowerCase() === a.toLowerCase()); };
 export const SCRIPT_HELP = 'Preview 2 | Program 3 | Cut | Auto | Transition Fade | Speed 800 | Overlay Logo | Record start | Record stop | Sleep 1500';
@@ -64,6 +84,13 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
   const [, tick] = useState(0);
   useEffect(() => { startBlackbox(); const i = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(i); }, []);
   const [checks, setChecks] = useState<Check[] | null>(null);
+  const [pw, setPw] = useState('');
+  // Background checks: every 60 s while OBS is connected. Only changes in BLOCK / CHECK items are logged (to the Blackbox).
+  useEffect(() => {
+    if (!online) return; let last = ''; let dead = false;
+    const go = async () => { const c = await preflight(); if (dead) return; const bad = c.filter(x => x.level !== 'ok').map(x => MARK[x.level] + ' ' + x.label).join('; '); if (bad !== last) { bbEvent('Background check: ' + (bad || 'all OK')); last = bad; } };
+    const t0 = setTimeout(go, 5000); const i = setInterval(go, 60000); return () => { dead = true; clearTimeout(t0); clearInterval(i); };
+  }, [online]);
   const [script, setScript] = useState(() => localStorage.getItem('remix-script') || '# one command per line\nPreview 2\nSleep 800\nAuto\nSleep 2000\nProgram 1\n');
   const [lines, setLines] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
@@ -112,12 +139,19 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
               {msg && <div className="mt-2 text-[#f2ba36]">{msg}</div>}
             </>) : modal === 'pre' ? (<>
               <div className="font-bold text-[13px] mb-2">Pre-Flight check</div>
+              <div className="max-h-[52vh] overflow-auto">
               {!checks ? <div className="text-[#8c97a8]">Checking OBS...</div> : checks.map((c, i) => (
                 <div key={i} className="flex gap-2 py-1 border-b border-[#343b47]">
                   <span className="w-12 font-bold" style={{ color: COL[c.level] }}>{MARK[c.level]}</span>
                   <span className="flex-1">{c.label}{c.note && <span className="block text-[#8c97a8] text-[11px]">{c.note}</span>}</span>
                 </div>))}
-              <div className="flex justify-end gap-2 mt-3"><button className={btn} onClick={runPre}>Check again</button><button className={btn} onClick={() => setModal(null)}>Close</button></div>
+              </div>
+              <div className="flex items-center gap-2 mt-3">
+                <input type="password" placeholder="OBS WebSocket password" value={pw} onChange={e => setPw(e.target.value)} className="flex-1 h-6 px-2 bg-[#1b1f26] border border-[#12151a] rounded-[3px] text-[11px] text-[#dce3ec]" />
+                <button className={btn} onClick={() => { setObsPassword(pw); setMsg('Password saved, reconnecting...'); setTimeout(runPre, 2500); }}>Save password</button>
+              </div>
+              {msg && <div className="mt-1 text-[#f2ba36] text-[11px]">{msg}</div>}
+              <div className="flex justify-end gap-2 mt-3"><button className={btn} onClick={async () => { setMsg('Setting up OBS...'); try { const r = await runSetup(); setMsg(`Done: added ${r.added.length}${r.skipped.length ? ', skipped ' + r.skipped.length : ''}.`); bbEvent('OBS setup: added ' + r.added.length); } catch (e) { setMsg('Setup failed: ' + e); } runPre(); }} disabled={!online}>Fix OBS setup</button><button className={btn} onClick={runPre}>Check again</button><button className={btn} onClick={() => setModal(null)}>Close</button></div>
             </>) : (<>
               <div className="font-bold text-[13px] mb-1">Scripts</div>
               <div className="text-[#8c97a8] text-[11px] mb-2">{SCRIPT_HELP}. Sources: 1 to 6 or the name. Lines starting with # are notes.</div>

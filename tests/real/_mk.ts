@@ -1,0 +1,10 @@
+import { ObsClient } from '/home/sandbox/r3/src/renderer/obs/client';
+let open=false; const c=new ObsClient('ws://127.0.0.1:4455',()=>{},o=>{open=o}); c.connect();
+const sl=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+(async()=>{ for(let i=0;i<30&&!open;i++) await sl(300);
+ await c.request('CreateScene',{sceneName:'Input 1'});
+ console.log(JSON.stringify(await c.request('GetInputKindList',{unversioned:false})));
+ const r=await c.request('CreateInput',{sceneName:'Input 1',inputName:'Input 1 Audio',inputKind:'pulse_input_capture',inputSettings:{}}).catch(e=>String(e)); console.log('create',JSON.stringify(r));
+ await c.request('CreateInput',{sceneName:'Input 1',inputName:'Input 1 Video',inputKind:'color_source_v3',inputSettings:{color:4281545523,width:1920,height:1080}}).catch(e=>console.log(String(e)));
+ console.log(JSON.stringify(await c.request('GetSceneTransitionList')).slice(0,600));
+ c.close(); process.exit(0);})();

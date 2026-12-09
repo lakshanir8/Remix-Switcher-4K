@@ -1,0 +1,12 @@
+import { ObsClient } from '../../src/renderer/obs/client';
+let open=false; const c=new ObsClient('ws://127.0.0.1:4455',()=>{},o=>{open=o}); c.connect();
+const sl=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+const R=async(t:string,d:object={})=>{try{const r=await c.request(t,d);console.log(t,'OK',JSON.stringify(r).slice(0,100));return r}catch(e){console.log(t,'ERR',String(e));}};
+(async()=>{ for(let i=0;i<30&&!open;i++) await sl(300);
+ await R('SetCurrentProgramScene',{sceneName:'Input 1'});
+ await R('StartRecord'); await sl(4000); console.log(JSON.stringify(await R('GetRecordStatus')));
+ const s:any=await R('StopRecord'); await sl(1500); console.log('path',s?.outputPath);
+ await R('SetProfileParameter',{parameterCategory:'SimpleOutput',parameterName:'RecFormat2',parameterValue:'mkv'});
+ await R('StartRecord'); await sl(3000); await R('PauseRecord'); await sl(1500); console.log(JSON.stringify(await R('GetRecordStatus'))); await R('ResumeRecord'); await sl(1500);
+ const s2:any=await R('StopRecord'); await sl(1500); console.log('path2',s2?.outputPath);
+ process.exit(0)})();
