@@ -19,7 +19,7 @@ function useNow(on = true) { const [n, set] = useState(Date.now()); useEffect(()
 const Thumb = ({ name }: { name: string }) => { const s = sceneToStock[name]; return s ? <video src={stockVideoUrl(s)} autoPlay loop muted className="w-full h-full object-cover" /> : <div className="w-full h-full bg-[#12151a]" />; };
 const Ph = ({ label = 'RESERVED' }: { label?: string }) => <div className="w-full h-full min-h-0 border border-dashed border-[#3a4351] rounded-[3px] bg-[#171b21]/60 flex items-center justify-center text-[11px] tracking-[0.2em] text-[#4d596a]">{label}</div>;
 const Chk = ({ on, set, label }: { on: boolean; set?: (v: boolean) => void; label: string }) => <label className="flex items-center gap-1 text-[11px] text-[#cfd8e3] cursor-pointer"><span onClick={() => set?.(!on)} className={'w-[11px] h-[11px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9]' : 'bg-[#2a313b]')} />{label}</label>;
-const Tabs = ({ list, cur, set, cls = '' }: { list: string[]; cur: string; set: (t: string) => void; cls?: string }) => <div className={'flex shrink-0 text-[12px] text-[#aeb9c7] border-b border-[#0d1014] bg-[#1a1f26] overflow-hidden ' + cls}>{list.map(t => <button key={t} onClick={() => set(t)} className={'px-1.5 py-1 whitespace-nowrap ' + (cur === t ? 'bg-[#2c3440] text-white border-b-2 border-[#3aa7c9]' : 'hover:bg-[#252c35]')}>{t}</button>)}</div>;
+const Tabs = ({ list, cur, set, cls = '' }: { list: string[]; cur: string; set: (t: string) => void; cls?: string }) => <div className={'flex shrink-0 text-[11px] text-[#aeb9c7] border-b border-[#0d1014] bg-[#1a1f26] overflow-hidden ' + cls}>{list.map(t => <button key={t} onClick={() => set(t)} className={'px-1.5 py-1 whitespace-nowrap ' + (cur === t ? 'bg-[#2c3440] text-white border-b-2 border-[#3aa7c9]' : 'hover:bg-[#252c35]')}>{t}</button>)}</div>;
 const Ico = ({ c, t, on, f }: { c: string; t?: string; on?: boolean; f?: () => void }) => <button title={t} onClick={f} className={'w-[26px] h-[24px] flex items-center justify-center text-[13px] rounded-[2px] border border-[#0d1014] ' + (on ? 'bg-[#3aa7c9] text-white' : 'bg-[#2b323c] text-[#cfd8e3] hover:bg-[#363f4b]')}>{c}</button>;
 const act = (input: string, a: string) => obsCall('TriggerMediaInputAction', { inputName: input, mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_' + a });
 const dbOf = (f: number) => (f <= 0.02 ? -90 : Math.round(f * 60 - 60));
@@ -246,12 +246,12 @@ function Lever({ v3 }: { v3?: boolean }) {
   const move = (e: React.PointerEvent) => { if (!drag.current) return; const v = at(e); setP(v); obsCall('SetTBarPosition', { position: v, release: false }); };
   const up = async (e: React.PointerEvent) => { if (!drag.current) return; drag.current = false; const v = at(e); setP(v); const r = await obsCall('SetTBarPosition', { position: v, release: true }); if (!r.ok && v > 0.95) mix(); setTimeout(() => setP(0), 450); };
   return (
-    <div className="absolute top-[3%] bottom-[4%]" style={{ left: v3 ? '62%' : '66%', width: '20%' }}>
+    <div className="absolute top-[1%] bottom-[1%]" style={{ left: v3 ? '63%' : '68%', width: '20%' }}>
       <div ref={box} className="relative w-full h-full touch-none" onPointerDown={e => { drag.current = true; (e.target as Element).setPointerCapture?.(e.pointerId); setP(at(e)); }} onPointerMove={move} onPointerUp={up}>
         <div className="absolute left-1/2 -translate-x-1/2 top-0 bottom-0 w-[10px] rounded-full bg-gradient-to-r from-[#0a0c0f] to-[#2a3038] shadow-[inset_0_0_4px_#000]" />
         <div className="absolute left-1/2 -translate-x-1/2 top-[6px] bottom-[6px] w-px bg-[#566170]" />
         <span className="absolute left-[2%] top-[2%] w-2 h-2 rounded-full bg-[#e53935] shadow-[0_0_5px_#e53935]" /><span className="absolute left-[2%] top-1/2 text-[#cfd8e3] text-[11px]">▶</span><span className="absolute left-[2%] bottom-[2%] w-2 h-2 rounded-full bg-[#3fae5a] shadow-[0_0_5px_#3fae5a]" />
-        <div className="absolute left-1/2 -translate-x-1/2 w-[92%] h-[30px] rounded-[10px] bg-gradient-to-b from-[#f4f7fa] via-[#aab4c0] to-[#6b7684] border border-[#0d1014] shadow-[0_4px_8px_rgba(0,0,0,.7),inset_0_1px_0_#fff] cursor-grab" style={{ top: `calc(${p * 100}% - ${p * 30}px)` }}><div className="absolute inset-x-[8%] top-1/2 h-[3px] bg-[#2a3038] rounded" /></div>
+        <div className="absolute left-1/2 -translate-x-1/2 w-[92%] h-[44px] rounded-[12px] bg-gradient-to-b from-[#f4f7fa] via-[#aab4c0] to-[#6b7684] border border-[#0d1014] shadow-[0_4px_8px_rgba(0,0,0,.7),inset_0_1px_0_#fff] cursor-grab" style={{ top: `calc(${p * 100}% - ${p * 44}px)` }}><div className="absolute inset-x-[8%] top-1/2 h-[3px] bg-[#2a3038] rounded" /></div>
       </div>
     </div>
   );
@@ -266,7 +266,7 @@ function TransCtl({ v3 }: { v3?: boolean }) {
       {v3 && <div className={bar + ' absolute top-0 inset-x-0'}>TRANSITION CONTROLS</div>}
       <div className="absolute" style={{ left: '3%', top: v3 ? '12%' : '8%', width: '24%' }}>
         {!v3 && <div className="text-[11px] text-[#cfd8e3] mb-0.5">TRANSITION</div>}
-        <div className="aspect-[1.3] bg-gradient-to-b from-[#9aa3ad] to-[#59626d] flex items-center justify-center text-[44px] text-[#e9edf2] font-bold">A</div>
+        <div className="aspect-[1.3] bg-gradient-to-b from-[#9aa3ad] to-[#59626d] flex items-center justify-center text-[36px] text-[#e9edf2] font-bold">A</div>
         <div className="mt-1 bg-[#0e1013] border border-[#0d1014] text-center text-[16px] text-[#3a8fd6] font-mono">{code}</div>
         <div className="text-[11px] text-[#cfd8e3] mt-2">{v3 ? 'DVE SPEED' : 'OVE SPEED'}</div>
         <div className="grid grid-cols-5 gap-0.5 mt-0.5">{Array.from({ length: 10 }, (_, i) => <button key={i} onClick={() => { setSpd(i + 1); setRate((i + 1) * 250); }} className={(v3 ? 'rounded-[2px] ' : 'rounded-full ') + 'aspect-square text-[11px] border border-[#0d1014] ' + (spd === i + 1 ? (v3 ? 'bg-[#e8821e]' : 'bg-[#2f8f83]') + ' text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{i + 1}</button>)}</div>
@@ -274,9 +274,9 @@ function TransCtl({ v3 }: { v3?: boolean }) {
       <div className="absolute" style={{ left: '32%', top: v3 ? '12%' : '8%', width: '28%' }}>
         <div className="grid grid-cols-2 gap-1.5 h-[34px]"><button className={key} onClick={() => { setTrans('Fade'); mix(); }}>MIX</button><button onClick={() => setDve(!dve)} title="DVE toggle (unwired effect)" className={'rounded-[3px] border border-[#0d1014] text-[13px] font-bold ' + (dve ? 'bg-gradient-to-b from-[#5fd0ee] to-[#1f8fb5] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>DVE</button></div>
         <div className="grid grid-cols-2 gap-1.5"><div>{sm('RATE')}{rb}</div><div>{sm('RATE')}{rb}</div></div>
-        <div className="text-[11px] text-[#cfd8e3] mt-8">DIRECTION</div>
+        <div className="text-[11px] text-[#cfd8e3] mt-3">DIRECTION</div>
         <div className="flex gap-0.5 mt-0.5">{['◀', '▶', '▶◀'].map((c, i) => <button key={c} onClick={() => setDir(i)} title="Direction (unwired)" className={'px-1.5 py-0.5 text-[11px] border border-[#0d1014] ' + (dir === i ? 'bg-[#e8821e] text-white' : 'bg-[#2b323c] text-[#9fb0c4]')}>{c}</button>)}<span className="text-[#9fb0c4] text-[12px] ml-1">↑↓</span></div>
-        <div className="grid grid-cols-2 gap-1.5 h-[34px] mt-5"><button className={key} onClick={cut}>CUT</button><button className={key} onClick={mix}>AUTO</button></div>
+        <div className="grid grid-cols-2 gap-1.5 h-[34px] mt-2"><button className={key} onClick={cut}>CUT</button><button className={key} onClick={mix}>AUTO</button></div>
       </div>
       <Lever v3={v3} />
       <div className="absolute" style={{ right: '3%', width: '13%', top: '8%' }}><Ico c="⚙" t="Unwired" /><div className="mt-2"><Ico c="🎞" t="Unwired" /></div></div>
