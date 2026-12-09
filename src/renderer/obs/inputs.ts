@@ -39,3 +39,19 @@ export async function refreshInput(scene: string): Promise<string> {
   }
   return done.length ? done.join(', ') + '.' : 'Nothing to refresh here (only placeholder colour sources).';
 }
+
+// Web page as a source (OBS browser source) on top of an Input scene. "Interact" opens OBS's own click/type window for the page.
+export const webName = (scene: string) => scene + ' Web';
+export async function readWeb(scene: string): Promise<{ exists: boolean; url: string }> {
+  const il = await obsCall('GetSceneItemList', { sceneName: scene }); const n = webName(scene);
+  if (!il.ok || !(il.data.sceneItems ?? []).some((i: any) => i.sourceName === n)) return { exists: false, url: '' };
+  const s = await obsCall('GetInputSettings', { inputName: n }); return { exists: true, url: s.ok ? String(s.data.inputSettings?.url ?? '') : '' };
+}
+export async function setWeb(scene: string, url: string): Promise<{ ok: boolean; msg: string }> {
+  const u = url.trim(); if (!/^https?:\/\/\S+/i.test(u)) return { ok: false, msg: 'Use a web address starting with http:// or https://.' };
+  const n = webName(scene); const cur = await readWeb(scene); const settings = { url: u, width: 1920, height: 1080, fps: 30 };
+  const r = cur.exists ? await obsCall('SetInputSettings', { inputName: n, inputSettings: settings, overlay: true }) : await obsCall('CreateInput', { sceneName: scene, inputName: n, inputKind: 'browser_source', inputSettings: settings, sceneItemEnabled: true });
+  return r.ok ? { ok: true, msg: (cur.exists ? 'Updated ' : 'Added ') + n + '.' } : { ok: false, msg: r.err };
+}
+export async function removeWeb(scene: string) { const r = await obsCall('RemoveInput', { inputName: webName(scene) }); return r.ok ? { ok: true, msg: 'Removed ' + webName(scene) + '.' } : { ok: false, msg: r.err }; }
+export async function interactWeb(scene: string) { const r = await obsCall('OpenInputInteractDialog', { inputName: webName(scene) }); return r.ok ? 'Interact window opened in OBS (click and type there).' : 'OBS would not open Interact: ' + r.err; }

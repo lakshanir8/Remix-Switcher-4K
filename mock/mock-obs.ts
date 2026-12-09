@@ -30,7 +30,7 @@ export function startMock(port = 4455, quiet = false) {
         case 'GetInputSettings': out = { inputSettings: inputs[r.inputName]?.settings ?? {}, inputKind: inputs[r.inputName]?.kind }; break;
         case 'SetInputSettings': if (inputs[r.inputName]) inputs[r.inputName].settings = { ...inputs[r.inputName].settings, ...r.inputSettings }; break;
         case 'SetSceneItemEnabled': { const it = (items[r.sceneName] ?? []).find(i => i.sceneItemId === r.sceneItemId); if (it) it.sceneItemEnabled = r.sceneItemEnabled; break; }
-        case 'TriggerMediaInputAction': case 'PressInputPropertiesButton': break;
+        case 'TriggerMediaInputAction': case 'PressInputPropertiesButton': case 'OpenInputInteractDialog': break;
         case 'CreateScene': if (!(r.sceneName in items)) items[r.sceneName] = []; else return send(ws, 7, { requestType: t, requestId: id, requestStatus: { result: false, code: 601, comment: 'exists' } }); break;
         case 'RemoveScene': break;
         case 'GetReplayBufferStatus': out = { outputActive: !!st.rb }; break;
