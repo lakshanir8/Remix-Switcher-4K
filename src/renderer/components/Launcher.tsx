@@ -5,9 +5,9 @@ import { fitTest, recommend, Fit } from '../fit';
 import logo from '../assets/logo-c.svg';
 const MP = (k: ResKey) => RES[k][0] * RES[k][1] / 1e6;
 function UpdateCheck() {
-  const [on, setOn] = useState(localStorage.getItem('remix-aitum-update') === '1'); const [msg, setMsg] = useState('');
+  const [on, setOn] = useState(localStorage.getItem('remix-aitum-update') !== '0'); const [msg, setMsg] = useState('');
   useEffect(() => { if (!on) { setMsg(''); return; } setMsg('Checking...'); (window as any).remixHw?.aitumUpdate('1.6.8').then((r: any) => setMsg(!r.ok ? 'Could not check: ' + r.error : r.newer ? 'Newer Aitum Vertical available: ' + r.latest + ' (bundled 1.6.8)' : 'Aitum Vertical is up to date (1.6.8)')); }, [on]);
-  return <label className="fitnote" style={{ display: 'block', marginTop: 10 }}><input type="checkbox" checked={on} onChange={e => { localStorage.setItem('remix-aitum-update', e.target.checked ? '1' : '0'); setOn(e.target.checked); }} /> Check for Aitum Vertical updates (off by default). Contacts api.aitum.tv, sends the plugin version only. {msg}</label>;
+  return <label className="fitnote" style={{ display: 'block', marginTop: 10 }}><input type="checkbox" checked={on} onChange={e => { localStorage.setItem('remix-aitum-update', e.target.checked ? '1' : '0'); setOn(e.target.checked); }} /> Check for Aitum Vertical updates (on by default, turn off any time). Contacts api.aitum.tv, sends the plugin version only. It only reports. Nothing is installed or changed by it, and never during a live session. {msg}</label>;
 }
 function FitCard() {
   const { res, res2, format, online, set } = useStore();

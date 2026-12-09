@@ -55,6 +55,15 @@ async function rawPreflight(): Promise<Check[]> {
   out.push(kl.some(k => /v4l2|dshow|av_capture|decklink|ndi/i.test(k)) ? { level: 'ok', label: 'Camera / capture sources available', note: kl.filter(k => /v4l2|dshow|av_capture|decklink|ndi/i.test(k)).join(', ') } : { level: 'warn', label: 'Camera / capture sources available', note: 'No camera source kind in this OBS.' });
   const st = await obsCall('GetStats');
   if (st.ok) { const gb = st.data.availableDiskSpace / 1024; out.push({ level: gb < 2 ? 'block' : gb < 10 ? 'warn' : 'ok', label: 'Free disk space', note: gb.toFixed(1) + ' GB' }); out.push({ level: st.data.cpuUsage > 85 ? 'warn' : 'ok', label: 'CPU load', note: Math.round(st.data.cpuUsage) + '%, ' + Math.round(st.data.activeFps) + ' fps' }); }
+  const enc = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'StreamEncoder' });
+  const ev = enc.ok ? String(enc.data.parameterValue || enc.data.defaultParameterValue || '') : '';
+  out.push({ level: ev ? 'ok' : 'warn', label: 'Video encoder set in OBS', note: (ev || 'not readable') + '. Read from the OBS setting only. Remix cannot prove a hardware encoder works until a real test record runs (Test my computer).' });
+  const rs0 = await obsCall('GetRecordStatus'); const ss0 = await obsCall('GetStreamStatus');
+  out.push(rs0.ok && ss0.ok ? { level: 'ok', label: 'Outputs answer (record and stream)', note: (rs0.data.outputActive ? 'recording now' : 'idle') + ' / ' + (ss0.data.outputActive ? 'streaming now' : 'idle') } : { level: 'warn', label: 'Outputs answer (record and stream)', note: 'OBS did not answer the status request.' });
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('remix-format') === 'both') {
+    const pv = await obsCall('CallVendorRequest', { vendorName: 'aitum-vertical-canvas', requestType: 'version', requestData: {} });
+    out.push(pv.ok ? { level: 'ok', label: 'Vertical canvas plugin answers', note: 'Aitum Vertical ' + JSON.stringify(pv.data?.responseData?.version ?? 'ok') } : { level: 'block', label: 'Vertical canvas plugin answers', note: 'Format is Both but the plugin did not answer. Install Aitum Vertical or pick 16:9 only.', help: 'Pick 16:9 only in the launcher, or install the Aitum Vertical plugin for your OBS version.' });
+  }
   const rf = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecFormat2' });
   const rq = await obsCall('GetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecQuality' });
   out.push({ level: 'ok', label: 'Record format', note: (rf.ok ? rf.data.parameterValue || rf.data.defaultParameterValue : '?') + ' (H.264 + AAC)' });
