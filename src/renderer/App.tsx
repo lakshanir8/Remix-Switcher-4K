@@ -1,3 +1,4 @@
+import { BootScreen } from './components/BootScreen';
 import { useEffect } from 'react';
 import { useStore, THEMES } from './store';
 import { Main } from './components/Main';
@@ -11,5 +12,5 @@ export function App() {
   const classic = new URLSearchParams(location.search).get('ui') === 'classic';
   const view = new URLSearchParams(location.search).get('view');
   if (view === 'preview' || view === 'program') return <Monitor kind={view} />;
-  return launched ? (classic ? <Main /> : <Studio />) : <Launcher />;
+  return launched ? <div className="soft-open">{classic ? <Main /> : <Studio />}</div> : <><Launcher /><BootScreen /></>;
 }

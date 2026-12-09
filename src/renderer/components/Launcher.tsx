@@ -2,7 +2,7 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { useStore, RES, ResKey } from '../store';
 import logo from '../assets/logo-c.svg';
 export function Launcher() {
-  const { res, vertical, checking, error, set, start } = useStore();
+  const { res, vertical, checking, error, set, start, boot } = useStore();
   return (
     <div className="launcher">
       <div className="lbrand"><img src={logo} alt="" /><div className="lword"><b>REMIX</b><span>switcher</span><em>connect. mix. stream.</em></div></div>
@@ -17,8 +17,8 @@ export function Launcher() {
               <label onClick={e => e.stopPropagation()}><input type="checkbox" checked={res === k && vertical} onChange={e => set({ res: k, vertical: e.target.checked })} /> Vertical</label>
             </button>))}
         </div>
-        <div className="lbtns"><button className="bev" onClick={() => start()} disabled={!!checking}>START</button><button className="bev" onClick={() => window.close()}>CLOSE</button></div>
-        {checking && <div className="loading" role="status">Loading Devices... <i>{checking}</i></div>}
+        <div className="lbtns"><button className="bev" onClick={() => start()} disabled={boot.phase === 'running'}>START</button><button className="bev" onClick={() => window.close()}>CLOSE</button></div>
+        {false && checking && <div className="loading" role="status">Loading Devices... <i>{checking}</i></div>}
       </div>
       <Dialog.Root open={!!error} onOpenChange={o => !o && set({ error: null })}>
         <Dialog.Portal><Dialog.Overlay className="ovl" /><Dialog.Content className="dlgc"><Dialog.Title>Cannot start</Dialog.Title>

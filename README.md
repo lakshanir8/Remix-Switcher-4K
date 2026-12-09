@@ -54,3 +54,4 @@ License: GPL-3.0-or-later.
 - Topbar tools: OBS link status, REC / ON AIR timers, Fullscreen, Pre-Flight check, Scripts (ideas from HongMix and 3Mix, own code).
 - Audio AUTO/ON/MUTE + gain (right-click the dot), Project save/load, Incident blackbox (test build, mock-tested).
 - Real OBS integration: password login, bundled OBS launcher, OBS setup, real Pre-Flight, installer config. See docs/OBS-MAPPING.md.
+- Startup check screen: real progress bar, live step list with info, Proceed or auto soft-open.

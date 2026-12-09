@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { ObsClient } from './obs/client';
 import { setupObs } from './obs/setup';
+import { preflight } from './preflight';
+export type BootStep = { label: string; info: string; status: 'run' | 'ok' | 'warn' | 'block' };
+export type Boot = { steps: BootStep[]; pct: number; phase: 'idle' | 'running' | 'ready' | 'blocked' };
 
 export const INPUTS = ['Input 1', 'Input 2', 'Input 3', 'Input 4'] as const;
 export const MEDIA = ['Media Clip', 'Media Sequencer'] as const;
@@ -10,6 +13,7 @@ export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 108
 export type ResKey = keyof typeof RES;
 
 type S = {
+  boot: Boot; openApp: () => void;
   obsNote: string; obsState: string; obsManaged: boolean;
   online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
@@ -29,7 +33,7 @@ const q = (type: string, data: object = {}) => client ? client.request(type, dat
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
-  online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
@@ -53,19 +57,34 @@ export const useStore = create<S>((set, get) => ({
     }, pw);
     client = mine; mine.connect();
   },
+  // Startup check ("mini installer"): live list of steps with info and a real progress bar. Ends in phase ready (no blockers) or blocked.
   start: async () => {
-    const { res, vertical } = get(); const step = (m: string) => { set({ checking: m }); return new Promise(r => setTimeout(r, 350)); };
-    await step('Checking files...'); await step('Checking codecs...'); await step('Connecting to OBS WebSocket...');
-    for (let i = 0; i < 40 && !get().online; i++) { await step('Waiting for OBS to start...'); }
-    if (!get().online) { const st = get(); return set({ checking: null, error: client?.authFailed ? 'OBS wants a password. Open Pre-Flight, type the OBS WebSocket password and save it.' : st.obsManaged || st.obsNote ? 'OBS is not ready: ' + (st.obsNote || st.obsState) : 'OBS WebSocket is not reachable on 127.0.0.1:4455. Open OBS, then Tools > WebSocket Server Settings > Enable.' }); }
-    await step('Checking scenes...'); const sl = await q('GetSceneList');
-    const names: string[] = (sl?.scenes || []).map((s: any) => s.sceneName); let miss = INPUTS.filter(n => !names.includes(n));
-    if (miss.length && client) { await step('Setting up OBS scenes and sources...'); try { await setupObs(client); } catch (e) { console.warn('OBS setup failed', e); } const s2 = await q('GetSceneList'); names.splice(0, names.length, ...(s2?.scenes || []).map((x: any) => x.sceneName)); miss = INPUTS.filter(n => !names.includes(n)); }
-    if (miss.length) return set({ checking: null, error: 'OBS is missing scenes: ' + miss.join(', ') + '. Create them in OBS and try again.' });
-    await step('Setting video size...'); const [w, h] = RES[res];
-    await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
-    set({ checking: null, launched: true });
+    const { res, vertical } = get(); const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+    const TOTAL = 30; let n = 0; const steps: BootStep[] = [];
+    const push = (label: string, info = '', status: BootStep['status'] = 'run') => { steps.push({ label, info, status }); set({ boot: { steps: [...steps], pct: Math.min(96, Math.round(++n / TOTAL * 100)), phase: 'running' } }); return steps.length - 1; };
+    const fin = (i: number, status: BootStep['status'], info?: string) => { steps[i] = { ...steps[i], status, info: info ?? steps[i].info }; set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'running' } }); };
+    set({ checking: null, error: null, boot: { steps: [], pct: 0, phase: 'running' } });
+    const bridge = (window as any).remixObs;
+    let i = push('OBS program files', bridge ? 'Looking for the bundled OBS...' : 'Browser mode: using an OBS that is already running'); await wait(300);
+    const inf = bridge ? await bridge.info().catch(() => null) : null;
+    fin(i, inf && ['bad-bundle', 'missing'].includes(inf.state) ? 'block' : 'ok', inf ? (inf.exe ? inf.exe + ' | ' : '') + (inf.note || inf.state) : 'No launcher bridge');
+    i = push('OBS integrity (SHA-256)', ''); await wait(250); fin(i, inf?.state === 'bad-bundle' ? 'block' : inf?.managed ? 'ok' : 'warn', inf?.managed ? 'Bundled OBS binary matches its manifest' : 'Not the bundled OBS, integrity not checked');
+    i = push('Starting OBS and connecting to WebSocket', 'port 4455');
+    for (let k = 0; k < 60 && !get().online; k++) { await wait(500); if (k % 4 === 3) fin(i, 'run', `Waiting for OBS... ${Math.round((k + 1) / 2)} s`); if (client?.authFailed) break; }
+    if (!get().online) { fin(i, 'block', client?.authFailed ? 'OBS wants a password. Type it in Pre-Flight (top bar) after opening, or reinstall to reseed.' : get().obsNote || 'OBS WebSocket is not reachable on 127.0.0.1:4455'); return set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'blocked' } }); }
+    fin(i, 'ok', 'Connected' + (get().obsManaged ? ' (private password)' : ''));
+    i = push('Creating missing scenes and sources', 'adds only, never deletes');
+    
+    if (client) { try { const r = await setupObs(client); for (let k = 0; k < 10; k++) { const m = await q('GetStudioModeEnabled'); if (m?.studioModeEnabled) break; await wait(300); } fin(i, r.skipped.length ? 'warn' : 'ok', r.added.length ? `Added ${r.added.length} items: ${r.added.slice(0, 4).join(', ')}${r.added.length > 4 ? '...' : ''}` : 'Everything already there' + (r.skipped.length ? ', skipped ' + r.skipped.length : '')); } catch (e) { fin(i, 'warn', 'Setup failed: ' + e); } } else fin(i, 'ok', 'Everything already there');
+    const sl = await q('GetSceneList'); set({ prog: sl?.currentProgramSceneName ?? get().prog, prev: sl?.currentPreviewSceneName ?? get().prev });
+    i = push('Video size', `${res}${vertical ? ' vertical' : ''}`); const [w, h] = RES[res];
+    const vs = await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
+    fin(i, vs === undefined ? 'warn' : 'ok', vs === undefined ? 'OBS refused (is it recording or streaming?)' : `${vertical ? h : w}x${vertical ? w : h}`);
+    const checks = await preflight(); let blocked = false;
+    for (const c of checks) { const j = push(c.label, c.note || ''); await wait(140); fin(j, c.level, c.note); if (c.level === 'block') blocked = true; }
+    set({ boot: { steps: [...steps], pct: 100, phase: blocked ? 'blocked' : 'ready' } });
   },
+  openApp: () => set({ launched: true, boot: { steps: [], pct: 0, phase: 'idle' } }),
   preview: s => { q('SetCurrentPreviewScene', { sceneName: s }); },
   program: s => { q('SetCurrentProgramScene', { sceneName: s }); },
   mix: () => { q('TriggerStudioModeTransition'); },
