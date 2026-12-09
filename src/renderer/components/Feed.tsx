@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { grab } from '../store';
+import { useVCrop } from '../vcrop';
 import { sceneToStock, stockVideoUrl } from '../stock';
 
 // One small monitor window for a single OBS bus. PREVIEW = plan (next), PROGRAM = live (on air).
 // Frames come from OBS (GetSourceScreenshot). With no OBS video it plays the bundled stock clip of that scene.
 export function Feed({ kind, scene, online, vertical }: { kind: 'preview' | 'program'; scene: string; online: boolean; vertical?: boolean }) {
-  const [img, setImg] = useState<string>();
+  const [img, setImg] = useState<string>(); const crop = useVCrop();
   useEffect(() => {
     if (!online || !scene) { setImg(undefined); return; }
     let stop = false;
@@ -21,8 +22,8 @@ export function Feed({ kind, scene, online, vertical }: { kind: 'preview' | 'pro
         <span className="truncate ml-2 text-[#cfd6e0]">{vertical ? "layout only" : scene || (online ? '...' : 'OBS offline')}</span>
       </div>
       <div className={(vertical ? "aspect-[9/16]" : "aspect-video") + " w-full overflow-hidden bg-black"} data-vertical={vertical ? 1 : 0}>
-        {img ? <img src={img} className="w-full h-full object-cover" draggable={false} />
-          : stock ? <video key={stock} src={stockVideoUrl(stock)} autoPlay loop muted className="w-full h-full object-cover scale-[1.25]" />
+        {img ? <img src={img} className="w-full h-full object-cover" style={vertical ? { objectPosition: crop + '% 50%' } : undefined} draggable={false} />
+          : stock ? <video key={stock} src={stockVideoUrl(stock)} autoPlay loop muted className="w-full h-full object-cover scale-[1.25]" style={vertical ? { objectPosition: crop + '% 50%' } : undefined} />
           : <span className="text-[#8c97a8] text-[11px]">No video</span>}
       </div>
     </div>
