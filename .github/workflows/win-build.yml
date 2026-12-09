@@ -20,3 +20,4 @@ jobs:
           name: remix-switcher-win-test
           path: dist/*.exe
           retention-days: 7
+# run 1215
