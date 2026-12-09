@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { useState, useEffect } from 'react';
-import { useStore, RES, ResKey, Format } from '../store';
+import { useStore, RES, ResKey, Format, Enc, ENC_LABEL, autoEnc } from '../store';
 import { fitTest, recommend, Fit } from '../fit';
 import logo from '../assets/logo-c.svg';
 const MP = (k: ResKey) => RES[k][0] * RES[k][1] / 1e6;
@@ -8,6 +8,15 @@ function UpdateCheck() {
   const [on, setOn] = useState(localStorage.getItem('remix-aitum-update') !== '0'); const [msg, setMsg] = useState('');
   useEffect(() => { if (!on) { setMsg(''); return; } setMsg('Checking...'); (window as any).remixHw?.aitumUpdate('1.6.8').then((r: any) => setMsg(!r.ok ? 'Could not check: ' + r.error : r.newer ? 'Newer Aitum Vertical available: ' + r.latest + ' (bundled 1.6.8)' : 'Aitum Vertical is up to date (1.6.8)')); }, [on]);
   return <label className="fitnote" style={{ display: 'block', marginTop: 10 }}><input type="checkbox" checked={on} onChange={e => { localStorage.setItem('remix-aitum-update', e.target.checked ? '1' : '0'); setOn(e.target.checked); }} /> Check for Aitum Vertical updates (on by default, turn off any time). Contacts api.aitum.tv, sends the plugin version only. It only reports. Nothing is installed or changed by it, and never during a live session. {msg}</label>;
+}
+function EncPick() {
+  const { enc, set } = useStore(); const [hw, setHw] = useState<any>(null);
+  useEffect(() => { (window as any).remixHw?.info().then(setHw).catch(() => {}); }, []);
+  const pick = enc === 'auto' ? autoEnc(hw?.gpus || [], hw?.platform || '') : enc;
+  return <div className="fitcard" data-testid="encpick"><div className="fitrow"><b>Encoder</b>
+    <select aria-label="Encoder" value={enc} onChange={e => { localStorage.setItem('remix-enc', e.target.value); set({ enc: e.target.value as Enc }); }}>{(Object.keys(ENC_LABEL) as Enc[]).map(k => <option key={k} value={k}>{ENC_LABEL[k]}</option>)}</select>
+    <span>{enc === 'auto' ? 'Auto picks: ' + ENC_LABEL[pick] : 'Your choice'}</span></div>
+    <div className="fitnote">No graphics card or only an Intel integrated GPU? Choose Intel QuickSync or CPU (x264). CPU always works. Everything runs on this computer, nothing remote. Preview/render GPU: OBS only sets this in OBS Settings &gt; Advanced &gt; Video (Windows), Remix cannot change it over the OBS link. Remix applies the encoder at START and does not claim a hardware encoder works until Test my computer records successfully.</div></div>;
 }
 function FitCard() {
   const { res, res2, format, online, set } = useStore();
@@ -44,6 +53,7 @@ export function Launcher() {
             </button>))}
         </div>
         {format === 'both' && <div className="seg" role="radiogroup" aria-label="Vertical size"><span className="segl">9:16 size</span>{(Object.keys(RES) as ResKey[]).map(k => <button key={k} role="radio" aria-checked={res2 === k} className={'segb' + (res2 === k ? ' on' : '')} onClick={() => set({ res2: k })}>{k} ({RES[k][1]}x{RES[k][0]})</button>)}</div>}
+        <EncPick />
         <FitCard />
         <UpdateCheck />
         <div className="lbtns"><button className="bev" onClick={() => start()} disabled={boot.phase === 'running'}>START</button><button className="bev" onClick={() => window.close()}>CLOSE</button></div>

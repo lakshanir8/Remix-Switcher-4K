@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { ObsClient } from './obs/client';
 import { setupObs } from './obs/setup';
-import { preflight, repair } from './preflight';
+import { preflight, repair, Check } from './preflight';
+import { raiseFromRequest, makeWatcher } from './alerts';
 export type BootStep = { label: string; info: string; status: 'run' | 'ok' | 'warn' | 'block'; fix?: 'setup' | 'recq' | 'restart'; help?: string };
 export type Boot = { steps: BootStep[]; pct: number; phase: 'idle' | 'running' | 'ready' | 'blocked' };
 
@@ -11,12 +12,16 @@ export const TRANSITIONS: [string, string][] = [['Cut', 'CUT'], ['Fade', 'FADE']
 export const THEMES = [['bluegrey', 'Studio blue-grey'], ['oled', 'OLED black'], ['glass', 'Glassmorphic']] as const;
 export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 1080] } as const;
 export type ResKey = keyof typeof RES;
+export type Enc = 'auto' | 'nvenc' | 'amd' | 'qsv' | 'apple_h264' | 'x264';
+export const ENC_LABEL: Record<Enc, string> = { auto: 'Auto (best fit for this computer)', nvenc: 'NVIDIA NVENC', amd: 'AMD (AMF)', qsv: 'Intel QuickSync (integrated GPU)', apple_h264: 'Apple VideoToolbox', x264: 'CPU (x264, works everywhere)' };
+// Auto pick from the hardware check. Hybrid laptops: a dedicated card beats the integrated GPU.
+export function autoEnc(gpus: string[], platform: string): Enc { const g = gpus.join(' ').toLowerCase(); if (/nvidia|geforce|rtx|gtx|quadro/.test(g)) return 'nvenc'; if (/amd|radeon/.test(g)) return 'amd'; if (platform === 'darwin') return 'apple_h264'; if (/intel/.test(g)) return 'qsv'; return 'x264'; }
 export type Format = '16:9' | '9:16' | 'both';
 
 type S = {
   boot: Boot; openApp: () => void; fixStep: (i: number) => Promise<void>;
   obsNote: string; obsState: string; obsManaged: boolean;
-  online: boolean; launched: boolean; res: ResKey; res2: ResKey; format: Format; vertical: boolean; theme: number; error: string | null; checking: string | null;
+  online: boolean; launched: boolean; res: ResKey; res2: ResKey; format: Format; enc: Enc; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
   rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
@@ -30,11 +35,11 @@ type S = {
 // Meter levels live outside the main store so 10 updates a second do not re-render everything.
 export const useLevels = create<{ lv: Record<string, number> }>(() => ({ lv: {} }));
 let client: ObsClient | undefined;
-const q = (type: string, data: object = {}) => client ? client.request(type, data).catch(e => { console.warn('OBS request failed:', type, e); return undefined; }) : Promise.resolve(undefined);
+const q = (type: string, data: object = {}) => client ? client.request(type, data).catch(e => { console.warn('OBS request failed:', type, e); raiseFromRequest(e, type); return undefined; }) : Promise.resolve(undefined);
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
-  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: (localStorage.getItem('remix-res') as ResKey) || '1080P', res2: (localStorage.getItem('remix-res2') as ResKey) || '1080P', format: (localStorage.getItem('remix-format') as Format) || '16:9', vertical: localStorage.getItem('remix-format') === '9:16', theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: (localStorage.getItem('remix-res') as ResKey) || '1080P', res2: (localStorage.getItem('remix-res2') as ResKey) || '1080P', format: (localStorage.getItem('remix-format') as Format) || '16:9', enc: (localStorage.getItem('remix-enc') as Enc) || 'auto', vertical: localStorage.getItem('remix-format') === '9:16', theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
@@ -61,9 +66,10 @@ export const useStore = create<S>((set, get) => ({
   // Startup check ("mini installer"): live list of steps with info and a real progress bar. Ends in phase ready (no blockers) or blocked.
   start: async () => {
     const { res, res2, format } = get(); const vertical = format === '9:16'; localStorage.setItem('remix-format', format); localStorage.setItem('remix-res', res); localStorage.setItem('remix-res2', res2); const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
-    const TOTAL = 30; let n = 0; const steps: BootStep[] = [];
-    const push = (label: string, info = '', status: BootStep['status'] = 'run') => { steps.push({ label, info, status }); set({ boot: { steps: [...steps], pct: Math.min(96, Math.round(++n / TOTAL * 100)), phase: 'running' } }); return steps.length - 1; };
-    const fin = (i: number, status: BootStep['status'], info?: string) => { steps[i] = { ...steps[i], status, info: info ?? steps[i].info }; set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'running' } }); };
+    let planned = 7 + (get().format === 'both' ? 1 : 0); const steps: BootStep[] = [];
+    const pctNow = () => Math.min(99, Math.round(steps.filter(x => x.status !== 'run').length / planned * 100));
+    const push = (label: string, info = '', status: BootStep['status'] = 'run') => { steps.push({ label, info, status }); set({ boot: { steps: [...steps], pct: pctNow(), phase: 'running' } }); return steps.length - 1; };
+    const fin = (i: number, status: BootStep['status'], info?: string) => { steps[i] = { ...steps[i], status, info: info ?? steps[i].info }; set({ boot: { steps: [...steps], pct: pctNow(), phase: 'running' } }); };
     set({ checking: null, error: null, boot: { steps: [], pct: 0, phase: 'running' } });
     const bridge = (window as any).remixObs;
     let i = push('OBS program files', bridge ? 'Looking for the bundled OBS...' : 'Browser mode: using an OBS that is already running'); await wait(300);
@@ -76,7 +82,7 @@ export const useStore = create<S>((set, get) => ({
     fin(i, 'ok', 'Connected' + (get().obsManaged ? ' (private password)' : ''));
     i = push('Creating missing scenes and sources', 'adds only, never deletes');
     
-    if (client) { try { const r = await setupObs(client); for (let k = 0; k < 10; k++) { const m = await q('GetStudioModeEnabled'); if (m?.studioModeEnabled) break; await wait(300); } fin(i, r.skipped.length ? 'warn' : 'ok', r.added.length ? `Added ${r.added.length} items: ${r.added.slice(0, 4).join(', ')}${r.added.length > 4 ? '...' : ''}` : 'Everything already there' + (r.skipped.length ? ', skipped ' + r.skipped.length : '')); } catch (e) { fin(i, 'warn', 'Setup failed: ' + e); } } else fin(i, 'ok', 'Everything already there');
+    if (client) { try { const r = await setupObs(client); for (let k = 0; k < 10; k++) { const m = await q('GetStudioModeEnabled'); if (m?.studioModeEnabled) break; await wait(300); } fin(i, r.skipped.length ? 'warn' : 'ok', r.added.length ? `Added ${r.added.length} items: ${r.added.slice(0, 4).join(', ')}${r.added.length > 4 ? '...' : ''}` : 'Everything already there' + (r.skipped.length ? ', skipped ' + r.skipped.length : '')); } catch (e) { console.error('[remix] setup failed', e); fin(i, 'warn', 'Some scenes or sources could not be added. Press Retry. If it repeats, open Pre-Flight in the app for details.'); } } else fin(i, 'ok', 'Everything already there');
     const sl = await q('GetSceneList'); set({ prog: sl?.currentProgramSceneName ?? get().prog, prev: sl?.currentPreviewSceneName ?? get().prev });
     i = push('Video size', `${res}${vertical ? ' vertical' : ''}`); const [w, h] = RES[res];
     const vs = await q('SetVideoSettings', { baseWidth: vertical ? h : w, baseHeight: vertical ? w : h, outputWidth: vertical ? h : w, outputHeight: vertical ? w : h });
@@ -87,13 +93,17 @@ export const useStore = create<S>((set, get) => ({
       if (v === undefined) fin(i, 'warn', 'Vertical canvas plugin not found in OBS. Running 16:9 only. Install the Aitum Vertical plugin (free, GPL v2) to get both.');
       else { fin(i, 'ok', `Plugin answers (${JSON.stringify(v.responseData?.version ?? v.responseData ?? 'ok').slice(0, 30)}). Canvas size is set in the plugin: ${vh}x${vw}`); }
     }
-    let checks = await preflight();
+    { const e = get().enc; localStorage.setItem('remix-enc', e); const hw = await (window as any).remixHw?.info().catch(() => null); const pick: Enc = e === 'auto' ? autoEnc(hw?.gpus || [], hw?.platform || '') : e; i = push('Video encoder', `${ENC_LABEL[e]}${e === 'auto' ? ' -> ' + ENC_LABEL[pick] : ''}`);
+      const a = await q('SetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'StreamEncoder', parameterValue: pick }); const b = await q('SetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecEncoder', parameterValue: pick });
+      fin(i, a === undefined || b === undefined ? 'warn' : 'ok', a === undefined ? 'OBS refused the encoder setting. Left as it was.' : `Set to ${ENC_LABEL[pick]}. Not proven to work until a test record runs (Test my computer).`); }
+    let checks = await Promise.race([preflight(), new Promise<Check[]>(r => setTimeout(() => r([{ level: 'block', label: 'OBS answers in time', note: 'OBS did not answer within 20 seconds. It may be busy or frozen.', fix: 'restart', help: 'Press Restart OBS, then Retry. Your files are not touched.' }]), 20000))]);
     // Auto repair: fixes that only touch OBS setup run by themselves, once.
     const auto = [...new Set(checks.filter(c => c.level !== 'ok' && (c.fix === 'setup' || c.fix === 'recq')).map(c => c.fix!))];
     for (const f of auto) { const j = push('Auto repair: ' + (f === 'setup' ? 'scenes, sources, Studio Mode' : 'record quality for pause'), ''); const msg = await repair(f); await wait(400); fin(j, 'ok', msg); }
     if (auto.length) { await wait(500); checks = await preflight(); }
     let blocked = false;
-    for (const c of checks) { const j = push(c.label, c.note || ''); await wait(140); steps[j] = { ...steps[j], status: c.level, info: c.note || '', fix: c.fix, help: c.help }; set({ boot: { steps: [...steps], pct: get().boot.pct, phase: 'running' } }); if (c.level === 'block') blocked = true; }
+    planned = steps.length + checks.length;
+    for (const c of checks) { const j = push(c.label, c.note || ''); await wait(140); steps[j] = { ...steps[j], status: c.level, info: c.note || '', fix: c.fix, help: c.help }; set({ boot: { steps: [...steps], pct: pctNow(), phase: 'running' } }); if (c.level === 'block') blocked = true; }
     set({ boot: { steps: [...steps], pct: 100, phase: blocked ? 'blocked' : 'ready' } });
   },
   fixStep: async (i: number) => { const st = get().boot.steps[i]; if (!st?.fix) return; const steps = get().boot.steps.map((x, k) => k === i ? { ...x, status: 'run' as const, info: 'Repairing...' } : x); set({ boot: { ...get().boot, steps } }); const msg = await repair(st.fix); const done = get().boot.steps.map((x, k) => k === i ? { ...x, info: msg } : x); set({ boot: { ...get().boot, steps: done } }); },
@@ -105,9 +115,9 @@ export const useStore = create<S>((set, get) => ({
   ftb: () => { q('SetCurrentProgramScene', { sceneName: 'Black' }); },
   setTrans: t => { set({ trans: t }); q('SetCurrentSceneTransition', { transitionName: t }); },
   setRate: ms => { set({ rate: ms }); q('SetCurrentSceneTransitionDuration', { transitionDuration: ms }); },
-  toggleRec: () => { q(get().rec ? 'StopRecord' : 'StartRecord'); },
+  toggleRec: () => { if (get().rec) watcher.markUserStop('rec'); q(get().rec ? 'StopRecord' : 'StartRecord'); },
   togglePause: () => { const p = get().paused; q(p ? 'ResumeRecord' : 'PauseRecord').then(() => set({ paused: !p })); },
-  toggleStream: () => { q(get().stream ? 'StopStream' : 'StartStream'); },
+  toggleStream: () => { if (get().stream) watcher.markUserStop('stream'); q(get().stream ? 'StopStream' : 'StartStream'); },
   setVolume: (input, f) => { set(s => ({ faders: { ...s.faders, [input]: f } })); q('SetInputVolume', { inputName: input, inputVolumeDb: dbOf(f) }); },
   // Mute and level in one call. gainDb (0 to 24) is added to the fader level and capped at OBS's +26 dB limit.
   setAudio: (input, mute, f, gainDb) => { q('SetInputMute', { inputName: input, inputMuted: mute }); q('SetInputVolume', { inputName: input, inputVolumeDb: Math.min(26, dbOf(f) + gainDb) }); },
@@ -126,7 +136,8 @@ export const grab = async (sourceName: string): Promise<string | undefined> => {
 };
 
 // Plain OBS request for tools that need the real answer or error (pre-flight, scripts).
+const watcher = makeWatcher(() => ({ stream: useStore.getState().stream, rec: useStore.getState().rec }), (t: string) => q(t));
 export const obsCall = async (type: string, data: object = {}): Promise<{ ok: true; data: any } | { ok: false; err: string }> => {
   if (!client) return { ok: false, err: 'offline' };
-  try { return { ok: true, data: await client.request(type, data) }; } catch (e) { return { ok: false, err: String(e) }; }
+  try { return { ok: true, data: await Promise.race([client.request(type, data), new Promise((_, rej) => setTimeout(() => rej(new Error('OBS did not answer ' + type + ' in 6 s')), 6000))]) }; } catch (e) { return { ok: false, err: String(e) }; }
 };

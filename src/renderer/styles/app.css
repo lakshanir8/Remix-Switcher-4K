@@ -112,3 +112,4 @@ button{font:inherit;color:inherit;cursor:pointer}button:focus-visible,[role=slid
 .fitrow{display:flex;gap:10px;align-items:center}.fitrow b{min-width:92px;color:#9fb0c4;font-weight:600}.fitrow em{color:#8da0b5;font-style:normal}.fitrow .bev{padding:3px 10px;font-size:12px}
 .fittab{border-collapse:collapse;font-size:12px}.fittab th,.fittab td{border-bottom:1px solid #1c2530;padding:3px 10px;text-align:left}.fittab .ok{color:#9fd0f2}.fittab .bad{color:#f2b179}
 .fitrec{padding:6px 8px;background:#14202c;border-radius:5px}.fitnote{color:#7d8998;font-size:11px}
+.fitcard select{background:#0a0e13;color:#cfd5df;border:1px solid #2a3542;border-radius:5px;padding:4px 8px;font-size:12px}

@@ -2,7 +2,7 @@
 export type ObsEvent = (type: string, data: any) => void;
 const sha64 = async (t: string) => { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))); let b = ''; h.forEach(x => (b += String.fromCharCode(x))); return btoa(b); };
 export class ObsClient {
-  private ws?: WebSocket; private id = 1; private pend = new Map<string, { res: (v: any) => void; rej: (e: string) => void }>();
+  private ws?: WebSocket; private id = 1; private pend = new Map<string, { res: (v: any) => void; rej: (e: any) => void }>();
   private closed = false;
   authFailed = false; // OBS wants a password and none (or a wrong one) was given
   setPassword(p?: string) { this.password = p; }
@@ -21,7 +21,7 @@ export class ObsClient {
         } else ws.send(JSON.stringify({ op: 1, d: d1 }));
       }
       else if (op === 2) this.onState(true);
-      else if (op === 7) { const p = this.pend.get(d.requestId); this.pend.delete(d.requestId); if (p) d.requestStatus.result ? p.res(d.responseData || {}) : p.rej(d.requestStatus.code === 207 ? 'not-ready' : d.requestStatus.comment); }
+      else if (op === 7) { const p = this.pend.get(d.requestId); this.pend.delete(d.requestId); if (p) d.requestStatus.result ? p.res(d.responseData || {}) : p.rej(d.requestStatus.code === 207 ? 'not-ready' : Object.assign(new Error(d.requestStatus.comment), { code: d.requestStatus.code })); }
       else if (op === 5) this.onEvent(d.eventType, d.eventData);
     };
   }

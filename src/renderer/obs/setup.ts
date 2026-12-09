@@ -13,7 +13,7 @@ export async function setupObs(c: Pick<ObsClient, 'request'>, log: (m: string) =
   const tryReq = async (t: string, d: object) => { try { return await c.request(t, d); } catch (e) { skipped.push(`${t}: ${e}`); return undefined; } };
   const kinds: string[] = (await c.request('GetInputKindList', { unversioned: false })).inputKinds;
   const kind = (list: string[]) => list.find(k => kinds.includes(k));
-  const have = async () => ({ scenes: new Set<string>((await c.request('GetSceneList')).scenes.map((s: any) => s.sceneName)), inputs: new Set<string>((await c.request('GetInputList')).inputs.map((i: any) => i.inputName)) });
+  const have = async () => ({ scenes: new Set<string>(((await c.request('GetSceneList'))?.scenes ?? []).map((s: any) => s.sceneName)), inputs: new Set<string>(((await c.request('GetInputList'))?.inputs ?? []).map((i: any) => i.inputName)) });
   let h = await have();
   const scene = async (n: string) => { if (!h.scenes.has(n)) { await tryReq('CreateScene', { sceneName: n }) !== undefined && added.push('scene ' + n); } };
   for (const n of [...SCENE_NAMES, 'Black']) await scene(n);

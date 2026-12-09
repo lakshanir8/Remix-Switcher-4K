@@ -1,4 +1,5 @@
 import { BootScreen } from './components/BootScreen';
+import { AlertBar } from './components/AlertBar';
 import { useEffect } from 'react';
 import { useStore, THEMES } from './store';
 import { Main } from './components/Main';
@@ -14,5 +15,5 @@ export function App() {
   const classic = new URLSearchParams(location.search).get('ui') === 'classic';
   const view = new URLSearchParams(location.search).get('view');
   if (view === 'preview' || view === 'program') return <Monitor kind={view} />;
-  return launched ? <><Shortcuts /><div className="soft-open">{['v2','v3'].includes(new URLSearchParams(location.search).get('ui') || localStorage.getItem('remix-ui') || '') ? <V2 v3={(new URLSearchParams(location.search).get('ui') || localStorage.getItem('remix-ui')) === 'v3'} /> : classic ? <Main /> : <Studio />}</div></> : <><Launcher /><BootScreen /></>;
+  return launched ? <><Shortcuts /><AlertBar /><div className="soft-open">{['v2','v3'].includes(new URLSearchParams(location.search).get('ui') || localStorage.getItem('remix-ui') || '') ? <V2 v3={(new URLSearchParams(location.search).get('ui') || localStorage.getItem('remix-ui')) === 'v3'} /> : classic ? <Main /> : <Studio />}</div></> : <><Launcher /><BootScreen /></>;
 }
