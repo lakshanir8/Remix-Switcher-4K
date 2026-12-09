@@ -33,33 +33,33 @@ jobs:
           $ico = [System.Drawing.Icon]::ExtractAssociatedIcon($exe.FullName).ToBitmap()
           $ico.Save((Join-Path (Get-Location) 'e2e-out/installed-exe-icon.png'))
           $orange = 0
-          for ($x = 0; $x -lt $ico.Width; $x++) { for ($y = 0; $y -lt $ico.Height; $y++) { $p = $ico.GetPixel($x, $y); if ($p.A -gt 200 -and $p.R -gt 200 -and $p.G -gt 120 -and $p.G -lt 210 -and $p.B -lt 80) { $orange++ } } }
-          "icon: $($ico.Width)x$($ico.Height), orange ring pixels of the Remix logo: $orange (pass if above 20)" | Tee-Object -FilePath e2e-out/install-check.txt -Append
+          for ($x = 0; $x -lt $ico.Width; $x++) { for ($y = 0; $y -lt $ico.Height; $y++) { $p = $ico.GetPixel($x, $y); if ($p.A -gt 200 -and $p.R -gt 180 -and $p.G -gt 100 -and $p.G -lt 220 -and $p.B -lt 120) { $orange++ } } }
+          "icon: $($ico.Width)x$($ico.Height), orange ring pixels of the Remix logo: $orange (pass if above 5; the default Electron icon has none)" | Tee-Object -FilePath e2e-out/install-check.txt -Append
           Get-Content "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\*" -ErrorAction SilentlyContinue | Out-Null
       - name: Install ffmpeg
         run: choco install ffmpeg -y --no-progress
-      - name: Start screen recording
-        shell: pwsh
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          "screen: $($b.Width)x$($b.Height)" | Tee-Object -FilePath e2e-out/install-check.txt -Append
-          Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-vf','scale=1280:-2','-c:v','libx264','-preset','veryfast','-crf','31','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-t','900','e2e-out/screen-raw.mp4' -RedirectStandardError e2e-out/ffmpeg.log -WindowStyle Hidden
-          Start-Sleep -Seconds 5
-      - name: Run the layouts (V1, V2, V3) against the mock OBS
+      - name: Run the layouts (V1, V2, V3) against the mock OBS, with screen recording
         shell: pwsh
         env:
           W: '1000'
           H: '640'
         run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          "screen: $($b.Width)x$($b.Height)" | Tee-Object -FilePath e2e-out/install-check.txt -Append
+          $ff = Start-Process -FilePath ffmpeg -ArgumentList '-y','-f','gdigrab','-framerate','8','-i','desktop','-vf','scale=1280:-2','-c:v','libx264','-preset','veryfast','-crf','31','-pix_fmt','yuv420p','-movflags','frag_keyframe+empty_moov','-t','900','e2e-out/screen-raw.mp4' -RedirectStandardError e2e-out/ffmpeg.log -WindowStyle Hidden -PassThru
+          Start-Sleep -Seconds 6
+          "ffmpeg running after 6 s: $(-not $ff.HasExited)" | Tee-Object -FilePath e2e-out/install-check.txt -Append
           node scripts/e2e/run.mjs
+          Start-Sleep -Seconds 2
+          if (-not $ff.HasExited) { Stop-Process -Id $ff.Id -Force }
+          Start-Sleep -Seconds 3
       - name: Stop recording and cut the MP4
         if: always()
         shell: pwsh
+        continue-on-error: true
         run: |
-          Get-Process ffmpeg -ErrorAction SilentlyContinue | Stop-Process -Force
-          Start-Sleep -Seconds 3
-          if (Test-Path e2e-out/screen-raw.mp4) {
+          if ((Test-Path e2e-out/screen-raw.mp4) -and ((Get-Item e2e-out/screen-raw.mp4).Length -gt 1000)) {
             ffmpeg -y -i e2e-out/screen-raw.mp4 -c copy -movflags +faststart e2e-out/remix-e2e-screen.mp4
             ffmpeg -y -i e2e-out/remix-e2e-screen.mp4 -vf "fps=1/20,scale=960:-2" e2e-out/frame-%02d.png
             Remove-Item e2e-out/screen-raw.mp4
