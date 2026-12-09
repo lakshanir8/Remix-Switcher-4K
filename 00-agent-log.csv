@@ -27,3 +27,4 @@ time_ist,instruction_source,instruction,what_i_did,status,verified,not_verified
 2026-12-09T17:30:00+05:30,84252911,Inputs moved into INPUT PREVIEWS tab; Stream popup moved to Output popup; topbar last button right edge 1811,local commit not pushed
 2026-12-09T17:33:19+05:30,84272015,Input Previews shows only 4 live inputs; media tiles removed; media viewer untouched,local commit
 2026-12-09T17:34:44+05:30,84275085,Stream settings platform presets: YouTube 20 / Twitch 4 / Facebook 12 with source links; applies bitrate + size + fps,local commit not pushed
+2026-12-09T17:37:09+05:30,84287007,Instant Replay built as REPLAY tab (OBS Replay Buffer + media source speed); mock-tested only,local commit
