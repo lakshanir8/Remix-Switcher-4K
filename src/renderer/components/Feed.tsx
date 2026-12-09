@@ -16,7 +16,7 @@ export function Feed({ kind, scene, online }: { kind: 'preview' | 'program'; sce
   const col = kind === 'program' ? '#e53935' : '#f2ba36';
   return (
     <div className="flex-1 min-w-0 flex flex-col bg-[#12151a] rounded-[2px]" style={{ border: `2px solid ${col}` }}>
-      <div className="h-[3.2vh] min-h-[16px] shrink-0 flex items-center justify-between px-1.5 text-[10px] font-bold tracking-wider text-[#e6e8ec] bg-[#20252d]">
+      <div className="h-[24px] shrink-0 flex items-center justify-between px-1.5 text-[12px] font-bold tracking-wider text-[#e6e8ec] bg-[#20252d]">
         <span style={{ color: col }}>{kind === 'program' ? 'PROGRAM \u00b7 LIVE' : 'PREVIEW \u00b7 PLAN'}</span>
         <span className="truncate ml-2 text-[#cfd6e0]">{scene || (online ? '...' : 'OBS offline')}</span>
       </div>
