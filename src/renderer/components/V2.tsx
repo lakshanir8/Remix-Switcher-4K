@@ -205,13 +205,14 @@ const COLS3 = ['1', '2', '3', '4', 'GFX1', 'GFX2', 'DDR1', 'DDR2', 'MS 1', 'MS 2
 const MAP2: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', DDR1: 'Media Clip', DDR2: 'Media Sequencer', 'MS 1': 'Input 3', 'MS 2': 'Input 4' };
 const MAP3: Record<string, string> = { '1': 'Input 1', '2': 'Input 2', '3': 'Input 3', '4': 'Input 4', DDR1: 'Media Clip', DDR2: 'Media Sequencer' };
 const glass = (tone: 'g' | 'r' | 'n' | 'd', v3?: boolean): React.CSSProperties => {
-  const base = tone === 'r' ? ['#ff8a7c', '#e0301f', '#ff3b2a'] : tone === 'n' ? ['#7bf08f', '#13a52f', '#22e04a'] : tone === 'd' ? ['#4a5059', '#2e333b', ''] : ['#cfd4da', '#858d98', ''];
-  const rim = tone === 'd' ? '#5a616b' : '#7a828d';
-  return { aspectRatio: '1 / 1', height: '80%', maxWidth: '100%', margin: '0 auto', borderRadius: v3 ? 7 : 4,
-    background: `linear-gradient(135deg, rgba(255,255,255,${tone === 'd' ? .14 : .55}) 0%, rgba(255,255,255,0) 46%, rgba(0,0,0,.18) 54%, rgba(0,0,0,.05) 100%), linear-gradient(180deg, ${base[0]}, ${base[1]})`,
-    border: `${v3 ? 2 : 1}px solid ${rim}`, outline: '1px solid #0d1014',
-    boxShadow: `inset 0 1px 1px rgba(255,255,255,${tone === 'd' ? .2 : .8}), inset 0 -2px 3px rgba(0,0,0,.35), 0 3px 4px rgba(0,0,0,.6)` + (base[2] ? `, 0 0 10px ${base[2]}` : ''),
-    color: tone === 'r' || tone === 'n' ? '#fff' : tone === 'd' ? '#646f7c' : '#1b2028', fontWeight: 700, fontSize: 13 };
+  const tint = tone === 'r' ? '255,64,48' : tone === 'n' ? '40,220,90' : tone === 'd' ? '120,135,155' : '170,200,235';
+  const a = tone === 'd' ? .10 : tone === 'g' ? .22 : .55;
+  return { aspectRatio: '1 / 1', height: '80%', maxWidth: '100%', margin: '0 auto', borderRadius: v3 ? 9 : 7,
+    background: `linear-gradient(180deg, rgba(255,255,255,${tone === 'd' ? .10 : .40}) 0%, rgba(255,255,255,.06) 48%, rgba(255,255,255,0) 50%), radial-gradient(120% 90% at 50% 100%, rgba(${tint},${a + .2}) 0%, rgba(${tint},${a}) 55%, rgba(${tint},${a * .6}) 100%), rgba(18,26,36,.55)`,
+    backdropFilter: 'blur(3px) saturate(1.4)',
+    border: `1px solid rgba(${tone === 'd' ? '150,165,185' : '230,240,255'},${tone === 'd' ? .25 : .65})`,
+    boxShadow: `inset 0 1px 0 rgba(255,255,255,${tone === 'd' ? .25 : .75}), inset 0 -6px 10px rgba(${tint},${tone === 'd' ? .08 : .30}), 0 4px 8px rgba(0,0,0,.55)` + (tone === 'r' || tone === 'n' ? `, 0 0 14px rgba(${tint},.75)` : ''),
+    color: tone === 'd' ? '#6f7c8c' : '#f3f8ff', textShadow: '0 1px 2px rgba(0,0,0,.7)', fontWeight: 700, fontSize: 13 };
 };
 function Bus({ v3 }: { v3?: boolean }) {
   const { prog, prev, preview, program, overlays, toggleOverlay } = useStore();
