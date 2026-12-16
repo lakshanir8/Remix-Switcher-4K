@@ -22,6 +22,24 @@ named `Black`).
 Not built: second simultaneous stream, real OBS thumbnails, DUMP, broadcast delay, Replay (see above).
 Not tested: real OBS on Windows, NDI, real streaming.
 
+## OBS connection: what the client does
+
+`src/renderer/obs/client.ts` speaks obs-websocket v5 directly:
+
+- **Hello and Identify.** If OBS asks for authentication, the client answers with the SHA-256 challenge
+  (password + salt, then that result + challenge). No password, or a wrong one, puts the client in
+  `auth-failed` and it stops: obs-websocket closes with 4009 AuthenticationFailed and the client does not
+  retry, so a wrong password cannot turn into a reconnect storm.
+- **Scoped event subscriptions.** Identify asks only for General, Scenes, Inputs, Transitions, Outputs and
+  InputVolumeMeters. No scene-item, filter, media or vendor events are requested.
+- **Request batches.** The connect-time status read is one RequestBatch (scene list, transitions, record,
+  stream) instead of four round trips, and a mute-plus-gain change is one batch too.
+- **Timeouts.** Every request has a 10 s deadline (batches 20 s) and fails with `timeout` instead of hanging
+  a control that never answers. A request on a closed socket fails at once with `offline`.
+- **Reconnect with backoff.** After a drop the client retries at 1, 2, 4, 8 then 15 s, capped at 15 s with
+  up to 250 ms of jitter, and resets the backoff on a successful Identify. The top bar shows
+  `OBS reconnecting` while it retries and the incident blackbox records every attempt.
+
 ## Waiting on a real OBS on Windows
 
 These are not built and are not stubbed to look finished. Each one needs a real OBS on Windows to build against:
@@ -84,3 +102,15 @@ License: GPL-3.0-or-later.
 - Project file: now saves and restores the whole session, not just the mixer. Audio (level, mute, AUTO, gain), transitions and speeds, master level, the five overlays, the GFX card, ticker and roll text, video standard, recording format and the Scripts text. New files carry `app: "remux-ultrahd"`, version 2; files written by v0.3 (`remix-switcher`) still open.
 - Audio AUTO/ON/MUTE with gain, project save/load and the incident blackbox were already in the v0.3 code; this build is the first one they have been driven through in a browser against the mock OBS and screenshotted.
 - DUMP, broadcast delay and Replay are documented as waiting on a real OBS on Windows. They are not stubbed.
+
+## Verified where (16 Dec 2026)
+
+| Check | Where it ran | Result |
+| --- | --- | --- |
+| Rename, audio AUTO/ON/MUTE with gain, project save/load, blackbox | Electron app driven over CDP against the repo mock OBS | Screenshots and the mock's request log |
+| Kill the socket mid-session | same | see the soak notes below |
+| Socket held down 30 s | same | see the soak notes below |
+| Wrong then right OBS password | mock with authentication enabled | see the soak notes below |
+| Windows installer | GitHub Actions, windows-2022 | workflow `windows-installer.yml` |
+| Real OBS on Windows, NDI, real streaming, Replay, DUMP, broadcast delay | not run anywhere yet | his machine |
+

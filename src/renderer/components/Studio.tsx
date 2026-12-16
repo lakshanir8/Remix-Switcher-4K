@@ -1558,7 +1558,7 @@ export default function App() {
       '============================================',
       `Timestamp:      ${new Date().toLocaleString()}`,
       `Video Standard: ${videoStandard} (${aspectRatio})`,
-      `Recording File: Recording_file_name_001${recFormat}`,
+      `Recording file: ${obs.lastRecFile || 'not reported by OBS'}`,
       `Timecode:       ${formatTime(recSeconds)} (${isRecording ? (isRecPaused ? 'PAUSED' : 'RECORDING') : 'STOPPED'})`,
       `Stream Status:  ${isStreaming ? `LIVE on ${streamPlatform.toUpperCase()} (${formatTime(streamSeconds)})` : 'OFFLINE'}`,
       `Program Source: ${pgmLabel}`,
@@ -2424,7 +2424,7 @@ export default function App() {
               <div className="flex items-center gap-1.5 text-[#aeb7c4]">
                 <Folder size={13} />
                 <span className="text-[10px] text-[#d5dce6]">
-                  Recording_file_name_001{recFormat}
+                  {isRecording ? 'Recording now' + recFormat : obs.lastRecFile ? obs.lastRecFile.split(/[\\/]/).pop() : 'Not recording'}
                 </span>
               </div>
             </div>
@@ -3378,7 +3378,7 @@ export default function App() {
                     Built with <strong>React + TypeScript + Vite</strong> and real-time 60fps HTML5 Canvas compositing.
                   </p>
                   <p className="text-[10px] text-[#9aa5b4] leading-relaxed">
-                    Architecture is structured for direct hookup to <strong>Electron</strong> IPC and <strong>OBS WebSocket v5</strong> for live capture cards, hardware T-bars, and RTMP streaming.
+                    Drives <strong>OBS</strong> over obs-websocket v5: Hello and Identify with password auth, event subscriptions limited to what this UI reads, request batches, request timeouts and reconnect with backoff. Capture, encoding, recording and streaming stay inside OBS; capture cards, hardware T-bars and Replay are not built here.
                   </p>
                 </div>
               )}

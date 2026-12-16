@@ -14,7 +14,7 @@ export type ResKey = keyof typeof RES;
 
 type S = {
   boot: Boot; openApp: () => void; fixStep: (i: number) => Promise<void>;
-  obsNote: string; obsState: string; obsManaged: boolean;
+  obsNote: string; obsState: string; obsManaged: boolean; obsReconnects: number; obsError: string; lastRecFile: string;
   online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
   prog: string; prev: string; trans: string; rate: number;
   rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
@@ -33,7 +33,7 @@ const q = (type: string, data: object = {}) => client ? client.request(type, dat
 const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
-  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, obsReconnects: 0, obsError: '', lastRecFile: '', res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
@@ -48,12 +48,17 @@ export const useStore = create<S>((set, get) => ({
       else if (t === 'StreamStateChanged') set({ stream: d.outputActive, streamT0: d.outputActive ? Date.now() : 0 });
       else if (t === 'RecordStateChanged') set({ rec: d.outputActive, paused: false, recT0: d.outputActive ? Date.now() : 0 });
       else if (t === 'InputVolumeMeters') { const lv: Record<string, number> = {}; for (const i of d.inputs) lv[i.inputName] = Math.max(0, ...i.inputLevelsMul.map((c: number[]) => c[0] || 0)); useLevels.setState({ lv }); }
-    }, async open => {
-      set({ online: open }); if (!open) return;
-      const sl = await q('GetSceneList'); if (sl) set({ prog: sl.currentProgramSceneName, prev: sl.currentPreviewSceneName });
-      const t = await q('GetSceneTransitionList'); if (t) set({ trans: t.currentSceneTransitionName });
-      const r = await q('GetRecordStatus'); if (r) set({ rec: r.outputActive, paused: r.outputPaused, recT0: r.outputActive ? Date.now() - (r.outputDuration || 0) : 0 });
-      const s = await q('GetStreamStatus'); if (s) set({ stream: s.outputActive, streamT0: s.outputActive ? Date.now() - (s.outputDuration || 0) : 0 });
+    }, async (open, info) => {
+      set({ online: open, obsReconnects: info?.attempts ?? get().obsReconnects, obsError: open ? '' : (info?.error ?? get().obsError) });
+      if (!open) return;
+      // One RequestBatch instead of four round trips: scene, transition, record and stream status.
+      try {
+        const [sl, tl, rs, ss] = await mine.batch([{ type: 'GetSceneList' }, { type: 'GetSceneTransitionList' }, { type: 'GetRecordStatus' }, { type: 'GetStreamStatus' }]) as any[];
+        if (sl) set({ prog: sl.currentProgramSceneName, prev: sl.currentPreviewSceneName });
+        if (tl) set({ trans: tl.currentSceneTransitionName });
+        if (rs) set({ rec: rs.outputActive, paused: rs.outputPaused, recT0: rs.outputActive ? Date.now() - (rs.outputDuration || 0) : 0 });
+        if (ss) set({ stream: ss.outputActive, streamT0: ss.outputActive ? Date.now() - (ss.outputDuration || 0) : 0 });
+      } catch (e) { console.warn('OBS status batch failed', e); }
     }, pw);
     client = mine; mine.connect();
   },
@@ -98,12 +103,12 @@ export const useStore = create<S>((set, get) => ({
   ftb: () => { q('SetCurrentProgramScene', { sceneName: 'Black' }); },
   setTrans: t => { set({ trans: t }); q('SetCurrentSceneTransition', { transitionName: t }); },
   setRate: ms => { set({ rate: ms }); q('SetCurrentSceneTransitionDuration', { transitionDuration: ms }); },
-  toggleRec: () => { q(get().rec ? 'StopRecord' : 'StartRecord'); },
+  toggleRec: async () => { const stopping = get().rec; const r = await q(stopping ? 'StopRecord' : 'StartRecord'); if (stopping && r?.outputPath) set({ lastRecFile: r.outputPath }); },
   togglePause: () => { const p = get().paused; q(p ? 'ResumeRecord' : 'PauseRecord').then(() => set({ paused: !p })); },
   toggleStream: () => { q(get().stream ? 'StopStream' : 'StartStream'); },
   setVolume: (input, f) => { set(s => ({ faders: { ...s.faders, [input]: f } })); q('SetInputVolume', { inputName: input, inputVolumeDb: dbOf(f) }); },
   // Mute and level in one call. gainDb (0 to 24) is added to the fader level and capped at OBS's +26 dB limit.
-  setAudio: (input, mute, f, gainDb) => { q('SetInputMute', { inputName: input, inputMuted: mute }); q('SetInputVolume', { inputName: input, inputVolumeDb: Math.min(26, dbOf(f) + gainDb) }); },
+  setAudio: (input, mute, f, gainDb) => { const c = client; if (!c) return; c.batch([{ type: 'SetInputMute', data: { inputName: input, inputMuted: mute } }, { type: 'SetInputVolume', data: { inputName: input, inputVolumeDb: Math.min(26, dbOf(f) + gainDb) } }]).catch((e) => console.warn('OBS audio set failed:', e)); },
   toggleOverlay: async n => { const on = !get().overlays[n]; set(s => ({ overlays: { ...s.overlays, [n]: on } }));
     const sc = get().prog; const r = await q('GetSceneItemId', { sceneName: sc, sourceName: n }); if (r) await q('SetSceneItemEnabled', { sceneName: sc, sceneItemId: r.sceneItemId, sceneItemEnabled: on }); },
   setTheme: i => { localStorage.setItem('theme3', String(i)); set({ theme: i }); },

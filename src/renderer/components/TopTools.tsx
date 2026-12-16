@@ -38,6 +38,7 @@ const stamp = () => new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19);
 
 export function TopTools({ project, recSeconds, streamSeconds, isRecording, isStreaming }: { project: Project; recSeconds: number; streamSeconds: number; isRecording: boolean; isStreaming: boolean }) {
   const online = useStore(s => s.online);
+  const obsReconnects = useStore(s => s.obsReconnects);
   const [modal, setModal] = useState<null | 'pre' | 'script' | 'project' | 'box'>(null);
   const [msg, setMsg] = useState('');
   const [, tick] = useState(0);
@@ -64,7 +65,7 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
   return (
     <>
       <div className="flex items-center gap-1.5" data-topbar-tools>
-        <span className={pill + ' bg-[#20252d] text-[#cfd6e0]'} title="Link to OBS"><i className="inline-block w-2 h-2 rounded-full" style={{ background: online ? '#3be34b' : '#e53935' }} />{online ? 'OBS connected' : 'OBS offline'}</span>
+        <span className={pill + ' bg-[#20252d] text-[#cfd6e0]'} title="Link to OBS"><i className="inline-block w-2 h-2 rounded-full" style={{ background: online ? '#3be34b' : '#e53935' }} />{online ? 'OBS connected' : obsReconnects > 0 ? 'OBS reconnecting' : 'OBS offline'}</span>
         <span className={pill + ' bg-[#20252d]'} style={{ color: isRecording ? '#ff6b6b' : '#8c97a8' }}>REC {fmt(recSeconds)}</span>
         <span className={pill + ' bg-[#20252d]'} style={{ color: isStreaming ? '#ff6b6b' : '#8c97a8' }}>ON AIR {fmt(streamSeconds)}</span>
         <button className={btn} onClick={runPre} title="Check OBS is ready before going live">Pre-Flight</button>

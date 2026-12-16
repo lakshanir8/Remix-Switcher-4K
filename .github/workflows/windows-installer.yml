@@ -1,0 +1,58 @@
+name: Windows installer
+
+# Builds the Remux UltraHD Windows x64 NSIS installer on a public-repo runner (free minutes).
+# Dispatch only: no push trigger, no tag, no default-branch change.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Attach the exe to this existing release tag. Leave empty to keep it as a run artifact only.'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  nsis-x64:
+    # Pinned runner image. electron-builder is pinned by package-lock.json (26.18.0).
+    runs-on: windows-2022
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install exactly what the lockfile pins
+        run: npm ci
+
+      - name: Show the pinned packaging versions
+        run: |
+          npx --no-install electron-builder --version
+          npx --no-install electron --version
+
+      - name: Build the NSIS x64 installer
+        # dist:win = electron-vite build -> fetch the official OBS zip and verify its SHA-256 -> electron-builder --win nsis --x64
+        run: npm run dist:win
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: List what came out
+        run: Get-ChildItem dist | Select-Object Name,Length
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: remux-ultra-hd-setup-x64
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Attach to a release (only when a tag was given)
+        if: inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.release_tag }}
+          files: dist/*.exe

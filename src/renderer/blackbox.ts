@@ -10,6 +10,8 @@ export function startBlackbox() {
   let last = useStore.getState();
   useStore.subscribe(s => {
     if (s.online !== last.online) bbEvent(s.online ? 'OBS connected' : 'OBS connection lost' + (last.rec || last.stream ? ' WHILE ' + [last.rec && 'recording', last.stream && 'streaming'].filter(Boolean).join(' and ') : ''));
+    if (s.obsReconnects !== last.obsReconnects) bbEvent('OBS reconnect attempt ' + s.obsReconnects);
+    if (s.obsError && s.obsError !== last.obsError) bbEvent('OBS problem: ' + s.obsError);
     if (s.prog !== last.prog) bbEvent('Program: ' + s.prog); if (s.prev !== last.prev) bbEvent('Preview: ' + s.prev);
     if (s.rec !== last.rec) bbEvent(s.rec ? 'Recording started' : 'Recording stopped');
     if (s.stream !== last.stream) bbEvent(s.stream ? 'Stream started' : 'Stream stopped');
