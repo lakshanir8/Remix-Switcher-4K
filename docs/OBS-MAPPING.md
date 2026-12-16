@@ -1,9 +1,9 @@
-# Remix to OBS mapping (tested against real OBS 30.2.3, obs-websocket 5.5.2, Linux x64)
+# Remux UltraHD to OBS mapping (tested against real OBS 30.2.3, obs-websocket 5.5.2, Linux x64)
 
 Run the real-OBS test: start OBS with the WebSocket on, then `npx tsx tests/real/real-obs.ts ws://127.0.0.1:4455 [password]`.
 The test only streams to a loopback RTMP sink (local ffmpeg), never to the internet.
 
-| Remix function | OBS request | Real OBS result |
+| Remux UltraHD function | OBS request | Real OBS result |
 |---|---|---|
 | Connect, password | Identify + SHA-256 auth | pass (no/wrong password refused) |
 | Preview / Program | SetCurrentPreviewScene / SetCurrentProgramScene | pass |

@@ -22,6 +22,6 @@ export const bbCounts = () => ({ samples: samples.length, events: events.length 
 export const bbRecent = (n = 8) => events.slice(-n).map(e => new Date(e.t).toLocaleTimeString() + '  ' + e.text);
 export function bbDump(note = ''): string {
   const iso = (t: number) => new Date(t).toISOString();
-  return JSON.stringify({ app: 'remix-switcher', kind: 'incident-blackbox', note: note || undefined, savedAt: new Date().toISOString(), windowSeconds: 60,
+  return JSON.stringify({ app: 'remux-ultrahd', kind: 'incident-blackbox', note: note || undefined, savedAt: new Date().toISOString(), windowSeconds: 60,
     samples: samples.map(x => ({ ...x, t: iso(x.t) })), events: events.map(e => ({ t: iso(e.t), text: e.text })) }, null, 2);
 }

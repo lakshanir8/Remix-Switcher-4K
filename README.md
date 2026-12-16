@@ -1,16 +1,38 @@
-# Remix Switcher (Remix-Switcher-4K)
+# Remux UltraHD (repo: Remix-Switcher-4K)
+
+Renamed from Remix Switcher to **Remux UltraHD** on 16 December 2026. The GitHub repo keeps its old name
+(`lakshanir8/Remix-Switcher-4K`) until the owner says otherwise. The OBS scene collection, the OBS profile and
+the internal storage keys also keep their old `Remix` names, so an OBS setup that already imported the Remix
+scene collection keeps working after the rename.
 
 Free, open-source live switcher front-end that drives [OBS Studio](https://obsproject.com) through its built-in obs-websocket (v5). OBS stays the engine for capture, encoding, streaming and recording. This app is the control surface: a four-input switcher with tally, transition grid, recording and streaming panels, logo, ticker, playlist and audio windows.
 
 Layout and functions only. No third-party artwork, names or logos are used; all icons and placeholder thumbnails are drawn in `src/art.js`.
 
-## Status: v0.2 (test build, not released)
+## Status: v0.4 (test build, not released)
 
-Works against a fake OBS server (`mock-obs.js`), checked by request log: input select (preview), Cut/Mix/Auto, transition pick and speed, record/pause/stop, stream start/stop, tally, meters.
+Driven against the bundled mock OBS server (`npm run mock`, obs-websocket v5 on 127.0.0.1:4455), checked by the
+request log and by screenshots of the running UI: preview and program select, Cut/Mix/Auto, transition pick and
+speed, record/pause/stop, stream start/stop, tally, meters, audio AUTO/ON/MUTE with gain, project save and load,
+and the incident blackbox.
 
-Visual only so far: Logo, Ticker, Clock, Roll Text, Playlist, Audio-window faders, FTB (expects a scene named `Black`).
-Not built: second simultaneous stream, OBS password login, real OBS thumbnails, Windows packaging.
-Not tested: real OBS, Windows, NDI, real streaming.
+Visual only (drawn in the app, not sent to OBS): Logo, Ticker, Clock, Roll Text, Playlist, FTB (expects a scene
+named `Black`).
+
+Not built: second simultaneous stream, real OBS thumbnails, DUMP, broadcast delay, Replay (see above).
+Not tested: real OBS on Windows, NDI, real streaming.
+
+## Waiting on a real OBS on Windows
+
+These are not built and are not stubbed to look finished. Each one needs a real OBS on Windows to build against:
+
+- **DUMP** (drop the buffered seconds before they air) needs a real OBS output and a real delay buffer.
+- **Broadcast delay** needs the same buffer plus real timing against OBS output.
+- **Replay** needs OBS's replay buffer output, which the mock server does not implement.
+- **NDI** needs the DistroAV plugin and the NDI runtime installed.
+- **Real streaming and recording to a platform** needs his stream key and a real OBS output.
+
+Everything else below runs against the bundled mock OBS server (`npm run mock`) and is checked in this build.
 
 ## Use (test)
 
@@ -55,3 +77,10 @@ License: GPL-3.0-or-later.
 - Audio AUTO/ON/MUTE + gain (right-click the dot), Project save/load, Incident blackbox (test build, mock-tested).
 - Real OBS integration: password login, bundled OBS launcher, OBS setup, real Pre-Flight, installer config. See docs/OBS-MAPPING.md.
 - Startup check screen: real progress bar, live step list with info, Proceed or auto soft-open.
+
+## v0.4 (16 Dec, 2026) — renamed Remux UltraHD
+
+- The app, window title, launcher, top-bar wordmark, About box, README, package name, product name and app id now read **Remux UltraHD**. Repo path, OBS scene collection, OBS profile and local storage keys keep the old `Remix` names so nothing he already has on disk breaks.
+- Project file: now saves and restores the whole session, not just the mixer. Audio (level, mute, AUTO, gain), transitions and speeds, master level, the five overlays, the GFX card, ticker and roll text, video standard, recording format and the Scripts text. New files carry `app: "remux-ultrahd"`, version 2; files written by v0.3 (`remix-switcher`) still open.
+- Audio AUTO/ON/MUTE with gain, project save/load and the incident blackbox were already in the v0.3 code; this build is the first one they have been driven through in a browser against the mock OBS and screenshotted.
+- DUMP, broadcast delay and Replay are documented as waiting on a real OBS on Windows. They are not stubbed.

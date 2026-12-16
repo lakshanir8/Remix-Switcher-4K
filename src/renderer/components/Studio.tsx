@@ -255,7 +255,7 @@ const GFX_PRESETS: GfxPreset[] = [
     badgeText: 'SPORTS',
     headline: 'IND 2 - 1 AUS • 74:12',
     subline: 'International Championship Finals — Live from Stadium Arena',
-    brandTitle: 'REMIX',
+    brandTitle: 'REMUX',
     brandTagline: 'HD Sports Feed',
     themeColor: '#1b3b2f',
   },
@@ -267,7 +267,7 @@ const GFX_PRESETS: GfxPreset[] = [
     headerColor: '#455a64',
     badgeText: 'GUEST',
     headline: 'DR. ANANYA SHARMA',
-    subline: 'Chief Broadcast Systems Architect • Remix Studio',
+    subline: 'Chief Broadcast Systems Architect • Remux UltraHD Studio',
     brandTitle: 'STUDIO A',
     brandTagline: 'Live Interview',
     themeColor: '#2b2442',
@@ -737,7 +737,7 @@ const ChannelThumbnailCanvas: React.FC<{
 };
 
 // ============================================================================
-// MAIN APPLICATION: REMIX SWITCHER
+// MAIN APPLICATION: REMUX ULTRA HD
 // ============================================================================
 
 export default function App() {
@@ -835,10 +835,10 @@ export default function App() {
   });
 
   const [customTickerText, setCustomTickerText] = useState<string>(
-    'REMIX SWITCHER ACTIVE • REAL-TIME 60FPS CANVAS SWITCHING • USE SPACE FOR AUTO, ENTER FOR CUT, KEYS 1-6 FOR PREVIEW • '
+    'REMUX ULTRA HD ACTIVE • REAL-TIME 60FPS CANVAS SWITCHING • USE SPACE FOR AUTO, ENTER FOR CUT, KEYS 1-6 FOR PREVIEW • '
   );
   const [customRollText, setCustomRollText] = useState<string>(
-    'REMIX SWITCHER\nDIRECTED BY STUDIO CONTROL\nTECHNICAL DIRECTOR: LIVE SWITCHER\nGRAPHICS: GFX OVERLAY ENGINE\nAUDIO: 6-CHANNEL STEREO MIXER\nREADY FOR ELECTRON & OBS WEBSOCKET'
+    'REMUX ULTRA HD\nDIRECTED BY STUDIO CONTROL\nTECHNICAL DIRECTOR: LIVE SWITCHER\nGRAPHICS: GFX OVERLAY ENGINE\nAUDIO: 6-CHANNEL STEREO MIXER\nREADY FOR ELECTRON & OBS WEBSOCKET'
   );
 
   const [transitionDurations, setTransitionDurations] = useState({ S: 1600, M: 850, F: 350 });
@@ -1322,7 +1322,7 @@ export default function App() {
             ctx.font = 'bold 11px sans-serif';
             ctx.fillText('BREAKING', 8, h - 7);
 
-            const msg = s.customTickerText || 'REMIX SWITCHER • ';
+            const msg = s.customTickerText || 'REMUX ULTRA HD • ';
             const offset = (t * 70) % Math.max(300, msg.length * 6.5);
             ctx.save();
             ctx.beginPath();
@@ -1336,7 +1336,7 @@ export default function App() {
 
           // 5. Roll Text (Vertical Credits)
           if (s.overlays.rollText) {
-            const lines = (s.customRollText || 'REMIX SWITCHER').split('\n');
+            const lines = (s.customRollText || 'REMUX ULTRA HD').split('\n');
             const rollOffset = (t * 36) % (h + lines.length * 28 + 40);
             ctx.fillStyle = 'rgba(0,0,0,0.45)';
             ctx.fillRect(w * 0.22, 0, w * 0.56, h);
@@ -1421,15 +1421,31 @@ export default function App() {
     );
   }, [searchQuery]);
 
-  const getProject = () => ({ app: 'remix-switcher', version: 1, savedAt: new Date().toISOString(), channels: channels.map((c) => ({ id: c.id, volume: c.volume, muted: c.muted, auto: !!c.auto, gainDb: c.gainDb || 0 })), selectedTransition, transitionSpeed, transitionDurations, masterVolume, masterMuted, script: localStorage.getItem('remix-script') || '' });
+  const getProject = () => ({
+    app: 'remux-ultrahd', version: 2, savedAt: new Date().toISOString(),
+    channels: channels.map((c) => ({ id: c.id, volume: c.volume, muted: c.muted, auto: !!c.auto, gainDb: c.gainDb || 0 })),
+    selectedTransition, transitionSpeed, transitionDurations, masterVolume, masterMuted,
+    overlays, gfxOn, gfxPresetId: activeGfxPreset.id, tickerText: customTickerText, rollText: customRollText,
+    videoStandard, aspectRatio, recFormat, audioSettings,
+    script: localStorage.getItem('remix-script') || '',
+  });
   const applyProject = (o: any): string => {
-    if (!o || o.app !== 'remix-switcher' || !Array.isArray(o.channels)) return 'Not a Remix Switcher project file.';
+    if (!o || (o.app !== 'remux-ultrahd' && o.app !== 'remix-switcher') || !Array.isArray(o.channels)) return 'Not a Remux UltraHD project file.';
     setChannels((prev) => prev.map((c) => { const n = o.channels.find((x: any) => x.id === c.id); return n ? { ...c, volume: Math.min(100, Math.max(0, +n.volume || 0)), muted: !!n.muted, auto: !!n.auto, gainDb: Math.min(24, Math.max(0, +n.gainDb || 0)) } : c; }));
     if (o.selectedTransition) setSelectedTransition(o.selectedTransition);
     if (o.transitionSpeed) setTransitionSpeed(o.transitionSpeed);
     if (o.transitionDurations) setTransitionDurations(o.transitionDurations);
     if (typeof o.masterVolume === 'number') setMasterVolume(o.masterVolume);
     if (typeof o.masterMuted === 'boolean') setMasterMuted(o.masterMuted);
+    if (o.overlays && typeof o.overlays === 'object') setOverlays((p) => { const n = { ...p }; (Object.keys(n) as (keyof typeof n)[]).forEach((k) => { if (typeof o.overlays[k] === 'boolean') n[k] = o.overlays[k]; }); return n; });
+    if (typeof o.gfxOn === 'boolean') setGfxOn(o.gfxOn);
+    if (o.gfxPresetId) { const gp = GFX_PRESETS.find((x) => x.id === o.gfxPresetId); if (gp) setActiveGfxPreset(gp); }
+    if (typeof o.tickerText === 'string') setCustomTickerText(o.tickerText);
+    if (typeof o.rollText === 'string') setCustomRollText(o.rollText);
+    if (o.videoStandard) setVideoStandard(o.videoStandard);
+    if (o.aspectRatio) setAspectRatio(o.aspectRatio);
+    if (o.recFormat) setRecFormat(o.recFormat);
+    if (o.audioSettings && typeof o.audioSettings === 'object') setAudioSettings((p) => ({ ...p, ...o.audioSettings }));
     if (typeof o.script === 'string') localStorage.setItem('remix-script', o.script);
     return '';
   };
@@ -1491,7 +1507,7 @@ export default function App() {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `remix-switcher-preset.json`;
+      a.download = `remux-ultrahd-preset.json`;
       a.click();
       URL.revokeObjectURL(url);
       showToast('Preset saved (.json & localStorage)');
@@ -1538,7 +1554,7 @@ export default function App() {
     const pvwLabel = channels.find((c) => c.id === previewId)?.label ?? previewId;
     const logContent = [
       '============================================',
-      'REMIX SWITCHER — SESSION LOG',
+      'REMUX ULTRA HD — SESSION LOG',
       '============================================',
       `Timestamp:      ${new Date().toLocaleString()}`,
       `Video Standard: ${videoStandard} (${aspectRatio})`,
@@ -1557,7 +1573,7 @@ export default function App() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `remix-session-log.txt`;
+    a.download = `remux-ultrahd-session-log.txt`;
     a.click();
     URL.revokeObjectURL(url);
     setOpenMenu(null);
@@ -1975,7 +1991,7 @@ export default function App() {
                         className="w-full px-3 py-1.5 text-left hover:bg-[#363e4b] flex items-center gap-2"
                       >
                         <Info size={12} className="text-[#9aa5b4]" />
-                        <span>About Remix Switcher</span>
+                        <span>About Remux UltraHD</span>
                       </button>
                     </div>
                   )}
@@ -2566,8 +2582,8 @@ export default function App() {
           {/* Brand slot: own logo */}
           <div className="flex items-center justify-center gap-2 px-2 py-1 shrink-0">
             <img src={logoUrl} alt="" className="w-6 h-6" />
-            <span className="text-[19px] font-black tracking-wide text-[#e6e8ec]">REMIX</span>
-            <span className="text-[8px] text-[#aeb7c4]">switcher</span>
+            <span className="text-[19px] font-black tracking-wide text-[#e6e8ec]">REMUX</span>
+            <span className="text-[8px] text-[#aeb7c4]">ultra hd</span>
           </div>
 
           {/* GFX OVERLAY Module */}
@@ -2973,7 +2989,7 @@ export default function App() {
                 {activeModal === 'shortcuts' && 'Keyboard Shortcuts'}
                 {activeModal === 'guide' && 'Quick Start Guide'}
                 {activeModal === 'license' && 'Licence'}
-                {activeModal === 'about' && 'About Remix Switcher'}
+                {activeModal === 'about' && 'About Remux UltraHD'}
               </span>
               <button
                 onClick={() => setActiveModal(null)}
@@ -3321,7 +3337,7 @@ export default function App() {
                   <div className="bg-[#1d222a] border border-[#343b47] p-3 rounded-[2px] space-y-1.5 font-mono text-[10px]">
                     <div className="flex justify-between">
                       <span className="text-[#9aa5b4]">Product:</span>
-                      <span className="text-white">Remix Switcher</span>
+                      <span className="text-white">Remux UltraHD</span>
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#9aa5b4]">Licence:</span>
@@ -3329,7 +3345,7 @@ export default function App() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-[#9aa5b4]">Version:</span>
-                      <span className="text-[#f2ba36] font-bold">0.3.0</span>
+                      <span className="text-[#f2ba36] font-bold">0.4.0</span>
                     </div>
                   </div>
                   <div className="flex justify-end gap-2">
@@ -3355,8 +3371,8 @@ export default function App() {
               {activeModal === 'about' && (
                 <div className="space-y-2 text-[#cfd6e0]">
                   <div className="flex items-baseline gap-1">
-                    <span className="text-[20px] font-bold text-white">REMIX</span>
-                    <span className="ml-2 text-[10px] text-[#9aa5b4]">switcher v0.3 (test build)</span>
+                    <span className="text-[20px] font-bold text-white">REMUX</span>
+                    <span className="ml-2 text-[10px] text-[#9aa5b4]">UltraHD v0.4 (test build)</span>
                   </div>
                   <p className="text-[11px] leading-relaxed">
                     Built with <strong>React + TypeScript + Vite</strong> and real-time 60fps HTML5 Canvas compositing.

@@ -5,7 +5,7 @@ export function Launcher() {
   const { res, vertical, checking, error, set, start, boot } = useStore();
   return (
     <div className="launcher">
-      <div className="lbrand"><img src={logo} alt="" /><div className="lword"><b>REMIX</b><span>switcher</span><em>connect. mix. stream.</em></div></div>
+      <div className="lbrand"><img src={logo} alt="" /><div className="lword"><b>REMUX</b><span>ultra hd</span><em>connect. mix. stream.</em></div></div>
       <div className="lpanel">
         <h1>Session</h1>
         <select aria-label="Session"><option>My event</option><option>New session</option></select>

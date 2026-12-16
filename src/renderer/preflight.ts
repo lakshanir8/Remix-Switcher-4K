@@ -17,9 +17,9 @@ const FIXES: [RegExp, Pick<Check, 'fix' | 'help'>][] = [
   [/WebSocket reachable/, { fix: 'restart', help: 'Steps: 1) press Restart OBS. 2) If it still fails, close other OBS windows and try again. 3) If you use your own OBS: Tools > WebSocket Server Settings > Enable, then type its password in Pre-Flight.' }],
   [/^All 7 transitions/, { help: 'Swipe, Slide, Stinger, Luma Wipe and Fade to Color come from the Remix scene collection. Steps: in OBS pick Scene Collection > Remix, or import assets/obs/Remix.template.json. Cut and Fade still work without it.' }],
   [/^Free disk space/, { help: 'Free some disk space or change the OBS record folder before recording.' }],
-  [/^Stream destination/, { help: 'Add your stream key in OBS > Settings > Stream. Remix never stores it.' }],
+  [/^Stream destination/, { help: 'Add your stream key in OBS > Settings > Stream. Remux UltraHD never stores it.' }],
   [/^Camera/, { help: 'Connect a camera or capture card, then add it to the Input scenes in OBS. Placeholder colour sources are used until then.' }],
-  [/^OBS version/, { help: 'Update OBS to 28 or newer (the Remix installer bundles a current one).' }],
+  [/^OBS version/, { help: 'Update OBS to 28 or newer (the Remux UltraHD installer bundles a current one).' }],
 ];
 const annotate = (c: Check): Check => { if (c.level === 'ok') return c; const m = FIXES.find(([r]) => r.test(c.label)); return m ? { ...c, ...m[1] } : c; };
 

@@ -38,7 +38,7 @@ function Preview() {
     <div className="pgmv"><div className="screen" aria-label={'Program: ' + (prog || 'no signal')}><img src={thumb(idx)} alt="" />
       {overlays['Logo'] && <div className="ov-logo"><img src={logo} alt="" /></div>}
       <div className="lt"><b>LIVE</b><span>BREAKING NEWS</span><em>NAME HERE<small>Tagline goes here</small></em></div>
-      {overlays['Ticker'] && <div className="ov-tick">REMIX  •  Live now  •  Ticker text runs here  •</div>}</div>
+      {overlays['Ticker'] && <div className="ov-tick">REMUX ULTRA HD  •  Live now  •  Ticker text runs here  •</div>}</div>
       <div className="vcol"><Icon n="vol" /><div className="meter big"><i style={{ height: Math.min(100, m * 260) + '%' }} /></div></div></div>
     <div className="seekbar"><u /></div>
     <div className="rfile"><Icon n="folder" /><span className="fn">Recording_file_name_001.MTS</span><div className="timer" role="timer">{t}</div></div>
@@ -103,7 +103,7 @@ export function Main() {
     <div className="app">
       <div className="a-bins"><Bin title="GFX" tabs={['Wipe', 'Slide', 'Scale', 'Flying', 'Squeeze']} side={['Checks', 'Diagonal', 'Vertical', 'Horizontal']} /><Bin tabs={['Graphics', 'Video', 'Titles', 'Lower thirds']} side={['Sub 1']} /></div>
       <div className="a-rec"><RecColumn /></div><div className="a-prev"><Preview /></div>
-      <div className="a-right"><StreamPanel /><div className="brand"><img src={logo} alt="" /><b>REMIX</b><small>switcher</small></div><Overlay /></div>
+      <div className="a-right"><StreamPanel /><div className="brand"><img src={logo} alt="" /><b>REMUX</b><small>ultra hd</small></div><Overlay /></div>
       <div className="a-tool"><ToolRow /></div>
       <div className="a-in">{INPUTS.map((n, i) => <Tile key={n} name={n} i={i} />)}{MEDIA.map((n, i) => <Tile key={n} name={n} i={4 + i} media />)}{dockOpen && <Dock />}</div>
       <div className="a-cmd"><Commands /></div>

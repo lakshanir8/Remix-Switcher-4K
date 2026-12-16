@@ -15,7 +15,7 @@ export function BootScreen() {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/80" role="status">
       <div className="w-[560px] max-w-[94vw] bg-[#242932] border border-[#12151a] rounded-[4px] shadow-[0_12px_40px_rgba(0,0,0,0.7)] p-4 text-[12px] text-[#dce3ec]">
-        <div className="font-bold text-[14px]">Remix Switcher, startup check</div>
+        <div className="font-bold text-[14px]">Remux UltraHD, startup check</div>
         <div className="text-[#8c97a8] text-[11px] mb-2">{boot.phase === 'running' ? (cur ? cur.label + (cur.info ? ': ' + cur.info : '') : 'Working...') : boot.phase === 'ready' ? 'All checks done.' : 'Some checks need attention.'}</div>
         <div className="h-3 bg-[#1b1f26] border border-[#12151a] rounded-[2px] overflow-hidden"><div className="h-full bg-[#f2ba36] transition-[width] duration-300" style={{ width: boot.pct + '%' }} /></div>
         <div className="text-right text-[10px] text-[#8c97a8] mt-0.5">{boot.pct}%</div>

@@ -1,4 +1,4 @@
-// Finds, seeds and launches the OBS that ships with Remix (or one already installed), and hands the renderer its websocket password.
+// Finds, seeds and launches the OBS that ships with Remux UltraHD (or one already installed), and hands the renderer its websocket password.
 // Bundled layout (electron-builder extraResources -> <resources>/obs):
 //   win:   obs/bin/64bit/obs64.exe   (official OBS Studio portable zip, GPL-2.0)
 //   linux: obs/run-obs.sh            (wrapper around the OBS .deb contents)
@@ -53,7 +53,7 @@ function seed(cfgRoot: string, resRoot: string) {
 export async function ensureObs() {
   if (await portOpen(PORT) && child === undefined) { info = { ...info, state: 'external', note: 'Using the OBS that is already running.' }; return info; }
   const exe = bundledExe(); const sys = systemExe(); const use = exe || sys;
-  if (!use) { info = { ...info, state: 'missing', note: 'OBS not found. The Remix installer bundles it; for a dev run set REMIX_OBS_DIR.' }; return info; }
+  if (!use) { info = { ...info, state: 'missing', note: 'OBS not found. The Remux UltraHD installer bundles it; for a dev run set REMIX_OBS_DIR.' }; return info; }
   if (exe) { const v = verifyBundle(exe); if (!v.ok && !process.env.REMIX_OBS_SKIP_VERIFY) { info = { ...info, managed: true, exe, state: 'bad-bundle', note: v.note }; return info; } }
   const resRoot = app.isPackaged ? join(process.resourcesPath, 'obs-seed') : join(app.getAppPath(), 'assets/obs');
   const cfgRoot = join(app.getPath('userData'), 'obs-config/obs-studio');

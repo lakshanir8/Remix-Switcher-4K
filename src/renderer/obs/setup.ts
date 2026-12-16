@@ -1,4 +1,4 @@
-// Idempotent OBS setup for Remix. Only ADDS what is missing (scenes, inputs, overlay text, studio mode). Never deletes or edits user sources.
+// Idempotent OBS setup for Remux UltraHD. Only ADDS what is missing (scenes, inputs, overlay text, studio mode). Never deletes or edits user sources.
 // Transitions (Swipe, Slide, Stinger, Luma Wipe, Fade to Color) cannot be created over obs-websocket; the bundled scene collection seeds them.
 import type { ObsClient } from './client';
 export const SCENE_NAMES = ['Input 1', 'Input 2', 'Input 3', 'Input 4', 'Media Clip', 'Media Sequencer'] as const;

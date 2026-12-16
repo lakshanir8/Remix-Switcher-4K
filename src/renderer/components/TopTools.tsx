@@ -78,9 +78,9 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
           <div className="w-[34rem] max-w-[92vw] bg-[#242932] border border-[#12151a] rounded-[4px] p-4 text-[#dce3ec] text-[12px] shadow-2xl" onClick={e => e.stopPropagation()}>
             {modal === 'project' ? (<>
               <div className="font-bold text-[13px] mb-1">Project</div>
-              <div className="text-[#8c97a8] text-[11px] mb-2">A project file keeps audio (level, mute, AUTO, gain), transition, speeds, master level and your Scripts text. It does not change OBS scenes.</div>
+              <div className="text-[#8c97a8] text-[11px] mb-2">A project file keeps audio (level, mute, AUTO, gain), transition and speeds, master level, overlays, the GFX card, ticker and roll text, video standard, recording format and your Scripts text. It does not change OBS scenes.</div>
               <div className="flex flex-wrap gap-2">
-                <button className={btn} onClick={() => { const t = JSON.stringify(project.get(), null, 2); localStorage.setItem('remix-project-last', t); download(`remix-project-${stamp()}.json`, t); bbEvent('Project saved'); setMsg('Saved. Also kept as "last saved" in this app.'); }}>Save to file</button>
+                <button className={btn} onClick={() => { const t = JSON.stringify(project.get(), null, 2); localStorage.setItem('remix-project-last', t); download(`remux-ultrahd-project-${stamp()}.json`, t); bbEvent('Project saved'); setMsg('Saved. Also kept as "last saved" in this app.'); }}>Save to file</button>
                 <label className={btn + ' cursor-pointer flex items-center'}>Open file...<input type="file" accept=".json,application/json" className="hidden" onChange={async e => { const f = e.target.files?.[0]; if (!f) return; try { const err = project.set(JSON.parse(await f.text())); setMsg(err || 'Project loaded: ' + f.name); if (!err) bbEvent('Project loaded: ' + f.name); } catch { setMsg('That file is not valid JSON.'); } e.target.value = ''; }} /></label>
                 <button className={btn} onClick={() => { const t = localStorage.getItem('remix-project-last'); if (!t) return setMsg('Nothing saved yet.'); const err = project.set(JSON.parse(t)); setMsg(err || 'Restored the last saved project.'); if (!err) bbEvent('Project restored'); }}>Restore last saved</button>
               </div>
@@ -92,7 +92,7 @@ export function TopTools({ project, recSeconds, streamSeconds, isRecording, isSt
               <div className="text-[11px] mb-1">{bbCounts().samples} samples, {bbCounts().events} events in memory. Latest events:</div>
               <div className="h-28 overflow-auto bg-[#1b1f26] border border-[#12151a] rounded-[3px] p-2 font-mono text-[11px] text-[#aeb7c4]">{bbRecent(12).map((l, i) => <div key={i}>{l}</div>)}</div>
               <div className="flex justify-end gap-2 mt-3">
-                <button className={btn + ' !bg-[#f2ba36] !text-[#1a1e24]'} onClick={() => { bbEvent('Incident saved by operator'); download(`remix-incident-${stamp()}.json`, bbDump()); setMsg('Saved incident file.'); }}>Save incident</button>
+                <button className={btn + ' !bg-[#f2ba36] !text-[#1a1e24]'} onClick={() => { bbEvent('Incident saved by operator'); download(`remux-ultrahd-incident-${stamp()}.json`, bbDump()); setMsg('Saved incident file.'); }}>Save incident</button>
                 <button className={btn} onClick={() => setModal(null)}>Close</button>
               </div>
               {msg && <div className="mt-2 text-[#f2ba36]">{msg}</div>}

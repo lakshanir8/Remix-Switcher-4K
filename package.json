@@ -1,7 +1,7 @@
 {
-  "name": "remix-switcher",
-  "version": "0.3.0",
-  "description": "Free open-source switcher for OBS",
+  "name": "remux-ultra-hd",
+  "version": "0.4.0",
+  "description": "Remux UltraHD: free open-source livestream switcher and OBS skin",
   "license": "GPL-3.0-or-later",
   "main": "out/main/index.js",
   "type": "commonjs",
@@ -43,10 +43,10 @@
     "ws": "^8.23.1",
     "zustand": "^5.1.0"
   },
-  "author": "Remix Switcher contributors",
+  "author": "Remux UltraHD contributors",
   "build": {
-    "appId": "org.remixswitcher.app",
-    "productName": "Remix Switcher",
+    "appId": "org.remuxultrahd.app",
+    "productName": "Remux UltraHD",
     "directories": {
       "output": "dist"
     },
