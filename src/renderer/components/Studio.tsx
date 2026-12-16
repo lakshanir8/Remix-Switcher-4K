@@ -3378,7 +3378,7 @@ export default function App() {
                     Built with <strong>React + TypeScript + Vite</strong> and real-time 60fps HTML5 Canvas compositing.
                   </p>
                   <p className="text-[10px] text-[#9aa5b4] leading-relaxed">
-                    Drives <strong>OBS</strong> over obs-websocket v5: Hello and Identify with password auth, event subscriptions limited to what this UI reads, request batches, request timeouts and reconnect with backoff. Capture, encoding, recording and streaming stay inside OBS, which is not bundled: install it from obsproject.com. Capture cards, hardware T-bars and Replay are not built here.
+                    Drives <strong>OBS</strong> over obs-websocket v5: Hello and Identify with password auth, event subscriptions limited to what this UI reads, request batches, request timeouts and reconnect with backoff. Capture, encoding, recording and streaming stay inside OBS. OBS Studio (GPL-2.0-or-later) ships inside this installer as an unmodified copy, with its licence beside it; the corresponding source for that exact version is at github.com/obsproject/obs-studio/releases. Capture cards, hardware T-bars and Replay are not built here.
                   </p>
                 </div>
               )}

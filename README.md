@@ -42,9 +42,15 @@ Not tested: real OBS on Windows, NDI, real streaming.
 
 ## Installer
 
-App-only: the installer does not bundle OBS. On first run the app looks for an installed OBS Studio and, if it
-finds none, says where to get it. `npm run dist:win` builds it; `npm run dist:win:with-obs` is the optional
-variant that also packs a portable OBS. See docs/WINDOWS-BUILD.md.
+The installer bundles OBS Studio as files, so nothing has to be installed from outside: `npm run dist:win`
+builds it. `npm run dist:win:app-only` builds the small control-surface-only variant instead.
+
+OBS Studio is GPL-2.0-or-later and is shipped unmodified: its own licence files stay next to the binary in
+`resources/obs/COPYING`, `resources/obs/OBS-VERSION.txt` records the exact release, asset name and SHA-256, and
+`resources/obs/OBS-SOURCE-OFFER.txt` is the written offer of the corresponding source
+(github.com/obsproject/obs-studio/releases/tag/<version>). The same line is in the app's About box.
+`scripts/fetch-obs.mjs` verifies the asset digest and fails with the URL when it cannot fetch it; pin a release
+with `OBS_VERSION` and its digest with `OBS_SHA256`. See docs/WINDOWS-BUILD.md.
 
 ## Waiting on a real OBS on Windows
 

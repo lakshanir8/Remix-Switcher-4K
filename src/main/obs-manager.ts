@@ -64,7 +64,7 @@ function seed(cfgRoot: string, resRoot: string) {
 export async function ensureObs() {
   if (await portOpen(PORT) && child === undefined) { info = { ...info, state: 'external', note: 'Using the OBS that is already running.' }; return info; }
   const exe = bundledExe(); const sys = systemExe(); const use = exe || sys;
-  if (!use) { info = { ...info, state: 'missing', note: 'OBS Studio is not installed. Remux UltraHD drives OBS and does not ship it: install OBS free from https://obsproject.com/download, then press Retry. A portable copy also works: set REMIX_OBS_DIR to its folder.' }; return info; }
+  if (!use) { info = { ...info, state: 'missing', note: 'No OBS found. The installer ships OBS Studio as files under resources/obs; if that copy is missing, install OBS free from https://obsproject.com/download, then press Retry. A portable copy also works: set REMIX_OBS_DIR to its folder.' }; return info; }
   if (exe) { const v = verifyBundle(exe); if (!v.ok && !process.env.REMIX_OBS_SKIP_VERIFY) { info = { ...info, managed: true, exe, state: 'bad-bundle', note: v.note }; return info; } }
   const resRoot = app.isPackaged ? join(process.resourcesPath, 'obs-seed') : join(app.getAppPath(), 'assets/obs');
   const cfgRoot = join(app.getPath('userData'), 'obs-config/obs-studio');
