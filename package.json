@@ -12,8 +12,8 @@
     "test": "vitest run",
     "mock": "tsx mock/mock-obs.ts",
     "fetch-obs": "node scripts/fetch-obs.mjs win",
-    "dist:win": "electron-vite build && electron-builder --win nsis --x64",
-    "dist:win:with-obs": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64"
+    "dist:win": "electron-vite build && electron-builder --win nsis --x64 --publish never",
+    "dist:win:with-obs": "electron-vite build && node scripts/fetch-obs.mjs win && electron-builder --win nsis --x64 --publish never"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
