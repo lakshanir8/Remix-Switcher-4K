@@ -1,0 +1,48 @@
+name: Soak
+
+# Four hours of active use against the mock OBS, on a real Windows runner, unattended.
+# Runs only when the soak harness itself changes, or on dispatch. No tag, no default-branch change.
+on:
+  push:
+    branches: [v0.4-remux-ultra-hd]
+    paths:
+      - 'soak/**'
+      - '.github/workflows/soak.yml'
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'How many minutes to soak'
+        required: false
+        default: '240'
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: windows-2022
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Build the renderer
+        run: npx electron-vite build
+      - name: Soak, then inject the faults
+        env:
+          SOAK_MINUTES: ${{ inputs.minutes || '240' }}
+          FAULTS: '1'
+        run: node soak/soak.mjs
+      - name: Upload the samples and summary
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: soak-samples
+          path: |
+            soak-samples.csv
+            soak-summary.json
+          if-no-files-found: warn
+          retention-days: 14

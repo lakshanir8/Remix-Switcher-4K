@@ -11,7 +11,12 @@ execFileSync('curl', ['-L', '--fail', '-o', zip, a.browser_download_url], { stdi
 const got = 'sha256:' + createHash('sha256').update(readFileSync(zip)).digest('hex');
 if (got !== a.digest) throw new Error(`Checksum mismatch: ${got} vs ${a.digest}`);
 rmSync('build/obs', { recursive: true, force: true }); mkdirSync('build/obs', { recursive: true });
-execFileSync('unzip', ['-q', zip, '-d', 'build/obs']);
+// Windows runners have no unzip; PowerShell's Expand-Archive is the portable path there.
+if (process.platform === 'win32') {
+  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath 'build/obs' -Force`], { stdio: 'inherit' });
+} else {
+  execFileSync('unzip', ['-q', zip, '-d', 'build/obs']);
+}
 const exe = 'bin/64bit/obs64.exe';
 writeFileSync('build/obs/MANIFEST.sha256', `${createHash('sha256').update(readFileSync('build/obs/' + exe)).digest('hex')}  ${exe}\n`);
 cpSync('assets/obs', 'build/obs-seed', { recursive: true });
