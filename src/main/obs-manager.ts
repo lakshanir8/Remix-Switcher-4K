@@ -1,4 +1,4 @@
-// Finds, seeds and launches the OBS that ships with Remux UltraHD (or one already installed), and hands the renderer its websocket password.
+// Finds the OBS the user installed (or a portable one, or a bundled one if this build has it), seeds a Remux profile and hands the renderer its websocket password.
 // Bundled layout (electron-builder extraResources -> <resources>/obs):
 //   win:   obs/bin/64bit/obs64.exe   (official OBS Studio portable zip, GPL-2.0)
 //   linux: obs/run-obs.sh            (wrapper around the OBS .deb contents)
@@ -19,8 +19,19 @@ const bundledExe = () => {
     : [env && join(env, 'run-obs.sh'), join(root, 'run-obs.sh')];
   return cands.find((c): c is string => !!c && existsSync(c));
 };
-const systemExe = () => process.platform === 'win32'
-  ? ['C:/Program Files/obs-studio/bin/64bit/obs64.exe'].find(existsSync) : process.platform === 'linux' ? ['/usr/bin/obs'].find(existsSync) : undefined;
+// OBS is not bundled: the app drives an OBS the user already has. These are the normal install locations.
+const systemExe = () => {
+  const pf = process.env['ProgramFiles'] || 'C:/Program Files';
+  const pf86 = process.env['ProgramFiles(x86)'] || 'C:/Program Files (x86)';
+  const local = process.env.LOCALAPPDATA || '';
+  const win = [
+    `${pf}/obs-studio/bin/64bit/obs64.exe`,
+    `${pf86}/obs-studio/bin/64bit/obs64.exe`,
+    local && `${local}/Programs/obs-studio/bin/64bit/obs64.exe`,
+  ].filter(Boolean) as string[];
+  if (process.platform === 'win32') return win.find(existsSync);
+  return process.platform === 'linux' ? ['/usr/bin/obs', '/usr/local/bin/obs'].find(existsSync) : undefined;
+};
 const portOpen = (p: number) => new Promise<boolean>(res => { const s = net.connect(p, '127.0.0.1'); s.once('connect', () => { s.destroy(); res(true); }); s.once('error', () => res(false)); s.setTimeout(800, () => { s.destroy(); res(false); }); });
 
 // Integrity check of the bundled OBS: compares the SHA-256 of the main binary with obs/MANIFEST.sha256 written at build time.
@@ -53,7 +64,7 @@ function seed(cfgRoot: string, resRoot: string) {
 export async function ensureObs() {
   if (await portOpen(PORT) && child === undefined) { info = { ...info, state: 'external', note: 'Using the OBS that is already running.' }; return info; }
   const exe = bundledExe(); const sys = systemExe(); const use = exe || sys;
-  if (!use) { info = { ...info, state: 'missing', note: 'OBS not found. The Remux UltraHD installer bundles it; for a dev run set REMIX_OBS_DIR.' }; return info; }
+  if (!use) { info = { ...info, state: 'missing', note: 'OBS Studio is not installed. Remux UltraHD drives OBS and does not ship it: install OBS free from https://obsproject.com/download, then press Retry. A portable copy also works: set REMIX_OBS_DIR to its folder.' }; return info; }
   if (exe) { const v = verifyBundle(exe); if (!v.ok && !process.env.REMIX_OBS_SKIP_VERIFY) { info = { ...info, managed: true, exe, state: 'bad-bundle', note: v.note }; return info; } }
   const resRoot = app.isPackaged ? join(process.resourcesPath, 'obs-seed') : join(app.getAppPath(), 'assets/obs');
   const cfgRoot = join(app.getPath('userData'), 'obs-config/obs-studio');

@@ -40,6 +40,12 @@ Not tested: real OBS on Windows, NDI, real streaming.
   up to 250 ms of jitter, and resets the backoff on a successful Identify. The top bar shows
   `OBS reconnecting` while it retries and the incident blackbox records every attempt.
 
+## Installer
+
+App-only: the installer does not bundle OBS. On first run the app looks for an installed OBS Studio and, if it
+finds none, says where to get it. `npm run dist:win` builds it; `npm run dist:win:with-obs` is the optional
+variant that also packs a portable OBS. See docs/WINDOWS-BUILD.md.
+
 ## Waiting on a real OBS on Windows
 
 These are not built and are not stubbed to look finished. Each one needs a real OBS on Windows to build against:
