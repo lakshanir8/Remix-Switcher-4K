@@ -128,11 +128,15 @@ License: GPL-3.0-or-later.
 | Check | Where it ran | Result |
 | --- | --- | --- |
 | Rename, audio AUTO/ON/MUTE with gain, project save/load, blackbox | Electron app driven over CDP against the repo mock OBS | Screenshots and the mock's request log |
-| Kill the socket mid-session | same | see the soak notes below |
-| Socket held down 30 s | same | see the soak notes below |
-| Wrong then right OBS password | mock with authentication enabled | see the soak notes below |
+| 4-hour soak, active use | GitHub Actions windows-2022, run 49735660716 (4 h 01 m 58 s) | 226 samples every 1.1 min, 1,796 actions, 0 errors, 0 reloads, 1 WebSocket connection. Heap sawtooth 5.0 to 30.2 MB with flat hourly means (15.5, 15.6, 18.3, 16.3), DOM nodes flat 1,219 to 1,408, process RSS flat 884 to 903 MB after startup. No leak signature |
+| Kill the socket mid-session | local Electron app, and the soak fault block | pill goes to "OBS reconnecting", last real program/preview kept, blackbox logs the loss. The soak's own UI check reported false because it read the DOM in the same tick as the click; harness fixed in 161ae48 |
+| Socket held down 30 s | local Electron app, and the soak fault block | recovered by itself, 9.7 s locally and 6.0 s in the soak run |
+| Wrong then right OBS password | mock with authentication enabled | wrong password sits at "OBS offline" after 2 attempts and stops (no retry storm), right password reconnects at once |
 | Bundled Windows installer | GitHub Actions, windows-2022, run 49737524043 on 5c6ae5b | success. `Remux UltraHD Setup 0.4.0.exe`, 278,030,222 bytes. Listed inside the exe: `resources/obs/bin/64bit/obs64.exe` (5,609,232 bytes), `resources/obs/COPYING`, `OBS-VERSION.txt` (OBS Studio 33.0.3, asset sha256:18a68c32...), `OBS-SOURCE-OFFER.txt`, 2,371 files in total |
 | App-only test installer | GitHub Actions, run 49736553353 on 10a3ef7 | success, 119,008,343 bytes. Test artifact only, not a release |
 | The installed app launching the bundled OBS and connecting to that instance | not run anywhere yet | needs the exe run on Windows |
 | Real OBS on Windows, NDI, real streaming, Replay, DUMP, broadcast delay | not run anywhere yet | his machine |
+
+The soak is the renderer in headless Chrome on a Windows runner, not the packaged Electron app, and the Electron main process was not measured. The soak workflow re-ran on 161ae48 with the corrected fault-block UI checks; its result replaces the fault rows above when it lands.
+
 
