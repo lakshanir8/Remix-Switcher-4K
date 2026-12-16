@@ -35,14 +35,35 @@ if (got !== digest) throw new Error(`Checksum mismatch for ${a.name}: got ${got}
 
 rmSync('build/obs', { recursive: true, force: true });
 mkdirSync('build/obs', { recursive: true });
-// Windows runners have no unzip; PowerShell's Expand-Archive is the portable path there.
-if (process.platform === 'win32') {
-  execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${zip}' -DestinationPath 'build/obs' -Force`], { stdio: 'inherit' });
-} else {
-  execFileSync('unzip', ['-q', zip, '-d', 'build/obs']);
+// Unpacking differs by host and Windows tools are not equally reliable: PowerShell's Expand-Archive fails on
+// large zips with MethodCountCouldNotFindBest, so try bsdtar (ships with Windows 10+), then 7-Zip, then the
+// .NET ZipFile API, and only accept an attempt that actually produced the OBS binary.
+const EXE = 'bin/64bit/obs64.exe';
+function unpack() {
+  if (process.platform !== 'win32') {
+    execFileSync('unzip', ['-q', zip, '-d', 'build/obs']);
+    return 'unzip';
+  }
+  const attempts = [
+    ['tar', ['-xf', zip, '-C', 'build/obs']],
+    ['C:/Program Files/7-Zip/7z.exe', ['x', '-y', `-o${'build/obs'}`, zip]],
+    ['powershell', ['-NoProfile', '-NonInteractive', '-Command', `Add-Type -AssemblyName System.IO.Compression.FileSystem; [System.IO.Compression.ZipFile]::ExtractToDirectory('${zip}','build/obs')`]],
+  ];
+  for (const [cmd, args] of attempts) {
+    try {
+      execFileSync(cmd, args, { stdio: 'inherit' });
+    } catch (e) {
+      console.log(`unpack with ${cmd} failed: ${String(e.message).split('\n')[0]}`);
+    }
+    if (existsSync('build/obs/' + EXE)) return cmd;
+    console.log(`${cmd} produced no ${EXE}, trying the next unpacker`);
+  }
+  return null;
 }
-const exe = 'bin/64bit/obs64.exe';
-if (!existsSync('build/obs/' + exe)) throw new Error(`OBS ${rel.tag_name} unpacked without ${exe}; the zip layout changed`);
+const used = unpack();
+if (!used) throw new Error(`Could not unpack ${a.name} with tar, 7-Zip or .NET ZipFile. Asset: ${a.browser_download_url}`);
+if (!existsSync('build/obs/' + EXE)) throw new Error(`OBS ${rel.tag_name} unpacked with ${used} but has no ${EXE}; the zip layout changed: ${a.browser_download_url}`);
+const exe = EXE;
 
 // OBS's own licence files are kept exactly as shipped.
 const licences = readdirSync('build/obs').filter((f) => /^(COPYING|LICEN[CS]E)/i.test(f));
