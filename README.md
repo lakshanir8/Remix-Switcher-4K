@@ -131,6 +131,8 @@ License: GPL-3.0-or-later.
 | Kill the socket mid-session | same | see the soak notes below |
 | Socket held down 30 s | same | see the soak notes below |
 | Wrong then right OBS password | mock with authentication enabled | see the soak notes below |
-| Windows installer | GitHub Actions, windows-2022 | workflow `windows-installer.yml` |
+| Bundled Windows installer | GitHub Actions, windows-2022, run 49737524043 on 5c6ae5b | success. `Remux UltraHD Setup 0.4.0.exe`, 278,030,222 bytes. Listed inside the exe: `resources/obs/bin/64bit/obs64.exe` (5,609,232 bytes), `resources/obs/COPYING`, `OBS-VERSION.txt` (OBS Studio 33.0.3, asset sha256:18a68c32...), `OBS-SOURCE-OFFER.txt`, 2,371 files in total |
+| App-only test installer | GitHub Actions, run 49736553353 on 10a3ef7 | success, 119,008,343 bytes. Test artifact only, not a release |
+| The installed app launching the bundled OBS and connecting to that instance | not run anywhere yet | needs the exe run on Windows |
 | Real OBS on Windows, NDI, real streaming, Replay, DUMP, broadcast delay | not run anywhere yet | his machine |
 
