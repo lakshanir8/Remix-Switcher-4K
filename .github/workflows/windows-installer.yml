@@ -1,8 +1,10 @@
 name: Windows installer
 
 # Builds the Remux UltraHD Windows x64 NSIS installer on a public-repo runner (free minutes).
-# Dispatch only: no push trigger, no tag, no default-branch change.
+# Triggered by a push to this version branch only; no tag, no default-branch change.
 on:
+  push:
+    branches: [v0.4-remux-ultra-hd]
   workflow_dispatch:
     inputs:
       release_tag:
