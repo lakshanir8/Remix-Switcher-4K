@@ -217,15 +217,23 @@ const t0 = Date.now();
     killMock();
     const seen = [];
     for (let i = 0; i < 8; i++) { await sleep(700); seen.push(await pill()); }
-    const responsive = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Project');if(!b)return false;b.click();const ok=document.body.innerText.includes('A project file keeps audio');[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Close')?.click();return ok})()`).catch(() => false);
+    // React needs a tick to render the dialog: click, wait, then read. Reading in the same tick gave a false negative.
+    const opened = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Project');if(!b)return false;b.click();return true})()`).catch(() => false);
+    await sleep(500);
+    const rendered = await ev(`document.body.innerText.includes('A project file keeps audio')`).catch(() => false);
+    await ev(`[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Close')?.click()`).catch(() => { });
+    const responsive = opened === true && rendered === true;
     faults.kill = { pillBefore: before, pillAfter: [...new Set(seen)], uiResponsive: responsive };
     log('FAULT kill: ' + JSON.stringify(faults.kill));
 
     // B: hold it down 30 s
     const g0 = Date.now(); let checks = 0;
     while (Date.now() - g0 < 30000) {
-      const ok = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Blackbox');if(!b)return false;b.click();const ok=document.body.innerText.includes('Incident blackbox');[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Close')?.click();return ok})()`).catch(() => false);
-      if (ok) checks += 1;
+      const clicked = await ev(`(()=>{const b=[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Blackbox');if(!b)return false;b.click();return true})()`).catch(() => false);
+      await sleep(400);
+      const shown = await ev(`document.body.innerText.includes('Incident blackbox')`).catch(() => false);
+      await ev(`[...document.querySelectorAll('button')].find(x=>x.textContent.trim()==='Close')?.click()`).catch(() => { });
+      if (clicked === true && shown === true) checks += 1;
       await sleep(4000);
     }
     await sleep(700);
