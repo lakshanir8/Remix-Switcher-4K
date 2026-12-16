@@ -52,6 +52,14 @@ OBS Studio is GPL-2.0-or-later and is shipped unmodified: its own licence files 
 `scripts/fetch-obs.mjs` verifies the asset digest and fails with the URL when it cannot fetch it; pin a release
 with `OBS_VERSION` and its digest with `OBS_SHA256`. See docs/WINDOWS-BUILD.md.
 
+## Runtime OBS fetch (written, dormant, off)
+
+src/main/obs-fetch.ts is the path for pulling OBS through GitHub release API at runtime instead of carrying it in
+the installer. It is off: OBS_FETCH_ENABLED = false, nothing calls it, and fetchObsAtRuntime() refuses while the
+flag is down. It requires a pinned tag and a pinned sha256 digest, refuses if the release published digest
+disagrees, and writes nothing unless the downloaded bytes match the pin. Tests: tests/obs-fetch.test.ts, 8 cases
+including the refusals. Turning it on is the owner decision.
+
 ## Waiting on a real OBS on Windows
 
 These are not built and are not stubbed to look finished. Each one needs a real OBS on Windows to build against:
