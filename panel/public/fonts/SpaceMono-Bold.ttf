@@ -1,0 +1,133 @@
+<!doctype html><html lang="en" data-kit="macos"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Lakshan Dev Language · Make it obvious. Make it feel alive.</title><meta name="description" content="A precise, tactile, honest foundation for UI, motion, data and backend builds.">
+<link rel="stylesheet" href="style.css"><script defer src="app.js"></script><script>(function(){try{var t=localStorage.getItem('ldl-theme')||'default';var m=localStorage.getItem('ldl-mode');if(!m)m=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.setAttribute('data-theme',t);document.documentElement.setAttribute('data-mode',m)}catch(e){document.documentElement.setAttribute('data-theme','default');document.documentElement.setAttribute('data-mode','dark')}})();</script><link rel="stylesheet" href="shell/app.css"><script defer src="shell/app.js"></script><link rel="stylesheet" href="/assets/accents.css"><style id="greet-css">
+/* DevLang hero greeting. The headline keeps its box (visibility, not display), so the block height
+   never changes and nothing below moves, typing included. Typography is the headline's own pair:
+   the display face at weight 790 in theme ink, and the single accent word in the italic serif.
+   Motion numbers are the motion spec's: 220 ms spring out, 420 ms settle in, transform and blur only. */
+.hero-swap{position:relative;min-height:calc(clamp(56px,6.2vw,62px) * 3.4 + 56px)}
+.greet{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;gap:12px;pointer-events:none}
+.greet-line{position:relative;margin:0;max-width:22ch;height:3.4em;flex:0 0 auto;overflow:visible;font-family:inherit;font-weight:790;font-size:clamp(56px,6.2vw,62px);line-height:1.04;letter-spacing:-.045em;color:var(--ink);will-change:transform,filter,opacity}
+.greet-line .greet-em{font-family:"Lora",Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;letter-spacing:-.02em;color:var(--greet-text,var(--acc-text))}
+.greet-line .greet-mute{color:var(--greet-mute,var(--faint))}
+.greet-line.in{opacity:.55;transform:translateY(14px);filter:blur(8px)}
+.greet-line.in.settle{opacity:1;transform:none;filter:blur(0);transition:transform .42s cubic-bezier(.32,1.25,.5,1),filter .42s ease,opacity .42s ease}
+.greet-line.out{opacity:.35;transform:translateY(-18px);filter:blur(8px);transition:transform .22s cubic-bezier(.32,1.25,.5,1),filter .22s ease,opacity .22s ease}
+.greet-caret{position:absolute;left:0;top:0;width:2px;height:1em;border-radius:1px;background:var(--acc);opacity:0;pointer-events:none;transition:opacity .18s ease}
+.greet-line.typing .greet-caret{animation:greet-caret-blink 1s steps(1,end) infinite}
+@keyframes greet-caret-blink{0%,100%{opacity:1}50%{opacity:.15}}
+.greet-meta{margin:0;font:700 11px/1 ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.greet-meta i{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-right:8px;vertical-align:middle}
+.greet-kicker{margin:0;min-height:16px;font:700 10.5px/16px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--greet-mute,var(--faint))}
+.greet-line .greet-heavy{color:var(--ink);font-weight:900;letter-spacing:.02em}
+.greet-line .greet-whisper{font-size:.72em}
+/* On a phone the greeting takes the old headline's scale (the shell sets that h1 to clamp(48px,16vw,82px)),
+   which on a 390 px screen leaves room for one or two words a row. The block is reserved for five rows,
+   the tallest line in the phone pool, so the lede and the buttons never move. */
+@media(max-width:760px){
+  .hero-swap{min-height:calc(clamp(48px,16vw,82px) * 5.3 + 56px)}
+  .greet-line{font-size:clamp(48px,16vw,82px);line-height:.98;letter-spacing:-.05em;max-width:none;height:5.3em}
+}
+@media(prefers-reduced-motion:reduce){
+  .greet-line.in,.greet-line.in.settle,.greet-line.out{transition-duration:1ms!important;transform:none!important;filter:none!important;opacity:1!important}
+  .greet-caret{display:none}
+}
+</style><link rel="stylesheet" href="/shell/app.css"><style id="ui-layer">
+/* shared UI layer: box model, the same face, tracking and heading colour on every page */
+html{box-sizing:border-box}
+*,*::before,*::after{box-sizing:border-box}
+.ui-tablewrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+/* the kit index cards were styled for a dark page; only those (a.card) are re-pointed, so a
+   card's own spans elsewhere keep their own colours */
+a.card{background:var(--card)!important;border-color:var(--line)!important;color:var(--ink)!important}
+a.card b{color:var(--ink)!important}
+a.card span{color:var(--dim)!important}
+/* legacy token names some pages still use, pointed at the live accent so those demos follow
+   the accent picker instead of a hardcoded 2025 blue */
+html{--accent:var(--acc-text)!important;--mute:var(--dim)!important}
+html body{font-family:AppInter,Inter,system-ui,sans-serif!important}
+h1,h2,h3,h4{font-family:AppInter,Inter,system-ui,sans-serif!important;letter-spacing:-.035em;color:var(--ink)}
+h1{line-height:1.04}
+h2{line-height:1.1}
+p,li{color:var(--text)}
+a{color:var(--acc-deep)}
+.app-tools{display:inline-flex;align-items:center;gap:8px;margin-left:8px}
+.app-tools button{appearance:none;font:600 12px AppInter,Inter,system-ui,sans-serif;letter-spacing:0;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:25px;padding:8px 13px;cursor:pointer;white-space:nowrap}
+.app-tools button:hover{border-color:var(--acc);color:var(--acc-text)}
+@media(max-width:760px){.app-tools{margin-left:auto;order:2}.app-tools button{padding:7px 11px;font-size:11.5px}}
+@media(min-width:761px){html body h1:not(.hero h1){font-size:clamp(30px,3.6vw,52px)!important;line-height:1.04!important;letter-spacing:-.04em!important}}
+@media(max-width:760px){html body h1:not(.hero h1){font-size:clamp(28px,8.4vw,42px)!important;line-height:1.06!important}}
+</style>
+<style id="greetings-module">
+.greetings{margin:64px 0 8px}
+.greetings h2{font:750 clamp(26px,3.4vw,40px)/1.05 AppInter,Inter,system-ui;letter-spacing:-.035em;margin:0 0 8px}
+.greetings .g-lede{color:var(--dim);max-width:78ch;margin:0 0 6px}
+.greetings .g-count{font:600 11.5px ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--dim);margin:0 0 22px}
+.g-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.g-card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.g-card header{display:flex;align-items:baseline;gap:8px;margin-bottom:12px}
+.g-card header b{font:700 13.5px AppInter,Inter,system-ui;color:var(--ink)}
+.g-card header span{font:600 10px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin-left:auto;text-align:right}
+.g-stage{min-height:104px;display:flex;flex-direction:column;justify-content:center}
+.g-line{margin:0;font:790 clamp(22px,2.4vw,30px)/1.14 AppInter,Inter,system-ui;letter-spacing:-.03em;color:var(--ink)}
+.g-em{font-family:"Lora",Georgia,serif;font-style:italic;font-weight:400;color:var(--acc-text)}
+.g-heavy{font-weight:900;letter-spacing:-.01em}
+.g-whisper{font-family:"Lora",Georgia,serif;font-style:italic;font-weight:400;font-size:.82em;color:var(--acc-text)}
+.g-kicker{font:700 10px ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin:0 0 4px}
+.g-card[data-kind=greylead] .g-stage .g-line{color:var(--dim)}
+.g-card[data-kind=greylead] .g-stage .g-line .g-em{color:var(--acc-text)}
+.g-type .g-caret{display:inline-block;width:2px;height:1em;background:var(--acc-text);margin-left:3px;vertical-align:-2px;animation:g-blink 1s steps(1) infinite}
+@keyframes g-blink{50%{opacity:0}}
+.g-words .g-word{display:inline-block;animation:g-rise .42s cubic-bezier(.32,1.25,.5,1) both}
+.g-words .g-word:nth-child(1){animation-delay:.05s}.g-words .g-word:nth-child(3){animation-delay:.14s}
+.g-words .g-word:nth-child(5){animation-delay:.23s}.g-words .g-word:nth-child(7){animation-delay:.32s}
+.g-words .g-word:nth-child(9){animation-delay:.41s}
+@keyframes g-rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.g-words .g-word,.g-type .g-caret{animation:none!important}}
+.g-ratio{display:flex;gap:14px;margin:12px 0 0;font:600 10.5px ui-monospace,monospace;letter-spacing:.04em;color:var(--dim)}
+@media(max-width:600px){.g-grid{grid-template-columns:1fr}.greetings{margin-top:44px}}
+</style>
+</head>
+<body><script>try{let m=localStorage.getItem("ld-app-mode")||"system";let d=m==="dark"||m==="system"&&matchMedia("(prefers-color-scheme:dark)").matches;document.documentElement.dataset.mode=d?"dark":"light";document.documentElement.dataset.theme=d?"dark":"light";document.documentElement.classList.toggle("dark",d)}catch(e){}</script><div class="grain"></div>
+<header class="app-header"><a class="app-brand" href="/">Dev Language <small>1.0</small></a><nav class="app-nav" aria-label="Main navigation"><a class="active" href="/">Foundation</a><a href="/addons/palettes/">Palettes</a><a href="/kits/">Kits</a><a href="/addons/fonts/">Fonts</a><a href="/addons/empty-states/">Empty states</a><a href="/addons/templates/">Templates</a><a href="/settings/">Settings</a></nav><select class="app-theme" aria-label="Application theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Black</option></select></header>
+<main id="top">
+<section class="hero reveal"><div class="eyebrow"><i></i> Lakshan's build foundation · v1.0</div><div class="hero-swap"><h1 id="heroHead">Make it <em>obvious.</em><br>Make it <span>feel alive.</span></h1></div><p class="lede">A practical language for the products you prompt into existence: interface, motion, data, backend and the workflow that keeps every build honest.</p><div class="hero-actions"><a class="button primary magnetic" href="lakshan-dev-language-v1.0.0.zip" download>Download the package <span>↓</span></a><a class="button" href="#principles">Read the principles</a></div><div class="status-row"><div><b>20</b><span>design tokens</span></div><div><b>16</b><span>core primitives</span></div><div><b>8</b><span>release gates</span></div><div><b>1</b><span>clear system</span></div></div></section>
+<section class="greetings" id="greetings"><h2>Greetings</h2><p class="g-lede">One greeting, shown in each of the stored treatments. The greetings and the treatments are data in <code>assets/greetings.json</code>, so any greeting can be rendered in any treatment; the two motion treatments run their animation here and stop under reduced motion.</p><p class="g-count">80 greetings &middot; 8 treatments &middot; 5 slots</p><div class="g-grid"><article class="g-card" data-kind="headline"><header><b>Headline</b><span>ink lead, one accent word in italic serif, muted tail</span></header><div class="g-stage"><p class="g-line">Hi, Lakshan. A new day, a <span class="g-em">clear</span> list</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="accentfirst"><header><b>Accent first</b><span>the accent word opens the line</span></header><div class="g-stage"><p class="g-line">Afternoon, Lakshan! Your <span class="g-em">spending</span> summary is in</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="greylead"><header><b>Grey lead</b><span>a muted opening phrase, accent word last</span></header><div class="g-stage"><p class="g-line">Welcome back this evening, Lakshan! Let&#x27;s <span class="g-em">wrap</span> up the day</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="kicker"><header><b>Kicker</b><span>a small muted caps kicker above the line</span></header><div class="g-stage"><p class="g-kicker">night &middot; tonight</p><p class="g-line">Hi tonight! Let&#x27;s end the day <span class="g-em">calmly</span>, Lakshan</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="weight"><header><b>Weight only</b><span>no colour: the accent word is heavier and wider</span></header><div class="g-stage"><p class="g-line">Midnight hours, Lakshan! Your <span class="g-heavy">space</span> is ready</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="whisper"><header><b>Whisper</b><span>the accent word set smaller, italic serif, same baseline</span></header><div class="g-stage"><p class="g-line">Hi, Lakshan. A new day, a <span class="g-whisper">clear</span> list</p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="typewriter"><header><b>Motion · typewriter</b><span>the line types itself, 34 ms a character</span></header><div class="g-stage"><p class="g-line g-type"><span class="g-run">Afternoon, Lakshan! Your <span class="g-em">spending</span> summary is in</span><span class="g-caret" aria-hidden="true"></span></p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article><article class="g-card" data-kind="wordrise"><header><b>Motion · word rise</b><span>words rise in, 60 ms apart</span></header><div class="g-stage"><p class="g-line g-words"><span class="g-word">Welcome</span> <span class="g-word">back</span> <span class="g-word">this</span> <span class="g-word">evening,</span> <span class="g-word">Lakshan!</span> <span class="g-word">Let&#x27;s</span> <span class="g-word"><span class="g-em">wrap</span></span> <span class="g-word">up</span> <span class="g-word">the</span> <span class="g-word">day</span></p></div><p class="g-ratio"><span class="g-acc">&mdash;</span><span class="g-mut">&mdash;</span></p></article></div></section><section class="marquee" aria-label="Core principles"><div>PRECISE · TACTILE · QUIET · RESPONSIVE · REVERSIBLE · HONEST FAILURE · PRECISE · TACTILE · QUIET · RESPONSIVE · REVERSIBLE · HONEST FAILURE ·</div></section>
+<section id="principles" class="section principles reveal"><div class="section-label">01 / Character</div><div class="section-head"><h2>Built like a tool.<br>Felt like a gesture.</h2><p>High-contrast surfaces, one electric accent, direct manipulation and motion that explains what just happened. No ornamental noise. No silent wrong guesses.</p></div><div class="principle-grid"><article><span>01</span><h3>Obvious</h3><p>One clear action per view. Labels say what happens next. Navigation stays reachable at every viewport.</p></article><article><span>02</span><h3>Tactile</h3><p>Controls answer immediately. Drag follows the hand. Pinch and wheel preserve the focal point.</p></article><article><span>03</span><h3>Honest</h3><p>If automation cannot finish, say why and give the manual path. Fallback usefully or fail loudly.</p></article><article><span>04</span><h3>Reversible</h3><p>Preview before commitment. Preserve originals. Make undo and recovery part of the design.</p></article></div></section>
+<section id="system" class="section system reveal"><div class="section-label">02 / Interface system</div><div class="section-head"><h2>One visual grammar.<br>Every screen size.</h2><p>Tokens carry the decisions. Components encode the behavior. Desktop, tablet and mobile are designed as real states, not scaled copies.</p></div><div class="showcase"><div class="demo-panel"><div class="demo-top"><div><small>TOOL STAGE</small><b>Portrait align</b></div><span class="chip">Ready</span></div><div class="stage"><div class="guide"><i></i><i></i><div class="portrait"><span></span></div></div><div class="stage-tools"><button aria-label="Zoom out">−</button><span>100%</span><button aria-label="Zoom in">+</button></div></div><div class="stepnav"><button>← Back</button><span>Step 2 of 7</span><button class="next">Next →</button></div></div><div class="token-panel"><div class="token-title"><span>Token set</span><small>CSS · COPY · SHIP</small></div><div class="swatches"><div style="--c:#b9ff66"><i></i><b>Signal</b><code>#B9FF66</code></div><div style="--c:#090b10"><i></i><b>Canvas</b><code>#090B10</code></div><div style="--c:#171b24"><i></i><b>Surface</b><code>#171B24</code></div><div style="--c:#ff7b88"><i></i><b>Danger</b><code>#FF7B88</code></div></div><pre><span>:root</span> {
+  --ld-accent: <b>#b9ff66</b>;
+  --ld-radius-l: <b>24px</b>;
+  --ld-ease-out: <b>cubic-bezier(.16,1,.3,1)</b>;
+}</pre></div></div></section>
+<section class="section motion reveal"><div class="section-label">03 / Motion</div><div class="section-head"><h2>Motion has a job.</h2><p>Presses acknowledge. Panels orient. Loaders breathe. Gestures stay under the pointer. If movement explains nothing, remove it.</p></div><div class="motion-grid"><article><div class="press-demo"><button class="pulse">Press me</button></div><h3>Press · 140ms</h3><p>Immediate 0.97 scale response.</p></article><article><div class="enter-demo"><i></i><i></i><i></i></div><h3>Enter · 520ms</h3><p>Soft ease-out, 10px travel max.</p></article><article><div class="breathe-demo"><i></i></div><h3>Breathe · 1.6s</h3><p>Calm progress without false precision.</p></article></div></section>
+<section id="workflow" class="section workflow reveal"><div class="section-label">04 / Workflow</div><div class="section-head"><h2>From prompt to proof.</h2><p>A build is complete only when its failure path, responsive states, data policy and live revision have evidence.</p></div><ol class="timeline"><li><b>Frame</b><p>User, job, success, devices and risk.</p><span>01</span></li><li><b>Contract</b><p>Routes, states, tokens, schema and boundaries.</p><span>02</span></li><li><b>Slice</b><p>One complete path, UI to database and back.</p><span>03</span></li><li><b>Stress</b><p>Gestures, viewports, offline, vendors and failures.</p><span>04</span></li><li><b>Inspect</b><p>Real pixels at 1440, 820 and 390.</p><span>05</span></li><li><b>Release</b><p>Immutable build, direct routes and smoke proof.</p><span>06</span></li></ol></section>
+<section id="stack" class="section stack reveal"><div class="section-label">05 / Full-stack conventions</div><div class="section-head"><h2>Simple boundaries.<br>Strong defaults.</h2><p>A modular monolith first. Typed service edges. PostgreSQL with real constraints. Provider code stays replaceable.</p></div><div class="stack-map"><div class="layer"><small>01 · EXPERIENCE</small><h3>UI + Motion</h3><p>Tokens → primitives → feature views</p><code>ui/ · features/</code></div><div class="arrow">↓</div><div class="layer"><small>02 · BEHAVIOR</small><h3>Domain + API</h3><p>Pure rules → typed services → validated handlers</p><code>domain/ · server/</code></div><div class="arrow">↓</div><div class="layer"><small>03 · MEMORY</small><h3>Data + Jobs</h3><p>Repositories → PostgreSQL → bounded workers</p><code>data/ · infra/</code></div></div><div class="convention-grid"><article><span>Database</span><h3>Data stays legible.</h3><ul><li>UUID keys and explicit status</li><li>UTC storage, user's timezone on display</li><li>Constraints before application guesses</li><li>Deny-by-default row policy</li></ul></article><article><span>Backend</span><h3>Failure stays predictable.</h3><ul><li>Stable error envelope and request ID</li><li>Idempotency on consequential writes</li><li>Authorization per resource</li><li>Bounded jobs with dead letters</li></ul></article><article><span>Release</span><h3>Proof ships with code.</h3><ul><li>Clean build and direct-route checks</li><li>Responsive screenshot evidence</li><li>Visible version string</li><li>Stable plus immutable URL</li></ul></article></div></section>
+<section class="section package reveal"><div><div class="eyebrow"><i></i> Portable · static · no lock-in</div><h2>The package is the source of truth.</h2><p>Copy it into a build, or give the build brief to your coding agent. Tokens, components, motion, architecture, SQL conventions, backend rules and release checks are included.</p><a class="button primary magnetic" href="lakshan-dev-language-v1.0.0.zip" download>Get Lakshan Dev Language 1.0 <span>↓</span></a></div><div class="filetree"><p><span>lakshan-dev-language/</span></p><p>├── styles/ <b>tokens · motion · components</b></p><p>├── docs/ <b>foundations · workflow · architecture</b></p><p>├── database/ <b>schema · conventions</b></p><p>├── backend/ <b>API · security</b></p><p>└── templates/ <b>build brief · release check</b></p></div></section>
+</main><footer><div class="brand"><span class="brandmark">L</span><span>Dev Language</span></div><p>Precise. Tactile. Quiet. Built for Lakshan.</p><span>v1.0.0 · 2026</span></footer>
+
+<a class="accent-chip" href="/settings/" title="Settings: colour"><i></i>Colour: <span data-accent-name>blue</span></a>
+<script src="/assets/accents.js"></script><script defer src="/shell/app.js"></script>
+<script>
+(function(){
+  function rgb(s){var m=s.match(/[\d.]+/g);return m?m.slice(0,3).map(Number):null}
+  function lum(c){function f(v){v/=255;return v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4)}
+    return 0.2126*f(c[0])+0.7152*f(c[1])+0.0722*f(c[2])}
+  function cr(a,b){var la=lum(a),lb=lum(b),hi=Math.max(la,lb),lo=Math.min(la,lb);return (hi+0.05)/(lo+0.05)}
+  function paint(){
+    var cards=document.querySelectorAll('.g-card');
+    for(var i=0;i<cards.length;i++){
+      var c=cards[i],bg=rgb(getComputedStyle(c).backgroundColor);
+      var em=c.querySelector('.g-em,.g-heavy,.g-whisper'),mu=c.querySelector('.g-kicker');
+      var a=c.querySelector('.g-acc'),m=c.querySelector('.g-mut');
+      var noColour=c.getAttribute('data-kind')==='weight';
+      if(a)a.textContent=(!noColour&&em&&bg)?('accent '+cr(rgb(getComputedStyle(em).color),bg).toFixed(2)+':1'):'accent: weight only';
+      if(m)m.textContent=(mu&&bg)?('muted '+cr(rgb(getComputedStyle(mu).color),bg).toFixed(2)+':1'):'muted: none in this card';
+    }
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',paint);else paint();
+  window.addEventListener('resize',paint);
+  try{new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode']})}catch(e){}
+})();
+</script>
+</body></html>

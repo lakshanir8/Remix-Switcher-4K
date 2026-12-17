@@ -1,0 +1,187 @@
+import { useEffect, useState } from 'react';
+import { FolderOpen, RotateCw, Save } from 'lucide-react';
+import { command, controlsLocked, engine, guarded, usePanel } from '../state/store';
+import { fmtBytes, fmtDuration } from '../state/format';
+
+export function ShowPanel() {
+  const s = usePanel();
+  const session = s.state?.session ?? null;
+  const health = s.state?.health;
+  const locked = controlsLocked(s);
+  const [title, setTitle] = useState('');
+  const [showPath, setShowPath] = useState(session?.showFile ?? '');
+
+  useEffect(() => {
+    if (session?.showFile) setShowPath(session.showFile);
+  }, [session?.showFile]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <div className="out-card">
+        <div className="out-head">
+          <Save size={15} aria-hidden="true" />
+          <h3>Session</h3>
+          <span className="spacer" />
+          <span className={`state-tag ${session ? 'live' : ''}`}>{session ? (session.resumed ? 'resumed' : 'open') : 'closed'}</span>
+        </div>
+        <dl className="kv">
+          <dt>Title</dt>
+          <dd>{session?.title ?? 'No session open'}</dd>
+          <dt>Opened</dt>
+          <dd>{session ? new Date(session.openedAt).toLocaleString() : '--'}</dd>
+          <dt>Directory</dt>
+          <dd>{session?.dir ?? '--'}</dd>
+          <dt>Show file</dt>
+          <dd>{session?.showFile ?? 'none'}</dd>
+        </dl>
+        {session ? (
+          <button
+            type="button"
+            className="btn danger block"
+            disabled={locked}
+            onClick={() => guarded(s, 'session.close', {}, 'Close the session? Recording stops, segments are remuxed and the journal range closes.')}
+          >
+            Close session
+          </button>
+        ) : (
+          <>
+            <div className="field">
+              <label htmlFor="session-title">Open a session</label>
+              <input
+                id="session-title"
+                className="input"
+                placeholder="Wedding, 18 December"
+                value={title}
+                disabled={locked}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+            </div>
+            <button
+              type="button"
+              className="btn primary block"
+              disabled={locked || title.trim().length < 2}
+              onClick={() => {
+                void command('session.open', { title: title.trim() });
+                setTitle('');
+              }}
+            >
+              Open session
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className="out-card">
+        <div className="out-head">
+          <FolderOpen size={15} aria-hidden="true" />
+          <h3>Show file</h3>
+        </div>
+        <div className="field">
+          <label htmlFor="show-path">Path on the engine</label>
+          <input
+            id="show-path"
+            className="input"
+            placeholder="D:\\Remux\\shows\\wedding-a.json"
+            value={showPath}
+            disabled={locked}
+            onChange={(e) => setShowPath(e.target.value)}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            type="button"
+            className="btn block"
+            disabled={locked || showPath.trim().length < 3}
+            onClick={() => void command('show.save', { path: showPath.trim() })}
+          >
+            Save show
+          </button>
+          <button
+            type="button"
+            className="btn block"
+            disabled={locked || showPath.trim().length < 3}
+            onClick={() => guarded(s, 'show.load', { path: showPath.trim() }, `Load "${showPath.trim()}"? Sources, scenes, transitions and graphics keys are replaced.`)}
+          >
+            Load show
+          </button>
+        </div>
+        <p className="dim" style={{ fontSize: 11 }}>
+          The contract lists no show-file directory, so the panel takes a path rather than pretending to browse one.
+        </p>
+      </div>
+
+      <div className="out-card">
+        <div className="out-head">
+          <RotateCw size={15} aria-hidden="true" />
+          <h3>Supervised processes</h3>
+          <span className="spacer" />
+          <span className={`state-tag ${health?.ok ? 'live' : health?.degraded ? 'cued' : ''}`}>
+            {health ? (health.ok ? 'healthy' : health.degraded ? 'degraded' : 'failing') : 'unknown'}
+          </span>
+        </div>
+        <dl className="kv">
+          <dt>Journal</dt>
+          <dd>{health?.journalWritable ? 'writable' : 'not writable'}</dd>
+          <dt>Disk free</dt>
+          <dd>{fmtBytes(health?.diskFreeBytes)}</dd>
+          <dt>Output gap</dt>
+          <dd>{fmtDuration(health?.lastOutputGapMs)}</dd>
+          <dt>Checked</dt>
+          <dd>{health ? new Date(health.checkedAt).toLocaleTimeString() : '--'}</dd>
+        </dl>
+        {health?.reasons?.length ? (
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--dim)' }}>
+            {health.reasons.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        ) : null}
+        {(s.state?.processes ?? []).map((p) => (
+          <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
+            <span style={{ fontSize: 12, fontWeight: 600, minWidth: 72 }}>{p.name}</span>
+            <span className={`state-tag ${p.state === 'running' || p.state === 'adopted' ? 'live' : p.state === 'failed' ? 'cued' : ''}`}>{p.state}</span>
+            <span className="dim mono" style={{ fontSize: 11 }}>pid {p.pid ?? '--'} · {p.restarts} restarts</span>
+            <span style={{ flex: 1 }} />
+            <button
+              type="button"
+              className="btn"
+              disabled={locked}
+              onClick={() => {
+                const restart = async () => {
+                  const res = await engine()?.restartProcess(p.name);
+                  if (res && !res.accepted) {
+                    void import('../state/store').then((m) => m.toast(res.error?.message ?? 'Restart refused', 'err'));
+                  }
+                };
+                void restart();
+              }}
+            >
+              Restart
+            </button>
+          </div>
+        ))}
+      </div>
+
+      <div className="panel">
+        <div className="panel-head">
+          <h2>Journal</h2>
+          <div className="spacer" />
+          <span className="dim" style={{ fontSize: 11 }}>append-only, newest first</span>
+        </div>
+        <div className="journal">
+          {(s.journal ?? []).map((j) => (
+            <div className="journal-row" key={j.seq}>
+              <span className="t mono">{new Date(j.at).toLocaleTimeString()}</span>
+              <span className="nowrap" style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {j.commandType ?? j.type}
+                {j.actor ? <span className="dim"> · {j.actor}</span> : null}
+              </span>
+              <span className={j.outcome === 'ok' ? 'ok' : j.outcome ? 'err' : 'dim'}>{j.outcome ?? j.type}</span>
+            </div>
+          ))}
+          {!(s.journal ?? []).length ? <p className="dim" style={{ fontSize: 12, padding: 12 }}>The journal is empty for this range.</p> : null}
+        </div>
+      </div>
+    </div>
+  );
+}

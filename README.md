@@ -140,3 +140,14 @@ License: GPL-3.0-or-later.
 The soak is the renderer in headless Chrome on a Windows runner, not the packaged Electron app, and the Electron main process was not measured. The 161ae48 re-run confirmed the numbers above and closed the one gap the first run left: its fault-block UI checks now wait for a render tick and pass.
 
 
+
+
+## Panel (V0.51)
+
+`panel/` is the browser control surface: it holds a projection of the engine's
+state over one WebSocket and sends the contract's commands, nothing else. It runs
+against the engine at `127.0.0.1:8737/v1`, or against the dev mock with
+`npm run mock`. See `panel/README.md` for how to run it, `panel/docs/engine-contract.md`
+for the six places the contract left the panel without a control, and
+`panel/docs/verification.md` for the measurements at 320, 390, 768 and 1440 in
+light and dark.
