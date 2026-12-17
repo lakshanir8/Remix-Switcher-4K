@@ -1,5 +1,7 @@
 # Remux UltraHD Engine
 
+This project lives in `engine/` in the app repository (lakshanir8/Remux-Switcher-4K), beside `panel/`. All paths below are relative to `engine/`.
+
 The engine behind Remux UltraHD: it owns the show state, supervises OBS Studio,
 MediaMTX and CasparCG, journals every operator action, records continuously, and
 serves one contract to any panel.

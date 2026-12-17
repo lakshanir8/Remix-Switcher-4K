@@ -1,4 +1,6 @@
 import http from 'node:http';
+import fs from 'node:fs';
+import nodePath from 'node:path';
 import { CommandError } from '../commands.js';
 
 const send = (res, status, body, headers = {}) => {
@@ -36,6 +38,11 @@ function readBody(req) {
     req.on('error', reject);
   });
 }
+
+const matchFrame = (p) => {
+  const m = p.match(/^\/v1\/frames\/(program|preview)$/);
+  return m ? m[1] : null;
+};
 
 export function createServer(ctx) {
   const { state, journal, runner, session, supervisor, adapter, config, engineInfo } = ctx;
@@ -92,6 +99,24 @@ export function createServer(ctx) {
         if (!src) throw Object.assign(new Error('unknown source'), { status: 404, code: 'NOT_FOUND' });
         const width = Math.min(1920, Number(url.searchParams.get('width') || 320));
         return send(res, 200, await adapter.screenshot(src.name, width), { 'content-type': 'image/jpeg' });
+      }
+      const bus = matchFrame(path);
+      if (req.method === 'GET' && bus) {
+        const sceneName = bus === 'program' ? state.state.program.sceneName : state.state.preview.sceneName;
+        if (!sceneName) throw Object.assign(new Error('no scene on ' + bus), { status: 409, code: 'CONFLICT' });
+        const width = Math.min(1920, Number(url.searchParams.get('width') || 640));
+        return send(res, 200, await adapter.screenshot(sceneName, width), { 'content-type': 'image/jpeg' });
+      }
+      if (req.method === 'GET' && path === '/v1/shows') {
+        const dir = nodePath.join(config.dataDir, 'shows');
+        const items = fs.existsSync(dir)
+          ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
+              const full = nodePath.join(dir, f);
+              const st = fs.statSync(full);
+              return { name: f.replace(/\.json$/, ''), path: full, modifiedAt: st.mtime.toISOString(), bytes: st.size };
+            }).sort((a, b) => (a.modifiedAt < b.modifiedAt ? 1 : -1))
+          : [];
+        return send(res, 200, items);
       }
       return send(res, 404, { error: { code: 'NOT_FOUND', message: 'no route ' + req.method + ' ' + path } });
     } catch (e) {

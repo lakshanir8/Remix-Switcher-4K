@@ -53,6 +53,14 @@ export class CommandRunner {
       'program.setScene': { params: { sceneId: 'string' }, apply: async (p) => { await A().setProgram(p.sceneId); await this.applyAfv(); } },
       'preview.setScene': { params: { sceneId: 'string' }, apply: async (p) => A().setPreview(p.sceneId) },
       'transition.trigger': { params: {}, apply: async () => { await A().triggerTransition(); await this.applyAfv(); } },
+      'transition.cut': {
+        params: {},
+        apply: async () => {
+          const out = await A().cut();
+          await this.applyAfv();
+          return out;
+        },
+      },
       'transition.set': { params: { kind: 'string' }, apply: async (p) => A().setTransition(p.kind) },
       'transition.setDuration': { params: { durationMs: 'integer' }, apply: async (p) => A().setTransition(this.state.state.transition.kind, p.durationMs) },
       'transition.setTbar': { params: { position: 'number' }, apply: async (p) => A().setTbar(Math.max(0, Math.min(1, p.position))) },
@@ -103,6 +111,10 @@ export class CommandRunner {
         },
       },
       'source.audio.setDelay': { params: { sourceId: 'string', delayMs: 'integer' }, apply: async (p) => A().setSyncOffset(this.findSource(p.sourceId).name, p.delayMs) },
+      'audio.setMaster': {
+        params: { volumeDb: 'number' },
+        apply: async (p) => A().setMaster(p.volumeDb),
+      },
       'graphics.trigger': { params: { key: 'string', 'data?': 'object' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
       'graphics.update': { params: { key: 'string', data: 'object' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
       'graphics.clear': { params: { key: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },

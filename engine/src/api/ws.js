@@ -38,7 +38,7 @@ export function attachWebSocket(server, ctx) {
         send({ type: 'snapshot', stateVersion: state.version, state: state.snapshot() });
         return;
       }
-      if (msg.type === 'command') {
+      if (msg.commandId && msg.type !== 'command') {
         try {
           const result = await runner.run(msg);
           send({ type: 'commandResult', commandId: msg.commandId, accepted: true, stateVersion: result.stateVersion, replayed: result.replayed });

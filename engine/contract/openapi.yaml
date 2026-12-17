@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remux UltraHD Engine API
-  version: 1.0.0
+  version: 1.1.0
   summary: Control and telemetry contract between the Remux engine and any panel.
   description: |
     The engine is the only writer. It owns the show state, supervises OBS Studio,
@@ -224,12 +224,61 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+  /frames/{bus}:
+    get:
+      tags: [state]
+      summary: Program or preview frame as JPEG
+      description: |
+        One call for the two pictures a panel actually shows. Backed by an OBS source
+        screenshot of the scene on that bus. 409 when the bus is empty.
+      parameters:
+        - name: bus
+          in: path
+          required: true
+          schema: { type: string, enum: [program, preview] }
+        - name: width
+          in: query
+          schema: { type: integer, default: 640, maximum: 1920 }
+      responses:
+        '200':
+          description: JPEG bytes.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '409':
+          description: Nothing on that bus yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /shows:
+    get:
+      tags: [state]
+      summary: Show files available to load
+      description: Lists JSON show files in the engine shows directory, newest first, so a panel can offer a picker instead of asking for a path.
+      responses:
+        '200':
+          description: Show files.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    path: { type: string }
+                    modifiedAt: { type: string, format: date-time }
+                    bytes: { type: integer }
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
-      description: Required whenever the engine is bound beyond loopback.
+      description: |
+        Required whenever the engine is bound beyond loopback. REST takes an
+        Authorization Bearer header. The WebSocket takes the same header, or a token
+        query parameter where a browser cannot set headers on a WebSocket. A panel on a
+        venue LAN must send it or the engine answers 401 and closes with 1008.
   schemas:
     Command:
       type: object
@@ -255,6 +304,7 @@ components:
             - program.setScene
             - preview.setScene
             - transition.trigger
+            - transition.cut
             - transition.set
             - transition.setDuration
             - transition.setTbar
@@ -264,6 +314,7 @@ components:
             - source.audio.setMute
             - source.audio.setAfv
             - source.audio.setDelay
+            - audio.setMaster
             - graphics.trigger
             - graphics.update
             - graphics.clear
@@ -317,6 +368,9 @@ components:
             boundAddress: { type: string }
             journalPath: { type: string }
         session: { $ref: '#/components/schemas/Session' }
+        scenes:
+          type: array
+          items: { $ref: '#/components/schemas/Scene' }
         program: { $ref: '#/components/schemas/Bus' }
         preview: { $ref: '#/components/schemas/Bus' }
         transition:
@@ -346,6 +400,20 @@ components:
           type: array
           items: { $ref: '#/components/schemas/Process' }
         health: { $ref: '#/components/schemas/Health' }
+    Scene:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Scene id. In v1 this equals the scene name, which is what OBS uses as the key.
+        name: { type: string }
+        index: { type: integer }
+      description: |
+        A switchable scene. A panel may send a scene id to program.setScene or
+        preview.setScene. Source ids and scene ids are different namespaces: a source is
+        what a tile shows, a scene is what a bus carries. In a one-source-per-scene show
+        they often look identical, but they are not interchangeable.
     Bus:
       type: object
       properties:
@@ -563,6 +631,12 @@ x-remux-commands:
     transition.trigger:
       params: {}
       effect: Take. Runs the selected transition from preview to program.
+    transition.cut:
+      params: {}
+      effect: |
+        One call, one button. Cuts to preview using the Cut transition and restores the
+        previously selected transition afterwards, so the operator chosen transition
+        survives a cut. Returns the restored transition name.
     transition.set:
       params:
         kind: string
@@ -595,6 +669,14 @@ x-remux-commands:
       params:
         sourceId: string
         delayMs: integer
+    audio.setMaster:
+      params:
+        volumeDb: number
+      effect: |
+        OBS has no master bus, so this is an explicit fan-out, not a fictional bus: every
+        source fader moves by the same delta and the result reports applied fanout with
+        the sources moved. A panel should show it as a master control that moves the
+        source faders with it.
     graphics.trigger:
       params:
         key: string
@@ -697,3 +779,19 @@ x-remux-decisions:
     - id: no-mocks
       decision: A command with no real backend is absent from this contract.
       reason: The product rule is that nothing core is simulated.
+
+x-remux-changelog:
+  description: Contract changes, newest first. A panel built against a newer contract fails loudly, by design.
+  entries:
+    - version: 1.1.0
+      changes:
+        - Added scenes to the snapshot, and stated that scene ids and source ids are different namespaces.
+        - Added GET /frames/{bus} for program and preview pictures.
+        - Added transition.cut, one call for one button, restoring the selected transition afterwards.
+        - Added audio.setMaster, documented as a fan-out because OBS has no master bus.
+        - Added GET /shows so load and save can pick from a list.
+        - Stated the WebSocket bearer token route, header or query parameter.
+        - Stated client message discrimination explicitly. No envelope wrapper, the command object is the message.
+    - version: 1.0.0
+      changes:
+        - First published contract.

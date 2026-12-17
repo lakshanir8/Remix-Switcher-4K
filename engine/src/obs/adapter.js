@@ -68,6 +68,7 @@ export class ObsAdapter {
       s.program = { sceneId: scenes.currentProgramSceneName ?? null, sceneName: scenes.currentProgramSceneName ?? null, since: s.program.since ?? nowIso() };
       s.preview = { sceneId: scenes.currentPreviewSceneName ?? null, sceneName: scenes.currentPreviewSceneName ?? null, since: nowIso() };
       s.sources = sourceRows;
+      s.scenes = (scenes.scenes || []).map((sc) => ({ id: sc.sceneName, name: sc.sceneName, index: sc.sceneIndex }));
       s.audio.tracks = sourceRows.map((r) => ({ ...r.audio, sourceId: r.id }));
       if (transition && transition.transitionName) {
         s.transition.kind = transition.transitionName;
@@ -247,6 +248,40 @@ export class ObsAdapter {
     this.state.mutate((s) => {
       s.streaming.active = false;
     });
+  }
+
+  async cut() {
+    const current = await this.client.request('GetCurrentSceneTransition').catch(() => null);
+    const previous = current?.transitionName ?? this.state.state.transition.kind;
+    await this.client.request('SetCurrentSceneTransition', { transitionName: 'Cut' });
+    try {
+      await this.triggerTransition();
+    } finally {
+      if (previous && previous !== 'Cut') {
+        await this.client.request('SetCurrentSceneTransition', { transitionName: previous }).catch(() => {});
+      }
+    }
+    return { cut: true, restoredTransition: previous };
+  }
+
+  async setMaster(volumeDb) {
+    const delta = volumeDb - Number(this.state.state.audio.masterDb ?? 0);
+    const moved = [];
+    for (const src of this.state.state.sources) {
+      const next = Math.max(-60, Math.min(12, Number(src.audio.volumeDb ?? 0) + delta));
+      await this.client.request('SetInputVolume', { inputName: src.name, inputVolumeDb: next }).catch(() => {});
+      moved.push({ sourceId: src.id, volumeDb: next });
+    }
+    this.state.mutate((s) => {
+      s.audio.masterDb = volumeDb;
+      for (const m of moved) {
+        const src = s.sources.find((x) => x.id === m.sourceId);
+        if (src) src.audio.volumeDb = m.volumeDb;
+        const tr = s.audio.tracks.find((t) => t.sourceId === m.sourceId);
+        if (tr) tr.volumeDb = m.volumeDb;
+      }
+    });
+    return { masterDb: volumeDb, deltaDb: delta, applied: 'fanout', sources: moved.length };
   }
 
   async ensureIsoFilter(sourceName) {

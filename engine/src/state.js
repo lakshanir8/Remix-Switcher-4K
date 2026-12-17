@@ -41,6 +41,7 @@ export function emptyState(engine) {
     session: null,
     program: { sceneId: null, sceneName: null, since: null },
     preview: { sceneId: null, sceneName: null, since: null },
+    scenes: [],
     transition: { kind: 'fade', durationMs: 300, inProgress: false, tbar: 0, fadeToBlack: false },
     sources: [],
     audio: { masterDb: 0, tracks: [] },
