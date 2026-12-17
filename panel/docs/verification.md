@@ -1,7 +1,8 @@
 # Verification
 
 Measured on 18 December 2026 against the dev mock engine, on the built panel
-(`npm run build && npm run preview`), Chrome headless, device scale factor 1.
+(`npm run build && npm run preview`), Chrome headless, device scale factor 1,
+at commit f33fdbd.
 
 ## What was measured
 
@@ -72,7 +73,7 @@ Every control is at least 44 x 44. No rendered text is below 11px. No page scrol
 
 ## Walkthrough
 
-`node scripts/walkthrough.mjs` drives the real UI against the mock engine and asserts what the screen shows after each action. Latest run: 12 of 12 checks passed.
+`node scripts/walkthrough.mjs` drives the real UI against the mock engine and asserts what the screen shows after each action. Latest run on this commit: 12 of 12 checks passed.
 
 | check | result |
 | --- | --- |
