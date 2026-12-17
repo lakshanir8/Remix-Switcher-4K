@@ -4,4 +4,6 @@ node_modules/
 *.mp4
 recordings/
 *.bundle
-mediamtx*
+/mediamtx
+/mediamtx.tar.gz
+/mediamtx.yml
