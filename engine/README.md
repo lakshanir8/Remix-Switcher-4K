@@ -36,5 +36,5 @@ milestone by milestone on version branches.
 | --- | --- |
 | v0.1-contract | this contract, no implementation |
 | v0.2-m1 | engine core: state, journal, sessions, supervision, recording, OBS client |
-| v0.3-m2 | graphics path, show files, ISO recording, second destination |
+| v0.3-m2 | graphics path and show files (landed); ISO end to end and the second destination still to come |
 | v0.4-m3 | hardware profiles, soak and failure drills |

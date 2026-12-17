@@ -116,6 +116,13 @@ export class FakeObs {
         this.preview = p;
         return ok();
       }
+      case 'CreateInput':
+        if (!this.inputs.find((i) => i.inputName === requestData.inputName)) {
+          this.inputs.push({ inputName: requestData.inputName, inputKind: requestData.inputKind });
+          this.volumes.set(requestData.inputName, 0);
+          this.mutes.set(requestData.inputName, false);
+        }
+        return ok();
       case 'CreateScene':
         if (!this.scenes.includes(requestData.sceneName)) this.scenes.push(requestData.sceneName);
         return ok();

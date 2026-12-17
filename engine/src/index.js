@@ -10,6 +10,9 @@ import { ObsAdapter } from './obs/adapter.js';
 import { MediaMtxClient } from './mediamtx/client.js';
 import { Recorder } from './recorder.js';
 import { CommandRunner } from './commands.js';
+import { ShowStore } from './show.js';
+import { GraphicsServer } from './graphics/server.js';
+import { GraphicsManager } from './graphics/manager.js';
 import { createServer } from './api/http.js';
 import { attachWebSocket } from './api/ws.js';
 import { ensureDir, log, nowIso } from './util.js';
@@ -86,14 +89,18 @@ export async function createEngine(overrides = {}) {
     },
   });
 
+  const graphicsServer = new GraphicsServer({ port: config.graphics?.port ?? 8738, host: '127.0.0.1', log });
+  const graphics = new GraphicsManager({ server: graphicsServer, state, journal });
+  const show = new ShowStore({ dir: path.join(config.dataDir, 'shows'), adapter, state, journal, graphicsUrl: (k) => graphicsServer.url(k) });
   const recorder = new Recorder({ adapter, state, journal, config, log });
-  const runner = new CommandRunner({ journal, state, session, adapter, recorder, supervisor, config });
+  const runner = new CommandRunner({ journal, state, session, adapter, recorder, supervisor, config, show, graphics });
   const engineInfo = () => ({ version: VERSION, startedAt, host: os.hostname(), boundAddress: config.bind + ':' + config.port, journalPath: journal.file });
   const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo });
   const wss = attachWebSocket(server, { state, journal, runner, engineInfo, config });
   let checkpointTimer = null;
 
   async function start() {
+    await graphicsServer.start().catch((e) => log('warn', 'graphics server failed', { error: e.message }));
     journal.append({ type: 'state', detail: { event: 'engine.start', version: VERSION, resumedSession: resumed?.id ?? null, journalEntries: loaded.entries, truncatedLines: loaded.truncatedLines } });
     await supervisor.start('obs').catch((e) => log('error', 'obs start failed', { error: e.message }));
     if (config.mediamtx.exe) await supervisor.start('mediamtx').catch((e) => log('warn', 'mediamtx start failed', { error: e.message }));
@@ -115,7 +122,7 @@ export async function createEngine(overrides = {}) {
       server.listen(config.port, config.bind, resolve);
     });
     journal.append({ type: 'state', detail: { event: 'engine.listening', address: config.bind + ':' + config.port } });
-    return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss };
+    return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, show, graphics, graphicsServer };
   }
 
   async function stop() {
@@ -127,11 +134,12 @@ export async function createEngine(overrides = {}) {
     }
     journal.append({ type: 'state', detail: { event: 'engine.stop' } });
     wss.close();
+    await graphicsServer.stop().catch(() => {});
     await new Promise((r) => server.close(r));
     await supervisor.stopAll();
   }
 
-  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, start, stop, obs, mediamtx };
+  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, start, stop, obs, mediamtx, show, graphics, graphicsServer };
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

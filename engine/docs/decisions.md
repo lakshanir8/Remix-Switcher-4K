@@ -37,3 +37,12 @@ real OBS proves the integration.
 Panels use WS /events for snapshot, deltas and commands; POST /commands exists for scripts
 and tests. Both carry the same commandId idempotency key.
 Why: one code path, and retries stay safe on a flaky tablet network.
+
+## D7. Graphics ship as engine-served browser sources, not CasparCG first
+The engine serves one transparent HTML page per graphic key and OBS composites it as a
+browser source with alpha; updates travel over Server-Sent Events.
+Why: it is a real keyed layer today, it is testable without a GPU, and it removes a third
+supervised process from a wedding show. CasparCG remains the upgrade path for 3D text and
+fill/key to an SDI card, and the graphics contract (trigger, update, clear, ticker) does not
+change when that backend is added.
+Cost: a browser source costs GPU and memory per graphic, and a CasparCG layer does not.

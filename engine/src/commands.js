@@ -22,7 +22,7 @@ export class CommandError extends Error {
 const hash = (v) => createHash('sha256').update(JSON.stringify(v ?? null)).digest('hex');
 
 export class CommandRunner {
-  constructor({ journal, state, session, adapter, recorder, supervisor, config, destinations = [] }) {
+  constructor({ journal, state, session, adapter, recorder, supervisor, config, show, graphics, destinations = [] }) {
     this.journal = journal;
     this.state = state;
     this.session = session;
@@ -30,6 +30,8 @@ export class CommandRunner {
     this.recorder = recorder;
     this.supervisor = supervisor;
     this.config = config;
+    this.show = show;
+    this.graphics = graphics;
     this.destinations = destinations;
     this.specs = this.buildSpecs();
   }
@@ -48,8 +50,8 @@ export class CommandRunner {
           return this.session.close();
         },
       },
-      'show.load': { params: { path: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'show.load lands in milestone 2'); } },
-      'show.save': { params: { path: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'show.save lands in milestone 2'); } },
+      'show.load': { params: { path: 'string' }, apply: async (p) => this.show.load(p.path) },
+      'show.save': { params: { path: 'string' }, apply: async (p) => this.show.save(p.path) },
       'program.setScene': { params: { sceneId: 'string' }, apply: async (p) => { await A().setProgram(p.sceneId); await this.applyAfv(); } },
       'preview.setScene': { params: { sceneId: 'string' }, apply: async (p) => A().setPreview(p.sceneId) },
       'transition.trigger': { params: {}, apply: async () => { await A().triggerTransition(); await this.applyAfv(); } },
@@ -115,10 +117,10 @@ export class CommandRunner {
         params: { volumeDb: 'number' },
         apply: async (p) => A().setMaster(p.volumeDb),
       },
-      'graphics.trigger': { params: { key: 'string', 'data?': 'object' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
-      'graphics.update': { params: { key: 'string', data: 'object' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
-      'graphics.clear': { params: { key: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
-      'graphics.ticker.set': { params: { text: 'string', 'speed?': 'number', active: 'boolean' }, apply: async () => { throw new CommandError('NOT_READY', 'graphics land in milestone 2'); } },
+      'graphics.trigger': { params: { key: 'string', 'data?': 'object' }, apply: async (p) => this.graphics.trigger(p.key, p.data || {}) },
+      'graphics.update': { params: { key: 'string', data: 'object' }, apply: async (p) => this.graphics.update(p.key, p.data) },
+      'graphics.clear': { params: { key: 'string' }, apply: async (p) => this.graphics.clear(p.key) },
+      'graphics.ticker.set': { params: { text: 'string', 'speed?': 'number', active: 'boolean' }, apply: async (p) => this.graphics.setTicker({ text: p.text, speed: p.speed, active: p.active }) },
       'playback.load': { params: { playerId: 'string', path: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
       'playback.play': { params: { playerId: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
       'playback.pause': { params: { playerId: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
@@ -162,19 +164,25 @@ export class CommandRunner {
   validate(type, params = {}) {
     const spec = this.specs[type];
     if (!spec) throw new CommandError('UNKNOWN_COMMAND', 'unknown command type: ' + type);
-    const allowed = spec.params;
-    for (const key of Object.keys(params)) {
-      if (!(key in allowed)) throw new CommandError('INVALID_PARAMS', 'unexpected param for ' + type + ': ' + key, { allowed: Object.keys(allowed) });
-    }
-    for (const [key, kind] of Object.entries(allowed)) {
+    const allowed = new Map();
+    for (const [key, kind] of Object.entries(spec.params)) {
       const optional = key.endsWith('?');
-      const name = optional ? key.slice(0, -1) : key;
+      allowed.set(optional ? key.slice(0, -1) : key, { kind, optional });
+    }
+    for (const key of Object.keys(params)) {
+      if (!allowed.has(key)) {
+        throw new CommandError('INVALID_PARAMS', 'unexpected param for ' + type + ': ' + key, { allowed: [...allowed.keys()] });
+      }
+    }
+    for (const [name, meta] of allowed) {
       const value = params[name];
       if (value === undefined) {
-        if (optional) continue;
+        if (meta.optional) continue;
         throw new CommandError('INVALID_PARAMS', 'missing param for ' + type + ': ' + name);
       }
-      if (!TYPES[kind](value)) throw new CommandError('INVALID_PARAMS', 'param ' + name + ' of ' + type + ' must be ' + kind);
+      if (!TYPES[meta.kind](value)) {
+        throw new CommandError('INVALID_PARAMS', 'param ' + name + ' of ' + type + ' must be ' + meta.kind);
+      }
     }
     return spec;
   }
@@ -220,7 +228,8 @@ export class CommandRunner {
     } catch (err) {
       this.journal.append({ type: 'result', commandId: cmd.commandId, commandType: type, outcome: 'failed', stateVersion: this.state.version, detail: { paramsHash: hash({ type, params }), reason: err.code || err.message } });
       if (err instanceof CommandError) throw err;
-      throw new CommandError(err.code === 'PROCESS_UNAVAILABLE' ? 'PROCESS_UNAVAILABLE' : 'NOT_READY', err.message);
+      const known = ['NOT_FOUND', 'INVALID_PARAMS', 'CONFLICT', 'NOT_READY', 'PROCESS_UNAVAILABLE'];
+      throw new CommandError(known.includes(err.code) ? err.code : 'NOT_READY', err.message);
     }
   }
 
