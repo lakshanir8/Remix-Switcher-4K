@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron';
+import { app, BrowserWindow, ipcMain } from 'electron';
 import { join } from 'path';
 import { writeFileSync } from 'fs';
 import { registerObs } from './obs-manager';
@@ -23,5 +23,8 @@ function create() {
 }
 if (process.env.SHOT_ALL) setTimeout(async () => { for (const [i, bw] of BrowserWindow.getAllWindows().entries()) writeFileSync(`${process.env.SHOT_ALL}-${i}.png`, (await bw.webContents.capturePage()).toPNG()); app.quit(); }, 9000);
 registerObs();
+// Title-bar buttons in the app's own top bar. They act on the window that sent them.
+ipcMain.handle('win:minimize', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.minimize(); });
+ipcMain.handle('win:close', (e) => { const w = BrowserWindow.fromWebContents(e.sender); w?.close(); });
 app.whenReady().then(create);
 app.on('window-all-closed', () => app.quit());

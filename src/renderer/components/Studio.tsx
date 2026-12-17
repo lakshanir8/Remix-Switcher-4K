@@ -1,5 +1,5 @@
 import logoUrl from '../assets/logo-c.svg';
-import { useStore } from '../store';
+import { useStore, obsCall } from '../store';
 import { Feed } from './Feed';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import {
@@ -754,6 +754,7 @@ export default function App() {
   const [transitionSpeed, setTransitionSpeed] = useState<TransitionSpeed>('S');
   const [transitionDir, setTransitionDir] = useState<'left' | 'right' | 'inout'>('right');
   const [ftbActive, setFtbActive] = useState<boolean>(false);
+  const [lastProg, setLastProg] = useState<string>('Input 1');
   const [ftbOpacity, setFtbOpacity] = useState<number>(0);
 
   // T-Bar state: 0..1 progress, direction flips on each completed transition
@@ -827,7 +828,7 @@ export default function App() {
   const [obsConfig, setObsConfig] = useState<{
     url: string;
     password: string;
-    status: 'Disconnected' | 'Connecting...' | 'Ready for Electron';
+    status: string;
   }>({
     url: 'ws://localhost:4455',
     password: '',
@@ -872,6 +873,7 @@ export default function App() {
   useUserEffect(() => { if (obs.online && obs.prev !== OBS_NAME[previewId]) obs.preview(OBS_NAME[previewId]); }, [previewId]); // eslint-disable-line
   useEffect(() => { const id = OBS_ID[obs.prev]; if (id && id !== previewId && !isAutoRunning) setPreviewId(id); }, [obs.prev]); // eslint-disable-line
   useEffect(() => { const id = OBS_ID[obs.prog]; if (id && id !== programId && !isAutoRunning) setProgramId(id); }, [obs.prog]); // eslint-disable-line
+  useEffect(() => { if (obs.prog && obs.prog !== 'Black') setLastProg(obs.prog); }, [obs.prog]); // eslint-disable-line
   useUserEffect(() => { if (obs.online) obs.setTrans(OBS_TRANS[selectedTransition] || 'Fade'); }, [selectedTransition]); // eslint-disable-line
   useUserEffect(() => { if (obs.online) obs.setRate(transitionDurations[transitionSpeed]); }, [transitionSpeed, transitionDurations]); // eslint-disable-line
   useUserEffect(() => { if (obs.online && isRecording !== obs.rec) obs.toggleRec(); }, [isRecording]); // eslint-disable-line
@@ -961,6 +963,7 @@ export default function App() {
 
   // ---- Complete Transition Swap ----
   const completeSwap = useCallback(() => {
+    if (obs.online) obs.program(OBS_NAME[previewId]);
     setProgramId((prevPgm) => {
       const nextPgm = previewId;
       setPreviewId(prevPgm);
@@ -1047,8 +1050,10 @@ export default function App() {
         e.preventDefault();
         if (controlsLocked) {
           showToast('Controls are locked — unlock via File menu');
+        } else if (ftbActive) {
+          obs.program(lastProg || 'Input 1'); setFtbActive(false);
         } else {
-          setFtbActive((v) => !v);
+          obs.ftb(); setFtbActive(true);
         }
       } else if (e.code.startsWith('Digit')) {
         const digit = parseInt(e.code.replace('Digit', ''), 10);
@@ -1059,6 +1064,7 @@ export default function App() {
           }
           const targetId = INITIAL_CHANNELS[digit - 1].id;
           if (e.shiftKey) {
+            if (obs.online) obs.program(OBS_NAME[targetId]);
             setProgramId(targetId);
           } else {
             setPreviewId(targetId);
@@ -1704,10 +1710,12 @@ export default function App() {
                         {(['1080-50i', '1080-60p', '720-50p', '4K-30p'] as const).map((std) => (
                           <button
                             key={std}
-                            onClick={() => {
-                              setVideoStandard(std);
-                              setOpenMenu(null);
-                              showToast(`Video standard set to ${std}`);
+                            onClick={async () => {
+                              const V: Record<string, [number, number, number]> = { '1080-50i': [1920, 1080, 25], '1080-60p': [1920, 1080, 60], '720-50p': [1280, 720, 50], '4K-30p': [3840, 2160, 30] };
+                              const [w, h, fps] = V[std];
+                              const r = await obsCall('SetVideoSettings', { baseWidth: w, baseHeight: h, outputWidth: w, outputHeight: h, fpsNumerator: fps, fpsDenominator: 1 });
+                              setVideoStandard(std); setOpenMenu(null);
+                              showToast(r.ok ? `OBS video set to ${w}x${h} at ${fps} fps` : 'OBS refused: ' + r.err);
                             }}
                             className={`px-2 py-1 rounded-[2px] text-[10px] font-mono text-left flex items-center justify-between ${
                               videoStandard === std
@@ -1728,10 +1736,13 @@ export default function App() {
                         {(['16:9', '4:3'] as const).map((ar) => (
                           <button
                             key={ar}
-                            onClick={() => {
-                              setAspectRatio(ar);
-                              setOpenMenu(null);
-                              showToast(`Aspect ratio set to ${ar}`);
+                            onClick={async () => {
+                              const W: Record<string, number> = { '1080-50i': 1920, '1080-60p': 1920, '720-50p': 1280, '4K-30p': 3840 };
+                              const w = W[videoStandard];
+                              const h = Math.round(ar === '16:9' ? w * 9 / 16 : w * 3 / 4);
+                              const r = await obsCall('SetVideoSettings', { baseWidth: w, baseHeight: h, outputWidth: w, outputHeight: h });
+                              setAspectRatio(ar); setOpenMenu(null);
+                              showToast(r.ok ? `OBS canvas set to ${w}x${h} (${ar})` : 'OBS refused: ' + r.err);
                             }}
                             className={`px-2 py-1 rounded-[2px] text-[10px] font-mono text-left flex items-center justify-between ${
                               aspectRatio === ar
@@ -1752,10 +1763,11 @@ export default function App() {
                         {(['.MTS', '.MP4', '.MOV'] as const).map((fmt) => (
                           <button
                             key={fmt}
-                            onClick={() => {
-                              setRecFormat(fmt);
-                              setOpenMenu(null);
-                              showToast(`Recording format set to ${fmt}`);
+                            onClick={async () => {
+                              const map: Record<string, string> = { '.MTS': 'mpegts', '.MP4': 'mp4', '.MOV': 'mov' };
+                              const r = await obsCall('SetProfileParameter', { parameterCategory: 'SimpleOutput', parameterName: 'RecFormat2', parameterValue: map[fmt] });
+                              setRecFormat(fmt); setOpenMenu(null);
+                              showToast(r.ok ? `OBS records to ${map[fmt]}` : 'OBS refused: ' + r.err);
                             }}
                             className={`px-2 py-1 rounded-[2px] text-[10px] font-mono text-center ${
                               recFormat === fmt
@@ -2018,13 +2030,20 @@ export default function App() {
             </div>); })()}
         <TopTools project={{ get: getProject, set: applyProject }} recSeconds={recSeconds} streamSeconds={streamSeconds} isRecording={isRecording} isStreaming={isStreaming} />
         <div className="flex items-center gap-5 text-[10px] text-[#aeb7c4]">
+          <button
+            onClick={() => obs.setLayout(obs.layout === 'studio' ? 'striker' : obs.layout === 'striker' ? 'simba' : 'studio')}
+            className="h-5 px-2 rounded-[2px] text-[10px] font-semibold bg-[#3a414d] hover:bg-[#4a5260] text-[#e6e8ec] border border-[#12151a]"
+            title="Switch layout: Studio, Striker (V3), Simba (V2)"
+          >
+            Layout: {obs.layout === 'striker' ? 'Striker (V3)' : obs.layout === 'simba' ? 'Simba (V2)' : 'Studio'}
+          </button>
           <span className="font-mono tracking-wide">
             {videoStandard} &nbsp; {aspectRatio}
           </span>
           <span>GPL-3.0 • free and open source</span>
           <div className="flex items-center gap-1 ml-2">
             <button
-              onClick={() => showToast('Minimize (Electron window hook)')}
+              onClick={() => { const w = (window as any).remixWin; if (w?.minimize) w.minimize(); else showToast('Minimize needs the desktop app'); }}
               className="w-4 h-4 bg-[#c7cdd6] text-[#1f242c] rounded-[2px] flex items-center justify-center hover:bg-white"
             >
               <Minus size={10} strokeWidth={3} />
@@ -2036,7 +2055,7 @@ export default function App() {
               <Maximize2 size={9} strokeWidth={2.5} />
             </button>
             <button
-              onClick={() => showToast('Close (Electron window hook)')}
+              onClick={() => { const w = (window as any).remixWin; if (w?.close) w.close(); else showToast('Close needs the desktop app'); }}
               className="w-4 h-4 bg-[#c7cdd6] text-[#1f242c] rounded-[2px] flex items-center justify-center hover:bg-[#e53935] hover:text-white"
             >
               <X size={10} strokeWidth={3} />
@@ -2079,9 +2098,9 @@ export default function App() {
               <span className="px-2 py-0.5 bg-[#1e232a] text-[#d5dce6] font-semibold rounded-[2px] border border-[#454e5c]">
                 GFX
               </span>
-              <Folder size={13} className="text-[#9aa5b4] cursor-pointer hover:text-white" />
-              <Minus size={13} className="text-[#9aa5b4] cursor-pointer hover:text-white" />
-              <Plus size={13} className="text-[#9aa5b4] cursor-pointer hover:text-white" />
+              <Folder size={13} className="text-[#9aa5b4] opacity-30" />
+              <Minus size={13} className="text-[#9aa5b4] opacity-30" />
+              <Plus size={13} className="text-[#9aa5b4] opacity-30" />
             </div>
             <div className="relative flex-1 max-w-[125px]">
               <input
@@ -2099,7 +2118,7 @@ export default function App() {
           <div className="h-[24.4vh] shrink-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
             {/* Horizontal Category Tabs */}
             <div className="h-6 bg-[#262b33] border-b border-[#1c2026] px-1 flex items-center justify-between gap-0.5 shrink-0">
-              <ChevronLeft size={12} className="text-[#9aa5b4] cursor-pointer" />
+              <ChevronLeft size={12} className="text-[#9aa5b4] opacity-30" />
               {(['Wipe', 'Slide', 'Scale', 'Flying', 'Squeeze'] as const).map((cat) => (
                 <button
                   key={cat}
@@ -2121,15 +2140,15 @@ export default function App() {
                   {cat}
                 </button>
               ))}
-              <ChevronRight size={12} className="text-[#9aa5b4] cursor-pointer" />
+              <ChevronRight size={12} className="text-[#9aa5b4] opacity-30" />
             </div>
 
             <div className="flex-1 min-h-0 flex">
               {/* Left Vertical Rail */}
               <div className="w-[62px] bg-[#252a32] border-r border-[#1c2026] flex flex-col items-center py-1 gap-1 shrink-0">
                 <div className="flex items-center gap-1.5 text-[#9aa5b4]">
-                  <Settings size={11} className="cursor-pointer hover:text-white" />
-                  <Eye size={11} className="cursor-pointer hover:text-white" />
+                  <Settings size={11} className="opacity-30" />
+                  <Eye size={11} className="opacity-30" />
                 </div>
                 <ChevronUp size={11} className="text-[#9aa5b4]" />
                 <div className="flex flex-col w-full px-1 gap-0.5 flex-1 justify-center">
@@ -2210,7 +2229,7 @@ export default function App() {
           <div className="h-[25vh] shrink-0 bg-[#2f353f] border border-[#1d2128] rounded-[2px] flex flex-col overflow-hidden">
             {/* Horizontal Category Tabs */}
             <div className="h-6 bg-[#262b33] border-b border-[#1c2026] px-1 flex items-center justify-between gap-0.5 shrink-0">
-              <ChevronLeft size={12} className="text-[#9aa5b4] cursor-pointer" />
+              <ChevronLeft size={12} className="text-[#9aa5b4] opacity-30" />
               {(['Graphics', 'Video', 'Titles', 'Lower thirds'] as const).map((cat) => (
                 <button
                   key={cat}
@@ -2224,20 +2243,17 @@ export default function App() {
                   {cat}
                 </button>
               ))}
-              <ChevronRight size={12} className="text-[#9aa5b4] cursor-pointer" />
+              <ChevronRight size={12} className="text-[#9aa5b4] opacity-30" />
             </div>
 
             <div className="flex-1 min-h-0 flex">
               {/* Left Vertical Rail */}
               <div className="w-[62px] bg-[#252a32] border-r border-[#1c2026] flex flex-col items-center py-1 gap-1 shrink-0">
                 <div className="flex items-center gap-1.5 text-[#9aa5b4]">
-                  <Settings size={11} className="cursor-pointer hover:text-white" />
-                  <Eye size={11} className="cursor-pointer hover:text-white" />
+                  <Settings size={11} className="opacity-30" />
+                  <Eye size={11} className="opacity-30" />
                 </div>
                 <ChevronUp size={11} className="text-[#9aa5b4]" />
-                <button className="w-[52px] py-0.5 text-[9px] rounded-[2px] bg-[#f2ba36] text-[#1a1e24] font-bold">
-                  Sub-1
-                </button>
                 <div className="flex-1" />
                 <ChevronDown size={11} className="text-[#9aa5b4]" />
               </div>
@@ -2359,9 +2375,6 @@ export default function App() {
               >
                 <Play size={14} className="fill-current" />
               </button>
-              <button className="p-1 rounded hover:bg-[#3f4754] text-[#9aa5b4]">
-                <Settings size={14} />
-              </button>
             </div>
             )}
 
@@ -2398,25 +2411,15 @@ export default function App() {
                 className={`mt-1 p-0.5 rounded hover:bg-[#464f5d] ${
                   masterMuted ? 'text-[#e53935]' : 'text-[#cfd6e0]'
                 }`}
-                title="Mute Master Audio"
+                title="Mute the app meters. OBS has no master bus over obs-websocket, so this does not change OBS audio."
               >
                 {masterMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}
               </button>
+              <div className="text-[7px] uppercase tracking-wider text-[#8c97a8] mt-0.5">meter</div>
             </div>
             )}
           </div>
 
-          {/* Red Progress Scrub Bar */}
-          <div className="h-3 flex items-center gap-2 px-1 shrink-0">
-            <input
-              type="range"
-              min={0}
-              max={100}
-              value={recScrub}
-              onChange={(e) => setRecScrub(Number(e.target.value))}
-              className="w-full h-1 accent-[#e53935] bg-[#1e232b] rounded-lg cursor-pointer"
-            />
-          </div>
 
           {/* File Label + Sunken Red Digital Clock */}
           <div className="flex items-center justify-between px-1 gap-2 shrink-0">
@@ -2480,27 +2483,6 @@ export default function App() {
             })}
           </div>
 
-          {/* Bottom Counter Row */}
-          <div className="flex items-center justify-end gap-4 px-1 text-[10px] text-[#aeb7c4] shrink-0">
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setClipCounter((c) => Math.max(1, c - 1))}
-                className="text-[#4fc3f7] hover:text-white"
-              >
-                <ChevronLeft size={14} />
-              </button>
-              <span className="font-mono text-[#4fc3f7] font-semibold">{clipCounter}/130</span>
-              <button
-                onClick={() => setClipCounter((c) => Math.min(130, c + 1))}
-                className="text-[#4fc3f7] hover:text-white"
-              >
-                <ChevronRight size={14} />
-              </button>
-            </div>
-            <span className="font-mono">
-              Rem: <span className="text-[#4fc3f7]">01:08:00</span>
-            </span>
-          </div>
         </main>
 
         {/* ------------------------------------------------------------------ */}
@@ -2573,9 +2555,6 @@ export default function App() {
               >
                 STOP
               </button>
-              <button className="w-7 h-7 rounded-[3px] bg-[#363d48] hover:bg-[#4e5766] border border-[#232830] flex items-center justify-center text-[#cfd6e0]">
-                <Settings size={14} />
-              </button>
             </div>
           </div>
 
@@ -2607,9 +2586,6 @@ export default function App() {
                   title="Stop GFX"
                 >
                   <Square size={11} className="fill-current" />
-                </button>
-                <button className="p-1 text-[#9aa5b4] hover:text-white">
-                  <Settings size={12} />
                 </button>
                 <button
                   onClick={() => setGfxOn((v) => !v)}
@@ -2742,46 +2718,27 @@ export default function App() {
                   <div className="flex flex-col items-center gap-1 my-0.5">
                     <div className="w-4 h-1 rounded-full bg-[#38bdf8]" />
                     <div className="flex items-center gap-3 text-[#b8c1ce]">
-                      <Settings size={13} className="cursor-pointer hover:text-white" />
-                      <Crop size={13} className="cursor-pointer hover:text-white" />
+                      <Settings size={13} className="opacity-30" />
+                      <Crop size={13} className="opacity-30" />
                     </div>
                   </div>
                 ) : (
                   <div className="flex flex-col gap-0.5 my-0.5">
                     <div className="text-center font-mono text-[10px] text-[#38bdf8] font-semibold leading-none">
                       {formatTime(ch.currentTimeSec || 0)}
-                    </div>
-                    <input
-                      type="range"
-                      min={0}
-                      max={ch.durationSec || 60}
-                      value={ch.currentTimeSec || 0}
-                      onChange={(e) =>
-                        updateChannel(ch.id, { currentTimeSec: Number(e.target.value) })
-                      }
-                      className="w-full h-1 accent-[#e53935] cursor-pointer"
-                    />
-                    <div className="flex items-center justify-center gap-2.5 text-[#cfd6e0]">
+                    </div>                    <div className="flex items-center justify-center gap-2.5 text-[#cfd6e0]">
                       <button
-                        onClick={() => updateChannel(ch.id, { isPlaying: true })}
+                        onClick={() => { updateChannel(ch.id, { isPlaying: true }); obsCall('TriggerMediaInputAction', { inputName: OBS_NAME[ch.id] + ' Audio', mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY' }); }}
                         className={ch.isPlaying ? 'text-[#f2ba36]' : 'hover:text-white'}
                       >
                         <Play size={11} className="fill-current" />
                       </button>
                       <button
-                        onClick={() => updateChannel(ch.id, { isPlaying: false })}
+                        onClick={() => { updateChannel(ch.id, { isPlaying: false }); obsCall('TriggerMediaInputAction', { inputName: OBS_NAME[ch.id] + ' Audio', mediaAction: 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PAUSE' }); }}
                         className={!ch.isPlaying ? 'text-[#f2ba36]' : 'hover:text-white'}
                       >
                         <Pause size={11} className="fill-current" />
-                      </button>
-                      <button
-                        onClick={() => updateChannel(ch.id, { isLooping: !ch.isLooping })}
-                        className={ch.isLooping ? 'text-[#38bdf8]' : 'hover:text-white'}
-                      >
-                        <Repeat size={11} />
-                      </button>
-                      <Settings size={11} className="text-[#9aa5b4] hover:text-white cursor-pointer" />
-                    </div>
+                      </button>                    </div>
                   </div>
                 )}
 
@@ -2858,7 +2815,7 @@ export default function App() {
             {/* FTB (Fade to Black) Button */}
             <div className="flex flex-col justify-center">
               <button
-                onClick={() => setFtbActive((v) => !v)}
+                onClick={() => { if (ftbActive) { obs.program(lastProg || 'Input 1'); setFtbActive(false); } else { obs.ftb(); setFtbActive(true); } }}
                 className={`w-10 h-9 rounded-[3px] font-bold text-[11px] border transition-all ${
                   ftbActive
                     ? 'bg-[#e53935] text-white border-[#ff8a80] shadow-[0_0_10px_#e53935]'
@@ -2943,7 +2900,7 @@ export default function App() {
               CUT
             </button>
             <button
-              onClick={() => setMixActive((m) => !m)}
+              onClick={() => { setMixActive(true); handleAuto(); }}
               className={`h-[6.4vh] rounded-[3px] font-bold text-[12px] border transition-all shadow ${
                 mixActive
                   ? 'bg-[#e53935] text-white border-[#ff8a80] shadow-[0_0_10px_#e53935]'
@@ -3045,9 +3002,11 @@ export default function App() {
                   </div>
                   <div className="flex justify-end pt-2">
                     <button
-                      onClick={() => {
+                      onClick={async () => {
+                        const server = streamPlatform === 'youtube' ? rtmpConfig.youtubeUrl : rtmpConfig.facebookUrl;
+                        const r = await obsCall('SetStreamServiceSettings', { streamServiceType: 'rtmp_custom', streamServiceSettings: { server, key: rtmpConfig.youtubeKey, use_auth: false } });
                         setActiveModal(null);
-                        showToast(`RTMP config saved (${rtmpConfig.bitrate} kbps)`);
+                        showToast(r.ok ? `OBS stream destination set (${streamPlatform}, ${rtmpConfig.bitrate} kbps)` : 'OBS refused: ' + r.err);
                       }}
                       className="px-4 py-1.5 bg-[#f2ba36] text-[#1a1e24] font-bold rounded-[2px]"
                     >
@@ -3095,12 +3054,11 @@ export default function App() {
                   </div>
                   <div className="flex justify-end gap-2 pt-2">
                     <button
-                      onClick={() => {
-                        setObsConfig((o) => ({ ...o, status: 'Connecting...' }));
-                        window.setTimeout(() => {
-                          setObsConfig((o) => ({ ...o, status: 'Ready for Electron' }));
-                          showToast('OBS Bridge verified — Ready for Electron');
-                        }, 650);
+                      onClick={async () => {
+                        setObsConfig((o) => ({ ...o, status: 'Checking...' }));
+                        const r = await obsCall('GetVersion');
+                        setObsConfig((o) => ({ ...o, status: r.ok ? 'OBS ' + r.data.obsVersion : 'Failed: ' + r.err }));
+                        showToast(r.ok ? 'OBS answered: version ' + r.data.obsVersion : 'No answer from OBS: ' + r.err);
                       }}
                       className="px-3 py-1.5 bg-[#38bdf8] text-[#111827] font-bold rounded-[2px]"
                     >
@@ -3244,13 +3202,7 @@ export default function App() {
                         key: 'afv',
                         label: 'Audio-Follow-Video (AFV)',
                         desc: 'Automatically mute non-Program channel meters.',
-                      },
-                      {
-                        key: 'peakHold',
-                        label: 'VU Peak Hold',
-                        desc: 'Highlight transient peaks on stereo LED meters.',
-                      },
-                      {
+                      },                      {
                         key: 'masterLimiter',
                         label: 'Master Output Limiter (-2 dBFS)',
                         desc: 'Prevents Master bus clipping on high gain.',

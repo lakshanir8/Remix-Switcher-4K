@@ -3,7 +3,7 @@
 //   win:   obs/bin/64bit/obs64.exe   (official OBS Studio portable zip, GPL-2.0)
 //   linux: obs/run-obs.sh            (wrapper around the OBS .deb contents)
 import { app, ipcMain } from 'electron';
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, execFileSync, ChildProcess } from 'child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'fs';
 import { join } from 'path';
 import { randomBytes, createHash } from 'crypto';
@@ -34,6 +34,55 @@ const systemExe = () => {
 };
 const portOpen = (p: number) => new Promise<boolean>(res => { const s = net.connect(p, '127.0.0.1'); s.once('connect', () => { s.destroy(); res(true); }); s.once('error', () => res(false)); s.setTimeout(800, () => { s.destroy(); res(false); }); });
 
+// OBS 28 is the first release with obs-websocket v5 built in. Anything older cannot be driven.
+export const MIN_OBS = '28.0.0';
+const semver = (v?: string) => (v || '').match(/(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number);
+const cmp = (a?: string, b?: string) => {
+  const x = semver(a), y = semver(b);
+  if (!x || !y) return 0;
+  for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] - y[i];
+  return 0;
+};
+// Version of an installed OBS, read from the binary's own version info. Never runs OBS.
+function exeVersion(exe: string): string | undefined {
+  try {
+    if (process.platform === 'win32') {
+      const out = execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Item -LiteralPath '${exe.replace(/'/g, "''")}').VersionInfo.ProductVersion`], { encoding: 'utf8', timeout: 10000 }).trim();
+      return semver(out) ? out : undefined;
+    }
+    const out = execFileSync('sh', ['-c', `'${exe.replace(/'/g, "'\\''")}' --version 2>/dev/null | head -1`], { encoding: 'utf8', timeout: 8000 });
+    const m = out.match(/\d+\.\d+\.\d+/); return m ? m[0] : undefined;
+  } catch { return undefined; }
+}
+// Version of the copy this installer ships, from the OBS-VERSION.txt written at build time.
+function bundledVersion(exe: string): string | undefined {
+  const root = exe.includes('run-obs.sh') ? exe.replace(/run-obs\.sh$/, '') : exe.replace(/bin[\\/]64bit[\\/]obs64\.exe$/, '');
+  const f = join(root, 'OBS-VERSION.txt');
+  if (!existsSync(f)) return undefined;
+  try { const m = readFileSync(f, 'utf8').match(/\d+\.\d+\.\d+/); return m ? m[0] : undefined; } catch { return undefined; }
+}
+
+// What is on this machine, before anything is started or changed. The renderer shows this and asks.
+export async function detectObs() {
+  const bExe = bundledExe(), sExe = systemExe();
+  const running = await portOpen(PORT);
+  const system = { found: !!sExe, path: sExe || '', version: sExe ? exeVersion(sExe) : undefined };
+  const bundled = { found: !!bExe, path: bExe || '', version: bExe ? bundledVersion(bExe) : undefined, verified: bExe ? verifyBundle(bExe).ok : false };
+  const systemOk = system.found && (!system.version || cmp(system.version, MIN_OBS) >= 0);
+  const systemOld = system.found && !!system.version && cmp(system.version, MIN_OBS) < 0;
+  const bundledOk = bundled.found && (!bundled.version || cmp(bundled.version, MIN_OBS) >= 0);
+  return {
+    min: MIN_OBS, system, bundled, running, systemOk, bundledOk,
+    reason: running ? 'running' : systemOk ? 'system-ok' : systemOld ? 'system-old' : bundled.found ? 'none-bundled' : 'none',
+    needDecision: !running && !systemOk,
+    note: systemOk ? 'OBS ' + (system.version || '') + ' is already installed and new enough. It will be used as it is.'
+      : systemOld ? 'The installed OBS is ' + system.version + ', older than ' + MIN_OBS + '. It cannot be used as it is.'
+      : bundled.found ? 'No OBS is installed. This build carries OBS ' + (bundled.version || 'of unknown version') + ' as files.'
+      : 'No OBS found and this build carries no copy.',
+  };
+}
+export type ObsSource = 'system' | 'bundled';
+
 // Integrity check of the bundled OBS: compares the SHA-256 of the main binary with obs/MANIFEST.sha256 written at build time.
 export function verifyBundle(exe: string): { ok: boolean; note: string } {
   const man = join(exe.includes('run-obs.sh') ? exe.replace(/run-obs\.sh$/, '') : exe.replace(/bin[\\/]64bit[\\/]obs64\.exe$/, ''), 'MANIFEST.sha256');
@@ -61,11 +110,20 @@ function seed(cfgRoot: string, resRoot: string) {
   return password;
 }
 
-export async function ensureObs() {
+export async function ensureObs(opts: { source?: ObsSource } = {}) {
   if (await portOpen(PORT) && child === undefined) { info = { ...info, state: 'external', note: 'Using the OBS that is already running.' }; return info; }
-  const exe = bundledExe(); const sys = systemExe(); const use = exe || sys;
-  if (!use) { info = { ...info, state: 'missing', note: 'No OBS found. The installer ships OBS Studio as files under resources/obs; if that copy is missing, install OBS free from https://obsproject.com/download, then press Retry. A portable copy also works: set REMIX_OBS_DIR to its folder.' }; return info; }
-  if (exe) { const v = verifyBundle(exe); if (!v.ok && !process.env.REMIX_OBS_SKIP_VERIFY) { info = { ...info, managed: true, exe, state: 'bad-bundle', note: v.note }; return info; } }
+  const exe = bundledExe(); const sys = systemExe();
+  const plan = await detectObs();
+  // Never pick silently between an installed OBS and the bundled copy: the renderer asks first.
+  let use: string | undefined;
+  if (opts.source === 'system') use = sys;
+  else if (opts.source === 'bundled') use = exe;
+  else if (plan.reason === 'system-ok') use = sys;
+  else if (!plan.needDecision) use = exe || sys;
+  else { info = { ...info, state: 'needs-decision', note: plan.note }; return info; }
+  if (!use) { info = { ...info, state: 'missing', note: opts.source === 'system' ? 'No installed OBS was found. Install OBS 28 or newer from https://obsproject.com/download, then press Retry.' : 'This build carries no OBS copy and none is installed. Install OBS 28 or newer from https://obsproject.com/download, then press Retry.' }; return info; }
+  const usingBundle = use === exe;
+  if (usingBundle && exe) { const v = verifyBundle(exe); if (!v.ok && !process.env.REMIX_OBS_SKIP_VERIFY) { info = { ...info, managed: true, exe, state: 'bad-bundle', note: v.note }; return info; } }
   const resRoot = app.isPackaged ? join(process.resourcesPath, 'obs-seed') : join(app.getAppPath(), 'assets/obs');
   const cfgRoot = join(app.getPath('userData'), 'obs-config/obs-studio');
   const password = seed(cfgRoot, resRoot);
@@ -73,12 +131,13 @@ export async function ensureObs() {
   const args = ['--disable-shutdown-check', '--minimize-to-tray', ...(process.platform === 'win32' ? ['--portable'] : [])];
   child = spawn(use, args, { env, cwd: join(use, '..'), stdio: 'ignore' });
   child.on('exit', c => { info.state = 'exited'; info.note = 'OBS exited with code ' + c; child = undefined; });
-  info = { managed: !!exe, exe: use, password, port: PORT, state: 'starting', note: 'Started OBS.' };
+  info = { managed: usingBundle, exe: use, password, port: PORT, state: 'starting', note: usingBundle ? 'Started the copy that ships with Remux UltraHD.' : 'Started the OBS installed on this machine.' };
   for (let i = 0; i < 60; i++) { if (await portOpen(PORT)) { info.state = 'running'; return info; } await new Promise(r => setTimeout(r, 500)); }
   info.state = 'timeout'; info.note = 'OBS started but the websocket did not open in 30 s.'; return info;
 }
 export function registerObs() {
-  ipcMain.handle('obs:ensure', () => ensureObs());
+  ipcMain.handle('obs:ensure', (_e, opts?: { source?: ObsSource }) => ensureObs(opts || {}));
+  ipcMain.handle('obs:detect', () => detectObs());
   ipcMain.handle('obs:info', () => info);
   ipcMain.handle('obs:restart', async () => { try { child?.kill(); } catch {} child = undefined; await new Promise(r => setTimeout(r, 1500)); return ensureObs(); });
   app.on('before-quit', () => { try { child?.kill(); } catch {} });

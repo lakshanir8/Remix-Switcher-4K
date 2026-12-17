@@ -11,11 +11,14 @@ export const TRANSITIONS: [string, string][] = [['Cut', 'CUT'], ['Fade', 'FADE']
 export const THEMES = [['bluegrey', 'Studio blue-grey'], ['oled', 'OLED black'], ['glass', 'Glassmorphic']] as const;
 export const RES = { '4K': [3840, 2160], '2K': [2560, 1440], '1080P': [1920, 1080] } as const;
 export type ResKey = keyof typeof RES;
+export type Layout = 'studio' | 'striker' | 'simba';
 
 type S = {
   boot: Boot; openApp: () => void; fixStep: (i: number) => Promise<void>;
   obsNote: string; obsState: string; obsManaged: boolean; obsReconnects: number; obsError: string; lastRecFile: string;
   online: boolean; launched: boolean; res: ResKey; vertical: boolean; theme: number; error: string | null; checking: string | null;
+  layout: Layout; setLayout: (l: Layout) => void;
+  obsPlan: any; obsChosen: 'system' | 'bundled' | null; chooseObs: (s: 'system' | 'bundled') => void;
   prog: string; prev: string; trans: string; rate: number;
   rec: boolean; paused: boolean; recT0: number; stream: boolean; streamT0: number;
   overlays: Record<string, boolean>; dockOpen: boolean; faders: Record<string, number>;
@@ -34,14 +37,30 @@ const dbOf = (f: number) => (f <= 0.02 ? -100 : Math.round(f * 60 - 60));
 
 export const useStore = create<S>((set, get) => ({
   boot: { steps: [], pct: 0, phase: 'idle' }, online: false, launched: false, obsNote: '', obsState: '', obsManaged: false, obsReconnects: 0, obsError: '', lastRecFile: '', res: '1080P', vertical: false, theme: +(localStorage.getItem('theme3') || 0), error: null, checking: null,
+  layout: ((localStorage.getItem('remux-layout') || 'studio') as Layout),
+  obsPlan: null, obsChosen: null,
   prog: '', prev: '', trans: 'Fade', rate: 500, rec: false, paused: false, recT0: 0, stream: false, streamT0: 0,
   overlays: {}, dockOpen: false, faders: {},
   set: p => set(p),
+  // Layout choice survives a restart. Studio stays the default.
+  setLayout: l => { localStorage.setItem('remux-layout', l); set({ layout: l }); },
+  // OBS at start-up: look first, never start or update anything silently.
+  chooseObs: (source) => { set({ obsChosen: source }); get().connect(); },
   connect: async (url = new URLSearchParams(location.search).get('ws') || 'ws://127.0.0.1:4455') => {
     client?.close();
     // Bundled/managed OBS: the app starts it and gives us its password. Otherwise use the password the user typed (or ?pw=).
     const bridge = (window as any).remixObs; let pw = new URLSearchParams(location.search).get('pw') || localStorage.getItem('remix-obs-pw') || undefined;
-    if (bridge && !new URLSearchParams(location.search).get('ws')) { try { const i = await bridge.ensure(); set({ obsNote: i.note, obsState: i.state, obsManaged: i.managed }); if (i.password) { pw = i.password; localStorage.setItem('remix-obs-pw', pw!); } } catch (e) { console.warn('OBS launcher failed', e); } }
+    if (bridge && !new URLSearchParams(location.search).get('ws')) {
+      try {
+        const plan = get().obsPlan || await bridge.detect();
+        if (!get().obsPlan) set({ obsPlan: plan });
+        // An installed OBS that is new enough is used as it is, with no prompt and no change.
+        if (plan.needDecision && !get().obsChosen) { set({ obsNote: plan.note, obsState: 'needs-decision' }); return; }
+        const i = await bridge.ensure({ source: get().obsChosen || undefined });
+        set({ obsNote: i.note, obsState: i.state, obsManaged: i.managed });
+        if (i.password) { pw = i.password; localStorage.setItem('remix-obs-pw', pw!); }
+      } catch (e) { console.warn('OBS launcher failed', e); }
+    }
     const mine = new ObsClient(url, (t, d) => {
       if (t === 'CurrentProgramSceneChanged') set({ prog: d.sceneName });
       else if (t === 'CurrentPreviewSceneChanged') set({ prev: d.sceneName });
