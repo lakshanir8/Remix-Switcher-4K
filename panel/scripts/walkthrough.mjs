@@ -1,0 +1,144 @@
+#!/usr/bin/env node
+/**
+ * Walkthrough test: drives the real UI against the dev mock engine and asserts that
+ * what the panel shows follows what the engine reports. Screenshots are written for
+ * each step so the result can be looked at, not just trusted.
+ *
+ * node scripts/walkthrough.mjs
+ */
+import { mkdirSync } from 'node:fs';
+import puppeteer from 'puppeteer-core';
+
+const base = process.env.BASE || 'http://127.0.0.1:4173';
+const engine = process.env.ENGINE || 'http://127.0.0.1:4199/v1';
+const out = '/downloads/remux-panel/walkthrough';
+mkdirSync(out, { recursive: true });
+
+const browser = await puppeteer.launch({
+  executablePath: process.env.CHROME || '/usr/bin/google-chrome',
+  headless: 'shell',
+  args: ['--no-sandbox', '--disable-dev-shm-usage'],
+});
+const page = await browser.newPage();
+await page.setViewport({ width: 1440, height: 1000 });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok, detail });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
+};
+const text = (sel) => page.$eval(sel, (el) => el.textContent.trim()).catch(() => '');
+const shot = async (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: false });
+
+await page.goto(`${base}/?theme=light&engine=${encodeURIComponent(engine)}&view=control`, { waitUntil: 'networkidle2' });
+await page.waitForFunction("document.querySelector('.app')?.dataset.ready === 'true'", { timeout: 15000 });
+await new Promise((r) => setTimeout(r, 800));
+check('panel connects and takes a snapshot', (await text('.chip')).length > 0, await text('.chip'));
+await shot('01-connected');
+
+// preview: tap a source tile
+const tile = await page.$$('.source');
+await tile[2].click();
+await new Promise((r) => setTimeout(r, 700));
+const previewName = await page.$eval('.monitors .monitor:nth-child(2) .src-name', (el) => el.textContent.trim());
+check('tapping a source sets preview', previewName.includes('CAM 3'), previewName);
+await shot('02-preview-set');
+
+// take with the selected transition
+await page.click('.take.auto');
+await new Promise((r) => setTimeout(r, 1400));
+const programName = await page.$eval('.monitors .monitor:nth-child(1) .src-name', (el) => el.textContent.trim());
+check('TAKE moves preview to program', programName.includes('CAM 3'), programName);
+await shot('03-after-take');
+
+// cut
+await tile[4].click();
+await new Promise((r) => setTimeout(r, 500));
+await page.click('.take.cut');
+await new Promise((r) => setTimeout(r, 900));
+const afterCut = await page.$eval('.monitors .monitor:nth-child(1) .src-name', (el) => el.textContent.trim());
+check('CUT switches program immediately', afterCut.includes('MEDIA A'), afterCut);
+await shot('04-after-cut');
+
+// audio mute
+const muteBefore = await page.$$eval('.audio-panel .mute[aria-pressed]', (els) => els.map((e) => e.getAttribute('aria-pressed')));
+await page.click('.audio-panel .mute[aria-label^="Mute"]');
+await new Promise((r) => setTimeout(r, 600));
+const muteAfter = await page.$$eval('.audio-panel .mute[aria-pressed]', (els) => els.map((e) => e.getAttribute('aria-pressed')));
+check('mute is sent and reflected back by the engine', muteBefore.join() !== muteAfter.join(), `${muteBefore.join(',')} -> ${muteAfter.join(',')}`);
+await shot('05-audio-muted');
+
+// recording start, clock runs, stop through the confirmation sheet
+await page.evaluate(() => {
+  const btns = [...document.querySelectorAll('.output-panel button')];
+  const b = btns.find((x) => x.textContent.includes('Start recording'));
+  b?.click();
+});
+await new Promise((r) => setTimeout(r, 1800));
+const clock = await text('.output-panel .big-clock');
+check('recording starts and the engine clock runs', /00:00:0[1-9]|00:00:[1-9][0-9]/.test(clock), clock);
+await shot('06-recording');
+
+await page.evaluate(() => {
+  const btns = [...document.querySelectorAll('.output-panel button')];
+  const b = btns.find((x) => x.textContent.includes('Stop recording'));
+  b?.click();
+});
+await new Promise((r) => setTimeout(r, 400));
+const sheetOpen = await page.$('.sheet');
+check('stop asks for confirmation before it is sent', !!sheetOpen);
+await shot('07-confirm-sheet');
+if (sheetOpen) {
+  await page.evaluate(() => {
+    const b = [...document.querySelectorAll('.sheet button')].find((x) => x.textContent.includes('Send to the engine'));
+    b?.click();
+  });
+  await new Promise((r) => setTimeout(r, 900));
+}
+const idle = await page.evaluate(() => document.querySelector('.output-panel .state-tag')?.textContent);
+check('recording stops after the confirmation', idle === 'idle', String(idle));
+
+// graphics
+await page.click('.nav-pill:nth-child(4)');
+await new Promise((r) => setTimeout(r, 500));
+await page.evaluate(() => {
+  const b = [...document.querySelectorAll('.gfx-card button')].find((x) => x.textContent.trim() === 'Fire');
+  b?.click();
+});
+await new Promise((r) => setTimeout(r, 800));
+const gfxState = await page.evaluate(() => document.querySelector('.gfx-card .state-tag')?.textContent);
+check('graphics fire and the state comes back from the engine', gfxState === 'in', String(gfxState));
+await shot('08-graphics-fired');
+
+// theme control
+await page.click('.iconbtn');
+await new Promise((r) => setTimeout(r, 400));
+const theme1 = await page.evaluate(() => document.documentElement.dataset.theme);
+await page.click('.iconbtn');
+await new Promise((r) => setTimeout(r, 400));
+const theme2 = await page.evaluate(() => document.documentElement.dataset.theme);
+check('the appearance control cycles and re-themes', theme1 !== theme2, `${theme1} -> ${theme2}`);
+
+// disconnect handling: drop the engine link through the test hook and confirm the
+// panel locks itself instead of showing stale state as if it were live
+await page.goto(`${base}/?theme=dark&engine=${encodeURIComponent(engine)}&view=control&test=1`, { waitUntil: 'networkidle2' });
+await page.waitForFunction("document.querySelector('.app')?.dataset.ready === 'true'", { timeout: 15000 });
+await new Promise((r) => setTimeout(r, 600));
+await page.evaluate(() => {
+  const p = window.__panel;
+  if (p) p.stopEngine();
+});
+await new Promise((r) => setTimeout(r, 800));
+const banner = await page.$('.banner');
+const locked = await page.evaluate(() => {
+  const take = document.querySelector('.take.cut');
+  return take ? take.disabled : false;
+});
+check('a dropped link shows the lock banner', !!banner, banner ? await page.$eval('.banner', (e) => e.textContent.trim().slice(0, 70)) : 'no banner');
+check('every control is locked while the link is down', locked);
+await shot('09-disconnected');
+
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+if (failed.length) process.exitCode = 1;

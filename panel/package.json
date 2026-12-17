@@ -1,0 +1,29 @@
+{
+  "name": "remux-ultrahd-panel",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Remux UltraHD panel: browser control surface for the Remux engine",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "mock": "node mock/engine.mjs",
+    "audit": "node scripts/audit.mjs"
+  },
+  "dependencies": {
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "@types/ws": "^8.5.13",
+    "@vitejs/plugin-react": "4.3.4",
+    "puppeteer-core": "23.11.1",
+    "typescript": "5.7.2",
+    "vite": "6.0.5",
+    "ws": "^8.18.0"
+  }
+}
