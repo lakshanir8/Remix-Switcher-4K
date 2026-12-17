@@ -1,0 +1,7 @@
+vendor/
+node_modules/
+*.mkv
+*.mp4
+recordings/
+*.bundle
+mediamtx*
