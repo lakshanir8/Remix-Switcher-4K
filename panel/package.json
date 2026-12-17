@@ -9,7 +9,9 @@
     "build": "vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "mock": "node mock/engine.mjs",
-    "audit": "node scripts/audit.mjs"
+    "audit": "node scripts/audit.mjs",
+    "contract": "node scripts/gen-contract.mjs",
+    "test": "node scripts/gen-contract.mjs --check"
   },
   "dependencies": {
     "lucide-react": "0.468.0",
@@ -24,6 +26,7 @@
     "puppeteer-core": "23.11.1",
     "typescript": "5.7.2",
     "vite": "6.0.5",
-    "ws": "^8.18.0"
+    "ws": "^8.18.0",
+    "yaml": "^2.6.1"
   }
 }

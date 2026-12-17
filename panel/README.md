@@ -5,7 +5,13 @@ supervises OBS, MediaMTX and CasparCG, switches, records and journals. This pane
 is a remote control. It can be closed, reloaded or opened on a second device and
 nothing about the show changes.
 
-It speaks the engine contract in `contract/openapi.yaml` (API v1.0.0): one
+It speaks the engine contract in `contract/openapi.yaml` (API v1.0.0). The TypeScript
+types are generated from that file, not copied from it: `npm run contract` writes
+`src/engine/contract.generated.ts`, and `npm test` fails when the generated file is
+stale against the contract. A contract change therefore cannot drift away from what
+the panel compiles against.
+
+One
 WebSocket at `/v1/events` carrying `hello`, `snapshot`, `delta`, `commandResult`,
 `journal`, `health` and `ping`, and the same command vocabulary over `POST
 /v1/commands` for scripts.
@@ -100,11 +106,11 @@ side, not something the panel hides.
 
 ```
 panel/
-  src/engine/       contract types, WebSocket client, command ids, resync
+  src/engine/       generated contract types, WebSocket client, command ids, resync
   src/state/        the projection, delta application, commands, theme
   src/components/   top bar, monitors, sources, transition, audio, graphics, output, show
   src/styles/       tokens and the whole surface
   mock/             dev engine (contract-shaped, clearly marked)
-  scripts/          audit.mjs (measurements), walkthrough.mjs (driven test)
+  scripts/          gen-contract.mjs (types from the contract), audit.mjs (measurements), walkthrough.mjs (driven test)
   docs/             engine-contract.md (gaps), verification.md (measured results)
 ```

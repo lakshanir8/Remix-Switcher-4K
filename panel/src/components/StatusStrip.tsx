@@ -29,7 +29,7 @@ export function StatusStrip() {
           : <span>Processes: not reported</span>}
       </span>
       <span className="grp" style={{ marginLeft: 'auto' }}>
-        {health ? (health.ok ? 'healthy' : health.degraded ? `degraded (${health.reasons.length})` : 'failing') : 'health unknown'} ·{' '}
+        {health ? (health.ok ? 'healthy' : health.degraded ? `degraded (${(health.reasons ?? []).length})` : 'failing') : 'health unknown'} ·{' '}
         {s.state ? `v${s.state.stateVersion}` : 'no state'} · {s.state ? fmtAge(Date.now() - Date.parse(health?.checkedAt ?? new Date().toISOString())) : '--'}
       </span>
     </footer>

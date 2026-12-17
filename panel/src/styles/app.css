@@ -330,15 +330,15 @@ h1, h2, h3, h4, p { margin: 0; }
 .progress i { display: block; height: 100%; background: var(--acc); transition: width 120ms linear; }
 
 /* ---------- audio ---------- */
-.audio-row { display: grid; grid-template-columns: minmax(0, 1fr) 74px auto auto; align-items: center; gap: var(--s2); }
+.audio-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(96px, 1.4fr) auto auto; align-items: center; gap: var(--s2); }
 .audio-row .an { min-width: 0; }
 .audio-row .an b { display: block; font-size: var(--fs-12); font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
 .audio-row .an span { font-size: var(--fs-11); color: var(--dim); }
-.meter { position: relative; height: 8px; border-radius: 3px; background: var(--raised-2); overflow: hidden; }
-.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--ok); border-radius: 3px; transition: width 90ms linear; }
+.meter { position: relative; flex: 1 1 auto; min-width: 56px; height: 8px; border-radius: 3px; background: var(--raised-2); overflow: hidden; }
+.meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--acc); border-radius: 3px; transition: width 90ms linear; }
 .meter i.hot { background: var(--pvw-fill); }
 .meter i.clip { background: var(--pgm); }
-.meter-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.meter-wrap { display: flex; align-items: center; gap: 6px; min-width: 0; width: 100%; }
 .meter-wrap .db { font-size: var(--fs-11); color: var(--dim); min-width: 40px; text-align: right; }
 .fader {
   -webkit-appearance: none; appearance: none; width: 100%; min-height: var(--tap);

@@ -34,7 +34,7 @@ export function TopBar() {
   const stale = status === 'stale';
   const health = s.state?.health;
   const degraded = live && health ? !health.ok : false;
-  const isMock = !!s.state?.engine.version.includes('mock');
+  const isMock = (s.state?.engine.version ?? '').includes('mock');
 
   return (
     <header className="topbar">
@@ -72,7 +72,7 @@ export function TopBar() {
         {degraded ? (
           <span className="chip is-stale" title={(health?.reasons ?? []).join(', ')}>
             <ShieldAlert size={13} aria-hidden="true" />
-            {health?.reasons.length ?? 0}
+            {(health?.reasons ?? []).length}
           </span>
         ) : null}
         {isMock ? <span className="chip is-mock">Dev mock</span> : null}

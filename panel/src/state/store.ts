@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EngineClient, type ConnStatus } from '../engine/client';
-import type { CommandParams, CommandResult, CommandType, JournalEntry, Snapshot } from '../engine/contract';
+import type { CommandOutcome, CommandParams, CommandType, JournalEntry, Snapshot } from '../engine/contract';
 
 export type ViewKey = 'control' | 'multiview' | 'audio' | 'graphics' | 'output' | 'show';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -206,7 +206,7 @@ export async function command<T extends CommandType>(
   type: T,
   params: CommandParams[T],
   opts: { expectedVersion?: number } = {},
-): Promise<CommandResult | null> {
+): Promise<CommandOutcome | null> {
   const snap = store.get();
   if (!client) return null;
   if (snap.conn.status !== 'live') {
@@ -267,5 +267,5 @@ export function sourceById(s: Snapshot | null, id: string | null | undefined) {
 }
 
 export function trackFor(s: Snapshot | null, sourceId: string) {
-  return s?.audio.tracks.find((t) => t.sourceId === sourceId) ?? null;
+  return (s?.audio.tracks ?? []).find((t) => t.sourceId === sourceId) ?? null;
 }

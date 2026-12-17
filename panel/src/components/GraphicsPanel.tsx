@@ -8,9 +8,10 @@ function label(key: string): string {
 
 function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
   const s = usePanel();
+  const key = g.key ?? g.id ?? '';
   const locked = controlsLocked(s);
   const [data, setData] = useState<Record<string, unknown>>(g.data ?? {});
-  const isTicker = g.key.includes('ticker');
+  const isTicker = key.includes('ticker');
 
   useEffect(() => setData(g.data ?? {}), [g.data]);
 
@@ -19,7 +20,7 @@ function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
   return (
     <div className="gfx-card">
       <div className="top">
-        <b>{label(g.key)}</b>
+        <b>{label(key)}</b>
         <span className="spacer" />
         <span className={`state-tag ${g.state === 'in' ? 'live' : g.state === 'error' ? 'cued' : ''}`}>{g.state}</span>
       </div>
@@ -27,9 +28,9 @@ function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {fields.map(([k, v]) => (
             <div className="field" key={k}>
-              <label htmlFor={`${g.key}-${k}`}>{label(k)}</label>
+              <label htmlFor={`${key}-${k}`}>{label(k)}</label>
               <input
-                id={`${g.key}-${k}`}
+                id={`${key}-${k}`}
                 className="input"
                 value={String(data[k] ?? '')}
                 disabled={locked}
@@ -38,7 +39,7 @@ function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
                   if (isTicker && k === 'text') {
                     void command('graphics.ticker.set', { text: e.target.value, active: g.state === 'in' });
                   } else {
-                    void command('graphics.update', { key: g.key, data: { ...data, [k]: e.target.value } });
+                    void command('graphics.update', { key, data: { ...data, [k]: e.target.value } });
                   }
                 }}
               />
@@ -54,7 +55,7 @@ function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
           onClick={() =>
             isTicker
               ? void command('graphics.ticker.set', { text: String(data.text ?? ''), active: true })
-              : void command('graphics.trigger', { key: g.key })
+              : void command('graphics.trigger', { key })
           }
         >
           {g.state === 'in' ? 'On air' : 'Fire'}
@@ -66,7 +67,7 @@ function GraphicCard({ g, compact }: { g: Graphic; compact: boolean }) {
           onClick={() =>
             isTicker
               ? void command('graphics.ticker.set', { text: String(data.text ?? ''), active: false })
-              : void command('graphics.clear', { key: g.key })
+              : void command('graphics.clear', { key })
           }
         >
           Clear
@@ -81,5 +82,5 @@ export function GraphicsPanel({ compact = false }: { compact?: boolean }) {
   const graphics = s.state?.graphics ?? [];
   if (!graphics.length) return <p className="dim" style={{ fontSize: 12 }}>The engine reports no graphics.</p>;
   const shown = compact ? graphics.slice(0, 3) : graphics;
-  return <div className="gfx-grid">{shown.map((g) => <GraphicCard key={g.id} g={g} compact={compact} />)}</div>;
+  return <div className="gfx-grid">{shown.map((g) => <GraphicCard key={g.id ?? g.key} g={g} compact={compact} />)}</div>;
 }

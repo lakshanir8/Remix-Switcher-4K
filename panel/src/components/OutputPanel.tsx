@@ -18,7 +18,8 @@ function RecordCard() {
   const s = usePanel();
   const rec = s.state?.recording;
   const locked = controlsLocked(s);
-  const writing = rec?.segments.find((seg) => seg.state === 'writing') ?? null;
+  const segments = rec?.segments ?? [];
+  const writing = segments.find((seg) => seg.state === 'writing') ?? null;
   const elapsed = useElapsed(writing?.startedAt, !!rec?.active && !!writing);
   const active = !!rec?.active;
   const iso = (rec?.iso ?? []).filter((i) => i.active);
@@ -34,7 +35,7 @@ function RecordCard() {
       <div className="big-clock mono">{fmtElapsed(elapsed)}</div>
       <dl className="kv">
         <dt>Segments</dt>
-        <dd>{rec ? `${rec.segments.length} × ${rec.segmentSeconds}s, ${rec.format}` : '--'}</dd>
+        <dd>{rec ? `${segments.length} × ${rec.segmentSeconds ?? 0}s, ${rec.format ?? 'format unknown'}` : '--'}</dd>
         <dt>Session dir</dt>
         <dd>{rec?.sessionDir ?? 'not opened'}</dd>
         <dt>ISO</dt>
@@ -70,12 +71,12 @@ function RecordCard() {
           <Zap size={18} aria-hidden="true" />
         </button>
       </div>
-      {rec?.segments.length ? (
+      {segments.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          {rec.segments.slice(-4).reverse().map((seg) => (
+          {segments.slice(-4).reverse().map((seg) => (
             <div key={`${seg.index}-${seg.path}`} style={{ display: 'flex', gap: 8, fontSize: 11, color: 'var(--dim)' }}>
-              <span className="mono">#{seg.index}</span>
-              <span className="mono">{new Date(seg.startedAt).toLocaleTimeString()}</span>
+              <span className="mono">#{seg.index ?? '--'}</span>
+              <span className="mono">{seg.startedAt ? new Date(seg.startedAt).toLocaleTimeString() : '--'}</span>
               <span className="spacer" style={{ flex: 1 }} />
               <span>{fmtBytes(seg.bytes)}</span>
               <span>{seg.state}</span>
@@ -107,9 +108,9 @@ function StreamCard() {
             <span className="name">
               {d.name} <span className="dim" style={{ fontSize: 11 }}>{d.protocol}</span>
             </span>
-            <span className={`state-tag ${d.state === 'live' ? 'live' : d.state === 'failed' ? 'cued' : ''}`}>{d.state}</span>
+            <span className={`state-tag ${d.state === 'live' ? 'live' : d.state === 'failed' ? 'cued' : ''}`}>{d.state ?? 'unknown'}</span>
             <span className="url">
-              {d.bitrateKbps !== null ? `${Math.round(d.bitrateKbps)} kbps` : 'no bitrate'} · {fmtDuration(d.uptimeMs)}
+              {d.bitrateKbps != null ? `${Math.round(d.bitrateKbps)} kbps` : 'no bitrate'} · {fmtDuration(d.uptimeMs ?? null)}
               {d.lastError ? ` · ${d.lastError}` : ''}
             </span>
           </div>

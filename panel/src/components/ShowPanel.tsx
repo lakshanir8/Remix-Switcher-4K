@@ -28,7 +28,7 @@ export function ShowPanel() {
           <dt>Title</dt>
           <dd>{session?.title ?? 'No session open'}</dd>
           <dt>Opened</dt>
-          <dd>{session ? new Date(session.openedAt).toLocaleString() : '--'}</dd>
+          <dd>{session?.openedAt ? new Date(session.openedAt).toLocaleString() : '--'}</dd>
           <dt>Directory</dt>
           <dd>{session?.dir ?? '--'}</dd>
           <dt>Show file</dt>
@@ -127,18 +127,18 @@ export function ShowPanel() {
           <dt>Output gap</dt>
           <dd>{fmtDuration(health?.lastOutputGapMs)}</dd>
           <dt>Checked</dt>
-          <dd>{health ? new Date(health.checkedAt).toLocaleTimeString() : '--'}</dd>
+          <dd>{health?.checkedAt ? new Date(health.checkedAt).toLocaleTimeString() : '--'}</dd>
         </dl>
         {health?.reasons?.length ? (
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: 'var(--dim)' }}>
-            {health.reasons.map((r) => (
+            {(health?.reasons ?? []).map((r) => (
               <li key={r}>{r}</li>
             ))}
           </ul>
         ) : null}
         {(s.state?.processes ?? []).map((p) => (
           <div key={p.name} style={{ display: 'flex', alignItems: 'center', gap: 10, borderTop: '1px solid var(--line)', paddingTop: 10 }}>
-            <span style={{ fontSize: 12, fontWeight: 600, minWidth: 72 }}>{p.name}</span>
+            <span style={{ fontSize: 12, fontWeight: 600, minWidth: 72 }}>{p.name ?? '--'}</span>
             <span className={`state-tag ${p.state === 'running' || p.state === 'adopted' ? 'live' : p.state === 'failed' ? 'cued' : ''}`}>{p.state}</span>
             <span className="dim mono" style={{ fontSize: 11 }}>pid {p.pid ?? '--'} · {p.restarts} restarts</span>
             <span style={{ flex: 1 }} />
@@ -148,7 +148,7 @@ export function ShowPanel() {
               disabled={locked}
               onClick={() => {
                 const restart = async () => {
-                  const res = await engine()?.restartProcess(p.name);
+                  const res = await engine()?.restartProcess(p.name ?? '');
                   if (res && !res.accepted) {
                     void import('../state/store').then((m) => m.toast(res.error?.message ?? 'Restart refused', 'err'));
                   }

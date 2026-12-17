@@ -43,9 +43,9 @@ export function TransitionBar() {
               className="seg-item"
               aria-pressed={t?.kind === kind}
               disabled={locked}
-              onClick={() => void command('transition.set', { kind })}
+              onClick={() => void command('transition.set', { kind: kind ?? 'fade' })}
             >
-              {kind}
+              {kind ?? 'fade'}
             </button>
           ))}
         </div>

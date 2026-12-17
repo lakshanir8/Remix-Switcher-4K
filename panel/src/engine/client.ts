@@ -1,4 +1,4 @@
-import type { ApiError, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot } from './contract';
+import type { ApiError, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot } from './contract';
 
 export type ConnStatus = 'connecting' | 'live' | 'stale' | 'reconnecting' | 'offline';
 
@@ -23,7 +23,7 @@ export function newCommandId(): string {
 }
 
 interface Pending {
-  resolve: (r: CommandResult) => void;
+  resolve: (r: CommandOutcome) => void;
   timer: number;
 }
 
@@ -173,12 +173,12 @@ export class EngineClient {
   }
 
   /** POST /processes/{name}/restart, the contract's one REST action for a panel. */
-  async restartProcess(name: string): Promise<CommandResult> {
+  async restartProcess(name: string): Promise<CommandOutcome> {
     const r = await fetch(`${this.httpBase}/processes/${encodeURIComponent(name)}/restart`, {
       method: 'POST',
       headers: { Accept: 'application/json' },
     });
-    const body = (await r.json()) as CommandResult | { error: ApiError };
+    const body = (await r.json()) as CommandOutcome | { error: ApiError };
     if ('error' in body) {
       return { commandId: '', accepted: false, stateVersion: 0, error: body.error };
     }
@@ -194,9 +194,9 @@ export class EngineClient {
     type: T,
     params: CommandParams[T],
     expectedVersion?: number,
-  ): Promise<CommandResult> {
+  ): Promise<CommandOutcome> {
     const commandId = newCommandId();
-    return new Promise<CommandResult>((resolve) => {
+    return new Promise<CommandOutcome>((resolve) => {
       if (this.ws?.readyState !== WebSocket.OPEN) {
         resolve({
           commandId,
