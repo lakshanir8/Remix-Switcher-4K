@@ -1,0 +1,174 @@
+import { WebSocketServer } from 'ws';
+import crypto from 'node:crypto';
+
+const sha256b64 = (s) => crypto.createHash('sha256').update(s).digest('base64');
+
+// Test double for OBS: faithful obs-websocket 5.x server for the request subset the
+// engine uses. A double, not OBS. docs/decisions.md D5 keeps real OBS as a release gate.
+export class FakeObs {
+  constructor({ port = 0, password = '' } = {}) {
+    this.port = port;
+    this.password = password;
+    this.scenes = ['CAM 1', 'CAM 2', 'WIDE'];
+    this.program = 'CAM 1';
+    this.preview = 'CAM 2';
+    this.studio = true;
+    this.inputs = [
+      { inputName: 'CAM 1', inputKind: 'decklink-input' },
+      { inputName: 'CAM 2', inputKind: 'decklink-input' },
+      { inputName: 'WIDE', inputKind: 'ndi_source' },
+    ];
+    this.volumes = new Map(this.inputs.map((i) => [i.inputName, -6]));
+    this.mutes = new Map(this.inputs.map((i) => [i.inputName, false]));
+    this.record = { active: false, dir: null };
+    this.stream = { active: false };
+    this.transition = { transitionName: 'Fade', transitionDuration: 300 };
+    this.filters = new Map();
+    this.calls = [];
+  }
+
+  start() {
+    return new Promise((resolve) => {
+      this.wss = new WebSocketServer({ port: this.port }, () => {
+        this.port = this.wss.address().port;
+        resolve(this);
+      });
+      this.wss.on('connection', (ws) => this.onConnection(ws));
+    });
+  }
+
+  onConnection(ws) {
+    const salt = crypto.randomBytes(16).toString('base64');
+    const challenge = crypto.randomBytes(32).toString('base64');
+    ws.send(JSON.stringify({ op: 0, d: { obsWebSocketVersion: '5.5.2', rpcVersion: 1, authentication: this.password ? { challenge, salt } : undefined } }));
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString());
+      if (msg.op === 1) {
+        if (this.password) {
+          const expected = sha256b64(sha256b64(this.password + salt) + challenge);
+          if (msg.d.authentication !== expected) {
+            ws.close(4009, 'Authentication failed');
+            return;
+          }
+        }
+        ws.send(JSON.stringify({ op: 2, d: { negotiatedRpcVersion: 1 } }));
+        this.ws = ws;
+        return;
+      }
+      if (msg.op === 6) this.handleRequest(ws, msg.d);
+    });
+  }
+
+  handleRequest(ws, d) {
+    const { requestType, requestId, requestData = {} } = d;
+    this.calls.push({ requestType, requestData });
+    const ok = (responseData = {}) => ws.send(JSON.stringify({ op: 7, d: { requestType, requestId, requestStatus: { result: true, code: 100 }, responseData } }));
+    const bad = (comment, code = 204) => ws.send(JSON.stringify({ op: 7, d: { requestType, requestId, requestStatus: { result: false, code, comment } } }));
+    switch (requestType) {
+      case 'GetVersion':
+        return ok({ obsVersion: '33.0.3', obsWebSocketVersion: '5.5.2', availableRequests: ['GetVersion', 'SplitRecordFile', 'SetProfileParameter'] });
+      case 'GetSourceFilterKindList':
+        return ok({ sourceFilterKinds: ['source_record_filter', 'chroma_key_filter_v2'] });
+      case 'GetSceneList':
+        return ok({ currentProgramSceneName: this.program, currentPreviewSceneName: this.preview, scenes: this.scenes.map((s, i) => ({ sceneName: s, sceneIndex: this.scenes.length - i })) });
+      case 'GetStudioModeEnabled':
+        return ok({ studioModeEnabled: this.studio });
+      case 'SetStudioModeEnabled':
+        this.studio = requestData.studioModeEnabled;
+        return ok();
+      case 'GetInputList':
+        return ok({ inputs: this.inputs });
+      case 'GetInputVolume':
+        return ok({ inputVolumeDb: this.volumes.get(requestData.inputName) ?? 0, inputVolumeMul: 1 });
+      case 'SetInputVolume':
+        this.volumes.set(requestData.inputName, requestData.inputVolumeDb);
+        return ok();
+      case 'GetInputMute':
+        return ok({ inputMuted: this.mutes.get(requestData.inputName) ?? false });
+      case 'SetInputMute':
+        this.mutes.set(requestData.inputName, requestData.inputMuted);
+        return ok();
+      case 'SetInputAudioSyncOffset':
+        return ok();
+      case 'GetSourceActive':
+        return ok({ videoActive: true, videoShowing: true });
+      case 'GetCurrentSceneTransition':
+        return ok(this.transition);
+      case 'SetCurrentSceneTransition':
+        this.transition.transitionName = requestData.transitionName;
+        return ok();
+      case 'SetCurrentSceneTransitionDuration':
+        this.transition.transitionDuration = requestData.transitionDuration;
+        return ok();
+      case 'SetTBarPosition':
+        return ok();
+      case 'SetCurrentProgramScene':
+        if (!this.scenes.includes(requestData.sceneName)) return bad('no such scene');
+        this.program = requestData.sceneName;
+        return ok();
+      case 'SetCurrentPreviewScene':
+        if (!this.scenes.includes(requestData.sceneName)) return bad('no such scene');
+        this.preview = requestData.sceneName;
+        return ok();
+      case 'TriggerStudioModeTransition': {
+        const p = this.program;
+        this.program = this.preview;
+        this.preview = p;
+        return ok();
+      }
+      case 'CreateScene':
+        if (!this.scenes.includes(requestData.sceneName)) this.scenes.push(requestData.sceneName);
+        return ok();
+      case 'GetSceneItemId':
+        return ok({ sceneItemId: 1 });
+      case 'SetSceneItemEnabled':
+        return ok();
+      case 'GetRecordStatus':
+        return ok({ outputActive: this.record.active, outputPaused: false, outputTimecode: '00:00:00.000', outputDuration: 0, outputBytes: 0 });
+      case 'SetRecordDirectory':
+        this.record.dir = requestData.recordDirectory;
+        return ok();
+      case 'SetProfileParameter':
+        return ok();
+      case 'StartRecord':
+        this.record.active = true;
+        return ok();
+      case 'StopRecord':
+        this.record.active = false;
+        return ok();
+      case 'SplitRecordFile':
+        return ok();
+      case 'GetStreamStatus':
+        return ok({ outputActive: this.stream.active, outputReconnecting: false, outputTimecode: '00:00:00.000', outputDuration: 0, outputBytes: 0 });
+      case 'StartStream':
+        this.stream.active = true;
+        return ok();
+      case 'StopStream':
+        this.stream.active = false;
+        return ok();
+      case 'GetSourceScreenshot':
+        return ok({ imageData: 'data:image/jpeg;base64,' + Buffer.from('fake-jpeg').toString('base64') });
+      case 'GetSourceFilterList':
+        return ok({ filters: this.filters.get(requestData.sourceName) || [] });
+      case 'CreateSourceFilter': {
+        const list = this.filters.get(requestData.sourceName) || [];
+        list.push({ filterName: requestData.filterName, filterKind: requestData.filterKind, filterEnabled: true, filterSettings: requestData.filterSettings || {} });
+        this.filters.set(requestData.sourceName, list);
+        return ok();
+      }
+      case 'SetSourceFilterSettings': {
+        const list = this.filters.get(requestData.sourceName) || [];
+        const f = list.find((x) => x.filterName === requestData.filterName);
+        if (f) f.filterSettings = requestData.filterSettings;
+        return ok();
+      }
+      default:
+        return bad('unknown request type ' + requestType, 204);
+    }
+  }
+
+  async stop() {
+    this.ws?.terminate();
+    await new Promise((r) => this.wss.close(r));
+  }
+}
