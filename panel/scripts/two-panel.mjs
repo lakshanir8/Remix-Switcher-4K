@@ -10,6 +10,13 @@ const base = process.env.BASE || 'http://127.0.0.1:4173';
 const engine = process.env.ENGINE || 'http://127.0.0.1:4199/v1';
 const url = `${base}/?theme=light&engine=${encodeURIComponent(engine)}&view=control&test=1`;
 
+// A script that hangs is worse than one that fails: this one gives up after 90 s
+// with a named failure instead of waiting to be killed.
+const watchdog = setTimeout(() => {
+  console.log('FAIL  two-panel did not finish within 90 s');
+  process.exit(1);
+}, 90_000);
+
 const browser = await puppeteer.launch({
   executablePath: process.env.CHROME || '/usr/bin/google-chrome',
   headless: 'shell',
@@ -21,15 +28,20 @@ const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
 };
 
+const step = (m) => console.log(`  .. ${m}`);
 const [a, b] = await Promise.all([browser.newPage(), browser.newPage()]);
+step('two pages open');
 for (const p of [a, b]) {
+  p.setDefaultTimeout(15000);
   await p.setViewport({ width: 1280, height: 900 });
   await p.goto(url, { waitUntil: 'networkidle2' });
   await p.waitForFunction("document.querySelector('.app')?.dataset.ready === 'true'", { timeout: 15000 });
 }
 await new Promise((r) => setTimeout(r, 600));
+step('both panels ready');
 
 const sceneCount = await a.$$eval('.source.scene', (els) => els.length);
+step(`scene tiles: ${sceneCount}`);
 if (sceneCount < 2) throw new Error(`expected scenes in the switcher, found ${sceneCount}`);
 await a.evaluate(() => {
   const program = document.querySelector('.monitors .monitor:nth-child(1) .src-name')?.textContent.trim();
@@ -38,7 +50,12 @@ await a.evaluate(() => {
   target?.click();
 });
 await new Promise((r) => setTimeout(r, 400));
-await a.click('.take.auto');
+step('scene set to preview');
+// Click through the DOM rather than puppeteer's hit testing: with a live picture
+// re-rendering every two seconds the element never settles for the clickability
+// check, which is what hung this script before.
+await a.evaluate(() => document.querySelector('.take.auto')?.click());
+step('take sent');
 await new Promise((r) => setTimeout(r, 1400));
 const aProgram = await a.$eval('.monitors .monitor:nth-child(1) .src-name', (e) => e.textContent.trim());
 const bProgram = await b.$eval('.monitors .monitor:nth-child(1) .src-name', (e) => e.textContent.trim());
@@ -58,6 +75,7 @@ const bVersion = await b.evaluate(() => {
 check('a stale tap is refused and the panel resyncs', toast, `toast ${toast}, v${bVersion} after sending v${staleVersion}`);
 
 await b.screenshot({ path: '/downloads/remux-panel/two-panel-b.png', fullPage: false });
+clearTimeout(watchdog);
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed against the dev mock engine, not a real engine.`);

@@ -1,30 +1,63 @@
 import { useEffect, useRef, useState } from 'react';
 import { engine, sourceById, usePanel } from '../state/store';
 
-/** Still: one frame every two seconds. Live: one request in flight, no faster than the
- *  engine answers, with the rate it actually achieved measured from image loads. */
+/** Still: one frame every two seconds. Live: exactly one request in flight, the next
+ *  only after the last one lands, so a slow engine slows the picture rather than
+ *  stacking requests. The footer reports the rate, the last frame's time, and an
+ *  explicit waiting state once a request has been out for longer than a second, so a
+ *  slow engine can be told from a still one. */
 function useFrameTicker(mode: 'still' | 'live') {
   const [rev, setRev] = useState(0);
-  const [fps, setFps] = useState<number | null>(null);
+  const [stats, setStats] = useState<{ fps: number | null; lastMs: number | null }>({ fps: null, lastMs: null });
+  const [now, setNow] = useState(Date.now());
+  const pendingAt = useRef<number | null>(null);
   const loads = useRef<number[]>([]);
+
   useEffect(() => {
-    const period = mode === 'live' ? 140 : 2000;
-    const id = window.setInterval(() => setRev((r) => r + 1), period);
+    const id = window.setInterval(() => setNow(Date.now()), 400);
     return () => window.clearInterval(id);
-  }, [mode]);
-  const onLoad = () => {
-    const now = Date.now();
-    loads.current = [...loads.current.filter((t) => now - t < 3000), now];
-    if (loads.current.length > 2) {
-      const span = (now - loads.current[0]) / 1000;
-      setFps(loads.current.length / span);
-    }
+  }, []);
+
+  const request = () => {
+    pendingAt.current = Date.now();
+    setRev((r) => r + 1);
   };
-  return { rev, fps, onLoad };
+
+  useEffect(() => {
+    if (mode === 'still') {
+      request();
+      const id = window.setInterval(request, 2000);
+      return () => window.clearInterval(id);
+    }
+    request();
+    return () => {
+      pendingAt.current = null;
+    };
+  }, [mode]);
+
+  const onLoad = () => {
+    const t = Date.now();
+    const ms = pendingAt.current ? t - pendingAt.current : null;
+    pendingAt.current = null;
+    if (ms !== null) {
+      loads.current = [...loads.current.filter((x) => t - x < 3000), t];
+      const fps = loads.current.length > 2 ? loads.current.length / ((t - loads.current[0]) / 1000) : null;
+      setStats({ fps, lastMs: ms });
+    }
+    if (mode === 'live') window.setTimeout(request, Math.max(0, 140 - (ms ?? 0)));
+  };
+
+  const onError = () => {
+    pendingAt.current = null;
+    if (mode === 'live') window.setTimeout(request, 1000);
+  };
+
+  const waitingMs = pendingAt.current ? now - pendingAt.current : null;
+  return { rev, onLoad, onError, ...stats, waitingMs };
 }
 
 function Frame({ sceneId, sceneName, bus, ticker }: { sceneId: string | null; sceneName: string | null; bus: 'pgm' | 'pvw'; ticker: ReturnType<typeof useFrameTicker> }) {
-  const { rev, onLoad } = ticker;
+  const { rev, onLoad, onError } = ticker;
   const [failed, setFailed] = useState(false);
   const s = usePanel();
   const src = sourceById(s.state, sceneId);
@@ -55,7 +88,10 @@ function Frame({ sceneId, sceneName, bus, ticker }: { sceneId: string | null; sc
   return (
     <img
       src={engine()!.frameUrl(bus === 'pgm' ? 'program' : 'preview', 960, rev)}
-      onError={() => setFailed(true)}
+      onError={() => {
+        setFailed(true);
+        onError();
+      }}
       onLoad={onLoad}
       alt={`${bus === 'pgm' ? 'Program' : 'Preview'}: ${sceneName ?? sceneId}`}
     />
@@ -86,7 +122,11 @@ export function Monitor({ bus }: { bus: 'pgm' | 'pvw' }) {
       <div className="monitor-foot">
         <span className="src-name">{b?.sceneName ?? 'Nothing on this bus'}</span>
         <span className="fmt mono">
-          {s.frameMode === 'live' && ticker.fps ? `${ticker.fps.toFixed(1)} fps · ` : ''}
+          {s.frameMode === 'live'
+            ? ticker.waitingMs && ticker.waitingMs > 1200
+              ? `slow: ${(ticker.waitingMs / 1000).toFixed(1)} s and waiting · `
+              : `${ticker.fps ? `${ticker.fps.toFixed(1)} fps` : 'live'}${ticker.lastMs !== null ? ` · ${ticker.lastMs} ms` : ''} · `
+            : ''}
           {src?.format ?? ''}
         </span>
       </div>

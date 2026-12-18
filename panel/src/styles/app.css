@@ -189,7 +189,8 @@ h1, h2, h3, h4, p { margin: 0; }
 
 .skip {
   position: absolute; left: 8px; top: -60px; z-index: 100;
-  padding: 10px 16px; border-radius: var(--r-s);
+  min-height: 44px; display: inline-flex; align-items: center;
+  padding: 0 16px; border-radius: var(--r-s);
   background: var(--ink); color: var(--bg); font-size: var(--fs-13); font-weight: 600;
   transition: top 160ms var(--ease);
 }

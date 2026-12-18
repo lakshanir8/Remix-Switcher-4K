@@ -91,14 +91,24 @@ await new Promise((r) => setTimeout(r, 400));
 const sheetOpen = await page.$('.sheet');
 check('stop asks for confirmation before it is sent', !!sheetOpen);
 await shot('07-confirm-sheet');
+let idle = 'not sent';
 if (sheetOpen) {
   await page.evaluate(() => {
     const b = [...document.querySelectorAll('.sheet button')].find((x) => x.textContent.includes('Send to the engine'));
     b?.click();
   });
-  await new Promise((r) => setTimeout(r, 900));
+  // Wait for the engine's answer to reach the screen rather than sleeping a fixed
+  // time: a stop that takes longer than the sleep is slow, not broken.
+  try {
+    await page.waitForFunction(
+      () => document.querySelector('.output-panel .state-tag')?.textContent === 'idle',
+      { timeout: 6000 },
+    );
+    idle = 'idle';
+  } catch {
+    idle = await page.evaluate(() => document.querySelector('.output-panel .state-tag')?.textContent ?? 'missing');
+  }
 }
-const idle = await page.evaluate(() => document.querySelector('.output-panel .state-tag')?.textContent);
 check('recording stops after the confirmation', idle === 'idle', String(idle));
 
 // graphics

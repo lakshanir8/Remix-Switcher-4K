@@ -266,7 +266,7 @@ export function ShowPanel() {
               Still, 2 s
             </button>
             <button type="button" className="seg-item" aria-pressed={s.frameMode === 'live'} onClick={() => setFrameMode('live')}>
-              Live, as fast as it answers
+              Live
             </button>
           </div>
           <span className="dim" style={{ fontSize: 11 }}>

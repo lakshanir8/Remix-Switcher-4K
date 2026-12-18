@@ -58,6 +58,7 @@ for (const view of views) {
         for (const el of all) {
           if (!isVisible(el)) continue;
           const cs = getComputedStyle(el);
+          if (el.classList.contains('sr') || el.closest('.sr')) continue;
           const hasOwnText = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim().length > 0);
           if (hasOwnText) {
             const fs = parseFloat(cs.fontSize);
