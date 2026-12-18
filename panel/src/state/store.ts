@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EngineClient, type ConnStatus } from '../engine/client';
-import type { CommandOutcome, CommandParams, CommandType, JournalEntry, Snapshot } from '../engine/contract';
+import type { CommandOutcome, CommandParams, CommandType, JournalEntry, Snapshot } from '../engine/wire';
 
 export type ViewKey = 'control' | 'multiview' | 'audio' | 'graphics' | 'output' | 'show';
 export type ThemePref = 'system' | 'light' | 'dark';

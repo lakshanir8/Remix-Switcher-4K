@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { DURATION_STEPS, TRANSITION_KINDS } from '../engine/contract';
+import { DURATION_STEPS, TRANSITION_KINDS } from '../engine/wire';
 import { command, usePanel } from '../state/store';
 
 export function TransitionBar() {

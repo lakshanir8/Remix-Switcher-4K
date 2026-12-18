@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { Graphic } from '../engine/contract';
+import type { Graphic } from '../engine/wire';
 import { command, controlsLocked, usePanel } from '../state/store';
 
 function label(key: string): string {

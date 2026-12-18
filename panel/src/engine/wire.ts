@@ -1,13 +1,13 @@
 /**
- * The engine contract, as the panel sees it.
+ * The wire, not the contract.
  *
- * Types come from contract.generated.ts, generated from contract/openapi.yaml by
- * scripts/gen-contract.mjs. Nothing in the panel restates a schema by hand, so a
- * contract change cannot drift from what the panel compiles against:
- * `npm run contract` regenerates, `npm run test` fails when the file is stale.
+ * Every engine type comes from contract.generated.ts, which is generated from
+ * engine/contract/openapi.yaml by scripts/gen-contract.mjs. That generated file is
+ * the only place a schema exists; this file never restates one.
  *
- * This file adds only what the OpenAPI document does not describe as a schema: the
- * shape of a message on the panel socket, and the presentation constants the UI needs.
+ * What lives here is only what the OpenAPI document does not describe as a schema:
+ * the shape of a message on the panel socket, two type aliases that point into the
+ * generated types, and the presentation constants the UI needs.
  */
 export * from './contract.generated';
 

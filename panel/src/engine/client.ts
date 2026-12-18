@@ -1,4 +1,4 @@
-import type { ApiError, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot } from './contract';
+import type { ApiError, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot } from './wire';
 
 export type ConnStatus = 'connecting' | 'live' | 'stale' | 'reconnecting' | 'offline';
 

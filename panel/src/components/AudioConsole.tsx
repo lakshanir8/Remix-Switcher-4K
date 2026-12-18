@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AudioChannel } from '../engine/contract';
+import type { AudioChannel } from '../engine/wire';
 import { command, controlsLocked, sourceById, usePanel } from '../state/store';
 import { fmtDb } from '../state/format';
 import { Meter } from './ui';
