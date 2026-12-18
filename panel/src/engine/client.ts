@@ -1,6 +1,6 @@
 import type { ApiError, Capabilities, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot, TransitionPreset } from './wire';
 
-export type ConnStatus = 'connecting' | 'live' | 'stale' | 'reconnecting' | 'offline';
+export type ConnStatus = 'connecting' | 'live' | 'stale' | 'reconnecting' | 'offline' | 'unauthorized';
 
 export interface Handlers {
   onHello: (engineVersion: string) => void;
@@ -112,6 +112,7 @@ export class EngineClient {
   }
 
   private watch(): void {
+    if (this.status === 'unauthorized') return;
     const age = Date.now() - this.lastMessageAt;
     if (this.status === 'live' && age > STALE_AFTER_MS) {
       this.setStatus('stale', `No message from the engine for ${Math.round(age / 1000)}s`);
@@ -162,7 +163,15 @@ export class EngineClient {
     ws.onerror = () => {
       /* onclose follows; the reconnect path handles both */
     };
-    ws.onclose = () => this.reconnect('Panel channel closed');
+    ws.onclose = (ev) => {
+      // 1008 is the engine's policy close: a missing or wrong bearer token. Retrying
+      // with the same token would only loop, so the panel stops and asks for one.
+      if (ev.code === 1008) {
+        this.setStatus('unauthorized', 'The engine refused the token');
+        return;
+      }
+      this.reconnect('Panel channel closed');
+    };
   }
 
   private handle(msg: ServerMessage): void {

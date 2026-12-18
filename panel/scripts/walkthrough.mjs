@@ -6,7 +6,7 @@
  *
  * node scripts/walkthrough.mjs
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import puppeteer from 'puppeteer-core';
 
 const base = process.env.BASE || 'http://127.0.0.1:4173';
@@ -154,6 +154,38 @@ await new Promise((r) => setTimeout(r, 2200));
 const isoRows = await page.$$eval('.iso-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
 check('ISO readout shows a size and state per source', isoRows.length > 0 && /MB|KB|B/.test(isoRows[0]) && /writing|starting/.test(isoRows[0]), isoRows[0] ?? 'no rows');
 await shot('10-iso-readout');
+
+// the label in the built output is the version in package.json, not a leftover
+const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
+await page.click('.nav-pill:nth-child(1)');
+await new Promise((r) => setTimeout(r, 400));
+const headerVersion = await page.$eval('.brand-sub', (e) => e.textContent.trim());
+const footerVersion = await page.$eval('.statusbar b', (e) => e.textContent.trim());
+check(
+  'the version on screen is the version in package.json',
+  headerVersion === `Panel V${pkg.version}` && footerVersion === `Panel V${pkg.version}`,
+  `${headerVersion} / ${footerVersion} vs V${pkg.version}`,
+);
+
+// keyboard: the skip link is the first stop, and Enter on CUT takes without a mouse
+const firstStop = await page.evaluate(() => {
+  const el = document.querySelector('a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])');
+  return el ? String(el.className) : '';
+});
+await page.focus('.skip');
+await page.keyboard.press('Enter');
+await new Promise((r) => setTimeout(r, 300));
+const skipLanded = await page.evaluate(() => document.activeElement?.id ?? '');
+// put a different scene on preview first, so a cut has something to cut to
+await page.evaluate(() => document.querySelectorAll('.source.scene')[0]?.click());
+await new Promise((r) => setTimeout(r, 500));
+await page.focus('.take.cut');
+const beforeKey = await page.$eval('.monitors .monitor:nth-child(1) .src-name', (e) => e.textContent.trim());
+await page.keyboard.press('Enter');
+await new Promise((r) => setTimeout(r, 900));
+const afterKey = await page.$eval('.monitors .monitor:nth-child(1) .src-name', (e) => e.textContent.trim());
+check('the skip link is the first focusable element and moves focus to the surface', firstStop.includes('skip') && skipLanded === 'main', `${firstStop} -> #${skipLanded}`);
+check('CUT works from the keyboard alone', beforeKey !== afterKey, `${beforeKey} -> ${afterKey}`);
 
 // disconnect handling: drop the engine link through the test hook and confirm the
 // panel locks itself instead of showing stale state as if it were live

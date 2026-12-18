@@ -4,12 +4,23 @@ import { TopBar } from './components/TopBar';
 import { StatusStrip } from './components/StatusStrip';
 import { Sheet, ToastNote } from './components/ui';
 import { AudioView, ControlView, GraphicsView, MultiviewView, OutputView, ShowView } from './components/views';
-import { applyTheme, command, controlsLocked, startEngine, store, usePanel } from './state/store';
+import { applyTheme, command, controlsLocked, setView, startEngine, store, usePanel } from './state/store';
 
 function LockBanner() {
   const s = usePanel();
   if (s.conn.status === 'live') return null;
   const stale = s.conn.status === 'stale';
+  if (s.conn.status === 'unauthorized') {
+    return (
+      <div className="banner" role="alert">
+        <AlertTriangle size={16} aria-hidden="true" />
+        <span>The engine refused the token, so the panel stopped retrying. Controls are locked.</span>
+        <button type="button" className="btn" style={{ marginLeft: 'auto' }} onClick={() => setView('show')}>
+          Enter token
+        </button>
+      </div>
+    );
+  }
   return (
     <div className={`banner ${stale ? 'stale' : ''}`} role="status">
       <AlertTriangle size={16} aria-hidden="true" />
@@ -62,8 +73,14 @@ export default function App() {
 
   return (
     <div className="app" data-ready={s.state ? 'true' : 'false'} data-view={s.view}>
+      <a className="skip" href="#main">
+        Skip to the surface
+      </a>
       <TopBar />
-      <main className="main">
+      <p className="sr" role="status" aria-live="polite">
+        {s.state?.program.sceneName ? `Program: ${s.state.program.sceneName}` : ''}
+      </p>
+      <main className="main" id="main" tabIndex={-1}>
         <LockBanner />
         {s.view === 'control' ? <ControlView /> : null}
         {s.view === 'multiview' ? <MultiviewView /> : null}

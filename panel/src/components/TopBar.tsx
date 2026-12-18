@@ -67,7 +67,17 @@ export function TopBar() {
         >
           {live ? <Wifi size={13} aria-hidden="true" /> : <WifiOff size={13} aria-hidden="true" />}
           <span className="dot" aria-hidden="true" />
-          {live ? (degraded ? 'Engine degraded' : 'Engine ok') : stale ? 'Engine stale' : status === 'connecting' ? 'Connecting' : 'Engine offline'}
+          {live
+            ? degraded
+              ? 'Engine degraded'
+              : 'Engine ok'
+            : status === 'unauthorized'
+              ? 'Token required'
+              : stale
+                ? 'Engine stale'
+                : status === 'connecting'
+                  ? 'Connecting'
+                  : 'Engine offline'}
         </span>
         {degraded ? (
           <span className="chip is-stale" title={(health?.reasons ?? []).join(', ')}>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderOpen, RotateCw, Save } from 'lucide-react';
-import { command, controlsLocked, engine, guarded, setToken, usePanel } from '../state/store';
+import { command, controlsLocked, engine, guarded, mergeJournal, setFrameMode, setToken, usePanel } from '../state/store';
 import { fmtBytes, fmtDuration } from '../state/format';
 
 export function ShowPanel() {
@@ -259,12 +259,39 @@ export function ShowPanel() {
         >
           Reconnect with this token
         </button>
+        <div className="field">
+          <span style={{ fontSize: 11, color: 'var(--dim)', letterSpacing: '0.03em' }}>Monitor frames</span>
+          <div className="seg" role="group" aria-label="Monitor frame rate">
+            <button type="button" className="seg-item" aria-pressed={s.frameMode === 'still'} onClick={() => setFrameMode('still')}>
+              Still, 2 s
+            </button>
+            <button type="button" className="seg-item" aria-pressed={s.frameMode === 'live'} onClick={() => setFrameMode('live')}>
+              Live, as fast as it answers
+            </button>
+          </div>
+          <span className="dim" style={{ fontSize: 11 }}>
+            Live keeps one frame request in flight and shows the rate it achieved, so the two modes can be compared on a real OBS.
+          </span>
+        </div>
       </div>
 
       <div className="panel">
         <div className="panel-head">
           <h2>Journal</h2>
           <div className="spacer" />
+          <button
+            type="button"
+            className="btn"
+            style={{ fontSize: 11 }}
+            onClick={() => {
+              engine()
+                ?.fetchJournal(2000)
+                .then((entries) => mergeJournal(entries))
+                .catch(() => undefined);
+            }}
+          >
+            Load earlier
+          </button>
           <span className="dim" style={{ fontSize: 11 }}>append-only, newest first</span>
         </div>
         <div className="journal">

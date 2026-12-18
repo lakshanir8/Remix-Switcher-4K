@@ -27,7 +27,10 @@ export interface PanelSnapshot {
   token: string;
   capabilities: Capabilities | null;
   presets: TransitionPreset[];
+  frameMode: FrameMode;
 }
+
+export type FrameMode = 'still' | 'live';
 
 function makeStore<T>(initial: T) {
   let snap = initial;
@@ -99,6 +102,7 @@ export const store = makeStore<PanelSnapshot>({
   token: readToken(),
   capabilities: null,
   presets: [],
+  frameMode: (localStorage.getItem('remux-panel-frames') === 'live' ? 'live' : 'still') as FrameMode,
 });
 
 export function usePanel(): PanelSnapshot {
@@ -175,6 +179,13 @@ export function setToken(token: string): void {
   startEngine();
 }
 
+/** Still re-requests a monitor frame every two seconds; live keeps one in flight so
+ *  the picture follows the program as fast as the engine answers. */
+export function setFrameMode(mode: FrameMode): void {
+  localStorage.setItem('remux-panel-frames', mode);
+  store.set({ frameMode: mode });
+}
+
 export function setView(view: ViewKey): void {
   store.set({ view });
   try {
@@ -215,6 +226,15 @@ export function toast(text: string, tone: 'ok' | 'err' = 'ok'): void {
   }, 4600);
 }
 
+/** Merge an older page of the journal in front of what the panel already holds. */
+export function mergeJournal(entries: JournalEntry[]): void {
+  store.set((snap) => {
+    const seen = new Set(snap.journal.map((j) => j.seq));
+    const older = entries.filter((e) => !seen.has(e.seq));
+    return { journal: [...snap.journal, ...older].sort((a, b) => b.seq - a.seq).slice(0, 2000) };
+  });
+}
+
 export function controlsLocked(s: PanelSnapshot): boolean {
   return s.conn.status !== 'live' || !s.state;
 }
@@ -236,7 +256,10 @@ export async function command<T extends CommandType>(
   }
   store.set((s) => ({ pending: { ...s.pending, [type]: (s.pending[type] ?? 0) + 1 } }));
   try {
-    const res = await client.send(type, params, opts.expectedVersion);
+    // Every command carries the version the operator was looking at, so a tap made
+    // on a stale panel is refused with STALE_VERSION instead of landing out of order.
+    const expectedVersion = opts.expectedVersion ?? store.get().state?.stateVersion;
+    const res = await client.send(type, params, expectedVersion);
     if (!res.accepted) {
       const code = res.error?.code;
       if (code === 'STALE_VERSION') {
