@@ -68,6 +68,7 @@ test('real MediaMTX: ingest, path ready, segmented recording that plays back', {
       if (await client.pathReady('program')) { ready = true; break; }
     }
     assert.ok(ready, 'the program path should report ready: ' + ffLog.slice(-300));
+    console.log('ingest: path "program" ready =', ready, 'via http://127.0.0.1:19971/v3/paths/list');
 
     await sleep(3500);
     const rec = await client.recordings('program');
@@ -92,6 +93,7 @@ test('real MediaMTX: ingest, path ready, segmented recording that plays back', {
     probe.stdout.on('data', (d) => { out += String(d); });
     await new Promise((r) => probe.on('exit', r));
     assert.ok(Number(out.trim()) > 0, 'the recorded segment must decode with a real duration, got: ' + out);
+    console.log('record: segment', files[0].split('/').pop(), 'decodes to', out.trim(), 'seconds');
   } finally {
     mtx.kill('SIGTERM');
     await sleep(300);
