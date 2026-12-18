@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remux UltraHD Engine API
-  version: 1.5.0
+  version: 1.6.0
   summary: Control and telemetry contract between the Remux engine and any panel.
   description: |
     The engine is the only writer. It owns the show state, supervises OBS Studio,
@@ -283,6 +283,23 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Capabilities' }
+  /tally:
+    get:
+      tags: [state]
+      summary: Network tally, valid or explicitly invalid
+      description: |
+        Which sources are on program and preview, read from OBS scene membership. This is
+        show state served to phones, lights and anything else on the LAN. When the engine
+        cannot read scene membership it does not serve the last look: `valid` goes false,
+        `sources` empties and `reason` says why, so a lamp goes dark rather than lying.
+        The same object is pushed on WS /v1/tally, which sends the current tally to a new
+        consumer immediately.
+      responses:
+        '200':
+          description: Current tally.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tally' }
   /transitions:
     get:
       tags: [state]
@@ -387,7 +404,7 @@ components:
           additionalProperties: true
     Snapshot:
       type: object
-      required: [stateVersion, engine, session, program, preview, transition, sources, audio, graphics, players, recording, streaming, processes, health]
+      required: [stateVersion, engine, session, program, preview, transition, sources, audio, graphics, players, tally, recording, streaming, processes, health]
       properties:
         stateVersion: { type: integer }
         engine:
@@ -429,12 +446,55 @@ components:
         players:
           type: array
           items: { $ref: '#/components/schemas/Player' }
+        tally: { $ref: '#/components/schemas/Tally' }
         recording: { $ref: '#/components/schemas/Recording' }
         streaming: { $ref: '#/components/schemas/Streaming' }
         processes:
           type: array
           items: { $ref: '#/components/schemas/Process' }
         health: { $ref: '#/components/schemas/Health' }
+    Tally:
+      type: object
+      required: [valid, sources]
+      properties:
+        valid:
+          type: boolean
+          description: False when the engine could not compute tally. Consumers must show no tally rather than the previous one.
+        reason:
+          type: string
+          nullable: true
+          description: Why the tally is invalid. Null when valid.
+        sources:
+          type: array
+          description: Empty when invalid, so a stale lamp is never left standing.
+          items:
+            type: object
+            required: [id, name, program, preview]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              program: { type: boolean }
+              preview: { type: boolean }
+        programScene: { type: string, nullable: true }
+        previewScene: { type: string, nullable: true }
+        updatedAt: { type: string, format: date-time, nullable: true }
+    Gate:
+      type: object
+      required: [id, label, state]
+      description: |
+        One hardware-tier capability, decided by what the engine can detect. `yes` means
+        detected and working, `no` means detected absent or failing, and `unknown` means the
+        engine cannot decide it from inside the process, with `howToCheck` naming the test
+        that settles it on the bench machine. A gate is never `no` merely because the plan
+        did not need it.
+      properties:
+        id: { type: string }
+        label: { type: string }
+        state:
+          type: string
+          enum: [yes, no, unknown]
+        evidence: { type: string, description: What the engine saw, in its own words. }
+        howToCheck: { type: string, nullable: true, description: The bench check that settles an unknown. }
     Player:
       type: object
       required: [id, sourceName, state]
@@ -899,6 +959,12 @@ x-remux-decisions:
 x-remux-changelog:
   description: Contract changes, newest first. A panel built against a newer contract fails loudly, by design.
   entries:
+    - version: 1.6.0
+      changes:
+        - Added the GET /tally path and the Tally schema, and tally to the Snapshot. Invalid tally is explicit: valid false, sources empty, a reason. The same object is pushed on WS /v1/tally.
+        - Added the Gate schema and a gates array on GET /capabilities. A gate is yes, no or unknown, with the evidence the engine saw and, for unknown, the bench check that settles it.
+        - Gates are detection-driven: an input count is `no` only when OBS was read and the count fell short, and `unknown` when OBS is not connected. Genlock and 16-channel embedded audio appear as `no` with the reason they cannot be delivered, matching decisions D9.
+        - Added config.casparcg.enabled, default false, which is what makes the fill-and-key gate decidable as `no` rather than permanently unknown.
     - version: 1.5.0
       changes:
         - Added the Player schema and the players array to the Snapshot, which the four playback commands act on.

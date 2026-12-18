@@ -50,5 +50,35 @@ the engine is not ready to ship, whatever the local suite says.
 - [ ] Fill the disk to the threshold: ISO stops first, then program, both journalled, and the panel shows the warning.
 - [ ] Pull the PC power: on restart the engine resumes the same session id, marks the last segment `recovered`, and the journal has no gap in sequence numbers.
 
+## 8. Playback and transport
+- [ ] With `players` configured (or with two media sources in OBS), `GET /v1/state` lists a player per media input, each with a `state` that follows OBS.
+- [ ] `playback.load` with a real MP4/MKV path plays it from the top; a path that does not exist is refused with INVALID_PARAMS and OBS is not touched.
+- [ ] `playback.pause` freezes on the current frame, `playback.play` resumes, `playback.restart` goes back to zero. `positionMs` moves while playing.
+- [ ] A clip that ends reports `ended`, not `playing`.
+
+## 9. Reliability on the real machine
+- [ ] Kill OBS mid-recording, restart it, restart the engine: the open session resumes, the segment on disk is marked `recovered` or `remuxed`, and `recording.recovered` is in the journal with the segment count.
+- [ ] Kill the stream path (unplug the network, or stop MediaMTX): `stream.dropped` is journalled per attempt with growing backoff, then `stream.gaveup` after six, and `streaming.active` goes false. The panel must not keep showing live.
+- [ ] Restore the path: `stream.restored` is journalled and destinations return to `live`.
+
+## 10. Network tally
+- [ ] `GET /v1/tally` reports program and preview per source, read from OBS scene membership, not from the last command sent.
+- [ ] Change the program scene in OBS directly (not through the engine): tally follows within about a second.
+- [ ] A tally consumer on `WS /v1/tally` receives the current tally on connect.
+- [ ] Kill OBS while a phone is showing tally: the phone receives `valid: false` with a reason and must show no tally. It must never hold the last lamp.
+- [ ] Bring OBS back: `tally.restored` is journalled and the lamps come back.
+
+## 11. Hardware tier gates (M3)
+Each gate is read from `GET /v1/capabilities` -> `gates`. A gate the engine cannot decide reads `unknown` with a `howToCheck`; that is expected, not a failure. What each must show on this machine:
+- [ ] `inputs.sdi8` reads `yes` with eight DeckLink inputs listed by name. With fewer cards it reads `no` and names what it found.
+- [ ] `inputs.hdmi4k` stays `unknown` from software: OBS does not report per-source resolution over obs-websocket. Record the resolution the source properties show (expect 2160p25) in the sign-off.
+- [ ] `outputs.sdiKeyFill` reads `yes` only with `config.casparcg.enabled` true and CasparCG answering on 5250, and the CasparCG console shows a DeckLink consumer on the card with fill and key. Without CasparCG it reads `no`, and every graphics command must still work through OBS browser sources.
+- [ ] `outputs.sdiDirectFromObs` must stay `no`: OBS 33 has no DeckLink output. If a future OBS exposes one, this gate and the contract change together.
+- [ ] `audio.xlr4` stays `unknown` from software. Record what Windows and OBS show for the interface's four channels in the sign-off.
+- [ ] `timing.genlock` and `audio.embedded16` must stay `no`: they are off the feature list (decisions D8, D9), and nothing may claim them.
+- [ ] `power.bypass` stays `unknown`. Bench check: pull mains during a show; the program feed passes with the machine off.
+- [ ] `tally.network` reads `yes` only while tally is valid, and `unknown` before the first tally has computed.
+- [ ] 8-hour soak: record continuously for eight hours with four inputs and one stream. No dropped segment, no unrecovered gap in the journal, RSS growth under 15 percent, and the disk guard never trips on a drive with the specified headroom.
+
 ## What to send back
 For any failed line: the journal file (`GET /v1/journal/export`), the OBS log from Help > Log Files, and the machine's GPU and CPU.

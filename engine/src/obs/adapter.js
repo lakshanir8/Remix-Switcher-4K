@@ -77,6 +77,7 @@ export class ObsAdapter {
         s.transition.kind = transition.transitionName;
         s.transition.durationMs = transition.transitionDuration ?? s.transition.durationMs;
       }
+      s.studio = { enabled: Boolean(studio.studioModeEnabled) };
       s.recording.active = Boolean(rec.outputActive);
       s.streaming.active = Boolean(str.outputActive);
     });

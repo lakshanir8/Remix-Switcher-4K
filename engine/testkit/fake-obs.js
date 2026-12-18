@@ -27,6 +27,8 @@ export class FakeObs {
     this.transition = { transitionName: 'Fade', transitionDuration: 300 };
     this.filters = new Map();
     this.offline = new Set();
+    this.sceneItems = new Map([['CAM 1', ['CAM 1']], ['CAM 2', ['CAM 2']], ['WIDE', ['WIDE', 'CAM 1']]]);
+    this.failSceneItems = false;
     this.media = new Map(media ? [
       ['CLIP 1', { state: 'stopped', cursor: 0, duration: 120000, file: null }],
       ['CLIP 2', { state: 'stopped', cursor: 0, duration: 45000, file: null }],
@@ -177,6 +179,12 @@ export class FakeObs {
         const input = this.inputs.find((i) => i.inputName === requestData.inputName);
         if (!input) return bad('no input ' + requestData.inputName);
         return ok();
+      }
+      case 'GetSceneItemList': {
+        if (this.failSceneItems) return bad('scene items unavailable');
+        const names = this.sceneItems.get(requestData.sceneName);
+        if (!names) return bad('no scene ' + requestData.sceneName);
+        return ok({ sceneName: requestData.sceneName, sceneItems: names.map((n, i) => ({ sourceName: n, sceneItemId: i + 1, sceneItemEnabled: true })) });
       }
       case 'GetRecordStatus':
         return ok({ outputActive: this.record.active, outputPaused: false, outputTimecode: '00:00:00.000', outputDuration: 0, outputBytes: 0 });

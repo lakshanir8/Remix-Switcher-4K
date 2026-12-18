@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import nodePath from 'node:path';
 import { CommandError } from '../commands.js';
+import { buildGates } from '../gates.js';
 import { availablePresets } from '../transitions.js';
 
 const send = (res, status, body, headers = {}) => {
@@ -46,7 +47,7 @@ const matchFrame = (p) => {
 };
 
 export function createServer(ctx) {
-  const { state, journal, runner, session, supervisor, adapter, config, engineInfo, graphicsPort = null, mediamtxAvailable = false } = ctx;
+  const { state, journal, runner, session, supervisor, adapter, config, engineInfo, tally = null, graphicsPort = null, mediamtxAvailable = false } = ctx;
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -112,6 +113,7 @@ export function createServer(ctx) {
           graphics: { port: gPort, pageTemplate: 'http://127.0.0.1:' + gPort + '/cg/{key}' },
           recording: { segments: true, iso: Boolean(adapter.capabilities.isoFilter) },
           destinations: { mediamtxForward: Boolean(mediamtxAvailable) },
+          gates: (await buildGates({ adapter, state, config, tally, mediamtxAvailable })).gates,
         });
       }
       const bus = matchFrame(path);
@@ -121,6 +123,7 @@ export function createServer(ctx) {
         const width = Math.min(1920, Number(url.searchParams.get('width') || 640));
         return send(res, 200, await adapter.screenshot(sceneName, width), { 'content-type': 'image/jpeg' });
       }
+      if (req.method === 'GET' && path === '/v1/tally') return send(res, 200, state.state.tally);
       if (req.method === 'GET' && path === '/v1/shows') {
         const dir = nodePath.join(config.dataDir, 'shows');
         const items = fs.existsSync(dir)

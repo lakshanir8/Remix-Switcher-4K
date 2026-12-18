@@ -13,9 +13,10 @@ import { CommandRunner } from './commands.js';
 import { ShowStore } from './show.js';
 import { GraphicsServer } from './graphics/server.js';
 import { GraphicsManager } from './graphics/manager.js';
+import { TallyManager } from './tally.js';
 import { StreamingManager } from './streaming.js';
 import { createServer } from './api/http.js';
-import { attachWebSocket } from './api/ws.js';
+import { attachSockets } from './api/ws.js';
 import { ensureDir, log, nowIso } from './util.js';
 
 const VERSION = '0.2.0';
@@ -95,10 +96,11 @@ export async function createEngine(overrides = {}) {
   const show = new ShowStore({ dir: path.join(config.dataDir, 'shows'), adapter, state, journal, graphicsUrl: (k) => graphicsServer.url(k) });
   const recorder = new Recorder({ adapter, state, journal, config, log });
   const streaming = new StreamingManager({ adapter, mediamtx, state, journal, config });
+  const tally = new TallyManager({ adapter, state, journal, log });
   const runner = new CommandRunner({ journal, state, session, adapter, recorder, supervisor, config, show, graphics, streaming });
   const engineInfo = () => ({ version: VERSION, startedAt, host: os.hostname(), boundAddress: config.bind + ':' + config.port, journalPath: journal.file });
-  const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo, graphicsPort: () => graphicsServer.port, mediamtxAvailable: Boolean(config.mediamtx.exe) });
-  const wss = attachWebSocket(server, { state, journal, runner, engineInfo, config });
+  const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo, tally, graphicsPort: () => graphicsServer.port, mediamtxAvailable: Boolean(config.mediamtx.exe) });
+  const { events: wss, tally: tallyWss } = attachSockets(server, { state, journal, runner, engineInfo, config, tally });
   let checkpointTimer = null;
   let liveTimer = null;
 
@@ -117,6 +119,7 @@ export async function createEngine(overrides = {}) {
       const recDir = state.state.recording.sessionDir || path.join(resumed.dir, 'recordings');
       await recorder.recoverSession(recDir).catch((e) => log('warn', 'recording recovery failed', { error: e.message }));
     }
+    if (obs.connected) tally.start();
     liveTimer = setInterval(() => {
       if (!obs.connected) return;
       adapter.refresh().catch((e) => log('warn', 'live refresh failed', { error: e.message }));
@@ -137,12 +140,13 @@ export async function createEngine(overrides = {}) {
       server.listen(config.port, config.bind, resolve);
     });
     journal.append({ type: 'state', detail: { event: 'engine.listening', address: config.bind + ':' + config.port } });
-    return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, show, graphics, graphicsServer };
+    return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, tallyWss, show, graphics, graphicsServer, tally };
   }
 
   async function stop() {
     if (checkpointTimer) clearInterval(checkpointTimer);
     if (liveTimer) clearInterval(liveTimer);
+    tally.stop();
     if (state.state.recording.active) {
       await recorder.stop({ reason: 'engine-stop' }).catch(() => {});
     }
@@ -154,12 +158,13 @@ export async function createEngine(overrides = {}) {
     journal.append({ type: 'state', detail: { event: 'engine.stop' } });
     if (state.state.streaming.active) await streaming.stop().catch(() => {});
     wss.close();
+    tallyWss.close();
     await graphicsServer.stop().catch(() => {});
     await new Promise((r) => server.close(r));
     await supervisor.stopAll();
   }
 
-  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, start, stop, obs, mediamtx, show, graphics, graphicsServer, streaming };
+  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, tallyWss, start, stop, obs, mediamtx, show, graphics, graphicsServer, streaming, tally };
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

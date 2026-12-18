@@ -26,7 +26,7 @@ const DEFAULTS = {
     autostart: false,
     programPath: 'program',
   },
-  casparcg: { host: '127.0.0.1', port: 5250, exe: null, autostart: false },
+  casparcg: { enabled: false, host: '127.0.0.1', port: 5250, exe: null, autostart: false },
   recording: { segmentSeconds: 600, minFreeBytes: 20 * 1024 ** 3, warnFreeBytes: 50 * 1024 ** 3 },
   journal: { checkpointIntervalMs: 30000 },
   destinations: [],

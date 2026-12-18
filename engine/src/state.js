@@ -42,11 +42,13 @@ export function emptyState(engine) {
     program: { sceneId: null, sceneName: null, since: null },
     preview: { sceneId: null, sceneName: null, since: null },
     scenes: [],
+    studio: { enabled: false },
     transition: { kind: 'fade', durationMs: 300, inProgress: false, tbar: 0, fadeToBlack: false },
     sources: [],
     audio: { masterDb: 0, tracks: [] },
     graphics: [],
     players: [],
+    tally: { valid: false, reason: 'not started', sources: [], updatedAt: null, programScene: null, previewScene: null },
     recording: {
       active: false,
       sessionDir: null,
