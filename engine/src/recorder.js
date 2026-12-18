@@ -51,14 +51,14 @@ export class Recorder {
       this.state.mutate((s) => {
         s.recording.lastError = err.message;
         if (!s.recording.iso.find((i) => i.sourceId === src.id)) {
-          s.recording.iso.push({ sourceId: src.id, active: false, path: file, bytes: null, state: 'failed', error: err.message });
+          s.recording.iso.push({ sourceId: src.id, active: false, path: file, bytes: null, state: 'failed', error: err.message, startedAt: new Date().toISOString(), lastGrewAt: null });
         }
       });
       throw err;
     }
     this.state.mutate((s) => {
       const row = s.recording.iso.find((i) => i.sourceId === src.id);
-      const next = { sourceId: src.id, active: true, path: file, bytes: null, state: 'starting', error: null, startedAt: new Date().toISOString() };
+      const next = { sourceId: src.id, active: true, path: file, bytes: null, state: 'starting', error: null, startedAt: new Date().toISOString(), lastGrewAt: null };
       if (row) Object.assign(row, next);
       else s.recording.iso.push(next);
     });
@@ -101,6 +101,35 @@ export class Recorder {
         }
       }
     });
+  }
+
+  /** After a crash or a restart: adopt what is on disk, mark it recovered, remux what is playable. */
+  async recoverSession(sessionDir) {
+    if (!sessionDir || !fs.existsSync(sessionDir)) return { recovered: 0 };
+    const files = fs.readdirSync(sessionDir).filter((f) => VIDEO_EXT.test(f) && f.endsWith('.mkv')).sort();
+    let recovered = 0;
+    for (const f of files) {
+      const full = path.join(sessionDir, f);
+      const mp4 = full.replace(/\.mkv$/i, '.mp4');
+      const st = fs.statSync(full);
+      const entry = { index: recovered, path: full, startedAt: st.birthtime.toISOString(), endedAt: st.mtime.toISOString(), bytes: st.size, state: 'recovered' };
+      this.known.set(f, entry);
+      if (!fs.existsSync(mp4)) {
+        await this.remux(full).catch(() => {});
+      } else {
+        entry.state = 'remuxed';
+        entry.remuxedPath = mp4;
+      }
+      recovered += 1;
+    }
+    if (recovered) {
+      this.state.mutate((s) => {
+        s.recording.segments = [...s.recording.segments, ...[...this.known.values()].filter((x) => x.state === 'recovered' || x.state === 'remuxed')];
+        s.recording.sessionDir = sessionDir;
+      });
+      this.journal.append({ type: 'recovery', detail: { event: 'recording.recovered', sessionDir, segments: recovered } });
+    }
+    return { recovered };
   }
 
   startTracking() {
