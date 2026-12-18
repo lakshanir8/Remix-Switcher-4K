@@ -87,7 +87,7 @@ export class StreamingManager {
     });
   }
 
-  /** A dropped stream is retried, journalled, and never silently left down. */
+  /** NOT WIRED: see docs/pending.md. A dropped stream is retried, journalled, and never silently left down. */
   async reconcile() {
     if (!this.state.state.streaming.active) return { active: false };
     let live = false;
