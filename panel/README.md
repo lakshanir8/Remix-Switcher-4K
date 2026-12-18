@@ -54,14 +54,15 @@ reading the contract.
 | Area | Bound to | Controls |
 | --- | --- | --- |
 | Connection | `hello`, `snapshot`, `delta`, `ping` | engine chip (ok / degraded / stale / offline), lock banner, controls disabled when not live |
-| Sources | `sources[]` with `online`, `lastFrameAt`, `framesPerSecond`, `format`, `isoRecording` | tap a tile to set preview, visibility toggle, ISO toggle, measured dropout shown with its duration |
-| Buses | `program`, `preview` | PGM / PVW monitors with tally, scene name from the engine |
-| Transition | `transition.kind`, `durationMs`, `inProgress`, `tbar`, `fadeToBlack` | CUT, TAKE, kind, duration, T-bar, fade to black |
+| Scenes | `scenes[]` with `id`, `name`, `index` | tap a scene to set preview; scene ids and source ids are different namespaces |
+| Sources | `sources[]` with `online`, `lastFrameAt`, `framesPerSecond`, `format`, `isoRecording` | visibility toggle, ISO toggle, measured dropout shown with its duration |
+| Buses | `program`, `preview`, `GET /frames/{bus}` | PGM / PVW monitors show the engine's own frame for that bus |
+| Transition | `transition.kind`, `durationMs`, `inProgress`, `tbar`, `fadeToBlack` | CUT (one call, `transition.cut`), TAKE, kind, duration, T-bar, fade to black |
 | Multiview | `sources[]` | every input with live tally |
-| Audio | `audio.tracks[]` with `volumeDb`, `muted`, `afv`, `delayMs`, `peakDb` | fader, mute, AFV, lip-sync delay, peak meter, master level (read only: the contract has no master control) |
+| Audio | `audio.tracks[]` with `volumeDb`, `muted`, `afv`, `delayMs`, `peakDb`, and `audio.masterDb` | fader, mute, AFV, lip-sync delay, peak meter, master fader (`audio.setMaster`, a documented fan-out) |
 | Graphics | `graphics[]` with `key`, `state`, `data` | fire, clear, edit the data the engine echoes back, ticker text and on/off |
 | Output | `recording`, `streaming` | start / stop / split, segments, ISO paths, disk free and estimated minutes, every destination with state, bitrate and uptime |
-| Show | `session`, show file, `processes[]`, `health` | open / close session, save / load show by path, restart a supervised process, health reasons, journal |
+| Show | `session`, `GET /shows`, `processes[]`, `health` | open / close session, pick a show from the engine's list, save by path, restart a supervised process, health reasons, journal, bearer token |
 
 Nothing on the surface is a local guess. A command is marked pending until the
 engine's `commandResult` arrives, and every value on screen comes from the

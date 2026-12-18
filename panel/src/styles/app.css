@@ -305,6 +305,11 @@ h1, h2, h3, h4, p { margin: 0; }
 .source[aria-pressed='true'] .name { font-weight: 700; }
 .source:disabled { opacity: 0.55; }
 
+.scene-thumb { display: flex; align-items: center; justify-content: center; background: var(--raised); }
+.scene-index { font-size: var(--fs-20); font-weight: 700; color: var(--dim); letter-spacing: -0.02em; }
+.scene.is-program .scene-index { color: var(--pgm); }
+.scene.is-preview .scene-index { color: var(--pvw); }
+
 /* ---------- transition bar ---------- */
 .transition-bar {
   display: grid; gap: var(--s2); grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

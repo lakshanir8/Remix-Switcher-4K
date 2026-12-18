@@ -1,6 +1,7 @@
 import { engine, sourceById, usePanel } from '../state/store';
 import { Monitors } from './Monitors';
-import { SourceGrid, SourcesDetail } from './Sources';
+import { SourcesDetail } from './Sources';
+import { SceneGrid } from './Scenes';
 import { TransitionBar } from './TransitionBar';
 import { AudioConsole } from './AudioConsole';
 import { GraphicsPanel } from './GraphicsPanel';
@@ -90,11 +91,11 @@ export function ControlView() {
       <div className="area-sources">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Panel
-            title="Sources"
+            title="Scenes"
             className="sources-panel"
             actions={<span className="dim" style={{ fontSize: 11 }}>Tap sets preview</span>}
           >
-            <SourceGrid />
+            <SceneGrid />
           </Panel>
           <Panel title="Audio" className="audio-panel">
             <AudioConsole compact />

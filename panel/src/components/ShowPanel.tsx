@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FolderOpen, RotateCw, Save } from 'lucide-react';
-import { command, controlsLocked, engine, guarded, usePanel } from '../state/store';
+import { command, controlsLocked, engine, guarded, setToken, usePanel } from '../state/store';
 import { fmtBytes, fmtDuration } from '../state/format';
 
 export function ShowPanel() {
@@ -10,6 +10,23 @@ export function ShowPanel() {
   const locked = controlsLocked(s);
   const [title, setTitle] = useState('');
   const [showPath, setShowPath] = useState(session?.showFile ?? '');
+  const [shows, setShows] = useState<{ name: string; path: string; modifiedAt: string; bytes: number }[]>([]);
+  const [showsError, setShowsError] = useState<string | null>(null);
+  const [tokenDraft, setTokenDraft] = useState(s.token);
+
+  const loadShows = () => {
+    engine()
+      ?.fetchShows()
+      .then((list) => {
+        setShows(list);
+        setShowsError(null);
+      })
+      .catch((err: Error) => setShowsError(err.message));
+  };
+
+  useEffect(() => {
+    loadShows();
+  }, []);
 
   useEffect(() => {
     if (session?.showFile) setShowPath(session.showFile);
@@ -105,9 +122,34 @@ export function ShowPanel() {
             Load show
           </button>
         </div>
-        <p className="dim" style={{ fontSize: 11 }}>
-          The contract lists no show-file directory, so the panel takes a path rather than pretending to browse one.
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 11, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--dim)' }}>
+            On the engine
+          </span>
+          <span style={{ flex: 1 }} />
+          <button type="button" className="btn ghost" onClick={loadShows} style={{ fontSize: 11 }}>
+            Refresh
+          </button>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column' }}>
+          {shows.map((f) => (
+            <button
+              key={f.path}
+              type="button"
+              className="btn"
+              style={{ justifyContent: 'space-between', marginBottom: 6 }}
+              disabled={locked}
+              onClick={() => guarded(s, 'show.load', { path: f.path }, `Load "${f.name}"? Sources, scenes, transitions and graphics keys are replaced.`)}
+            >
+              <span className="lbl">{f.name}</span>
+              <span className="dim mono" style={{ fontSize: 11 }}>
+                {f.modifiedAt ? new Date(f.modifiedAt).toLocaleDateString() : '--'}
+              </span>
+            </button>
+          ))}
+          {!shows.length && !showsError ? <p className="dim" style={{ fontSize: 11 }}>The engine reports no show files.</p> : null}
+          {showsError ? <p style={{ fontSize: 11, color: 'var(--pgm)' }}>Cannot read the show list: {showsError}</p> : null}
+        </div>
       </div>
 
       <div className="out-card">
@@ -160,6 +202,37 @@ export function ShowPanel() {
             </button>
           </div>
         ))}
+      </div>
+
+      <div className="out-card">
+        <div className="out-head">
+          <h3>Connection</h3>
+        </div>
+        <dl className="kv">
+          <dt>Engine</dt>
+          <dd className="mono">{s.engineBase}</dd>
+          <dt>Panel</dt>
+          <dd className="mono">{s.actor}</dd>
+        </dl>
+        <div className="field">
+          <label htmlFor="token">Bearer token, needed when the engine is bound beyond loopback</label>
+          <input
+            id="token"
+            className="input"
+            type="password"
+            autoComplete="off"
+            placeholder="paste the engine token"
+            value={tokenDraft}
+            onChange={(e) => setTokenDraft(e.target.value)}
+          />
+        </div>
+        <button
+          type="button"
+          className="btn block"
+          onClick={() => setToken(tokenDraft.trim())}
+        >
+          Reconnect with this token
+        </button>
       </div>
 
       <div className="panel">

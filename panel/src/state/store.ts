@@ -24,6 +24,7 @@ export interface PanelSnapshot {
   toast: { id: number; text: string; tone: 'ok' | 'err' } | null;
   engineBase: string;
   actor: string;
+  token: string;
 }
 
 function makeStore<T>(initial: T) {
@@ -72,6 +73,8 @@ const initialView = ((): ViewKey => {
   return ok.includes(q as ViewKey) ? (q as ViewKey) : 'control';
 })();
 
+const readToken = (): string => readParam('token') ?? localStorage.getItem('remux-panel-token') ?? '';
+
 const actor = ((): string => {
   const stored = localStorage.getItem('remux-panel-actor');
   if (stored) return stored;
@@ -91,6 +94,7 @@ export const store = makeStore<PanelSnapshot>({
   toast: null,
   engineBase: engineBase(),
   actor,
+  token: readToken(),
 });
 
 export function usePanel(): PanelSnapshot {
@@ -145,13 +149,22 @@ export function startEngine(): void {
       store.set((snap) => ({ journal: [entry, ...snap.journal.filter((j) => j.seq !== entry.seq)].slice(0, 80) })),
     onHealth: (health) => store.set((snap) => (snap.state ? { state: { ...snap.state, health } } : {})),
     onStatus: (status, detail) => store.set({ conn: { status, detail, since: Date.now() } }),
-  });
+  }, store.get().token);
   client.start();
 }
 
 export function stopEngine(): void {
   client?.stop();
   client = null;
+}
+
+/** The engine needs a bearer token on a LAN bind; it is kept in this browser only. */
+export function setToken(token: string): void {
+  localStorage.setItem('remux-panel-token', token);
+  store.set({ token });
+  client?.setToken(token);
+  stopEngine();
+  startEngine();
 }
 
 export function setView(view: ViewKey): void {

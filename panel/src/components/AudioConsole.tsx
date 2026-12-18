@@ -29,11 +29,11 @@ function TrackRow({ track, name, compact }: { track: AudioChannel; name: string;
       <div className="audio-row" style={compact ? { gridTemplateColumns: 'minmax(0,1fr) minmax(84px,1fr) auto auto' } : undefined}>
         <div className="an">
           <b>{name}</b>
-          <span>{track.afv ? 'AFV' : 'always audible'}</span>
+          <span>{track.afv ? 'AFV' : 'always audible'}{compact ? ` · ${fmtDb(volumeDb)} dB` : ''}</span>
         </div>
         <div className="meter-wrap">
           <Meter db={track.muted ? -100 : track.peakDb ?? -100} />
-          <span className="db mono">{fmtDb(volumeDb)}</span>
+          {compact ? null : <span className="db mono">{fmtDb(volumeDb)}</span>}
         </div>
         <button
           type="button"
@@ -101,6 +101,47 @@ function TrackRow({ track, name, compact }: { track: AudioChannel; name: string;
   );
 }
 
+function MasterRow({ value, disabled, compact }: { value: number; disabled: boolean; compact: boolean }) {
+  const [val, setVal] = useState(value);
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    if (!dragging) setVal(value);
+  }, [value, dragging]);
+  const commit = () => {
+    setDragging(false);
+    if (Math.abs(val - value) > 0.01) void command('audio.setMaster', { volumeDb: val });
+  };
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, paddingTop: 10, borderTop: '1px solid var(--line)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}>
+        <span style={{ fontWeight: 600 }}>Master</span>
+        <span className="dim" style={{ fontSize: 11 }}>moves every source fader</span>
+        <span className="mono" style={{ marginLeft: 'auto' }}>{fmtDb(val)} dB</span>
+      </div>
+      {compact ? null : (
+        <input
+          className="fader"
+          type="range"
+          min={-60}
+          max={6}
+          step={0.5}
+          value={val}
+          disabled={disabled}
+          aria-label="Master level in decibels"
+          onChange={(e) => {
+            setDragging(true);
+            setVal(Number(e.target.value));
+          }}
+          onPointerUp={commit}
+          onTouchEnd={commit}
+          onKeyUp={commit}
+          onBlur={commit}
+        />
+      )}
+    </div>
+  );
+}
+
 export function AudioConsole({ compact = false }: { compact?: boolean }) {
   const s = usePanel();
   const a = s.state?.audio;
@@ -112,11 +153,7 @@ export function AudioConsole({ compact = false }: { compact?: boolean }) {
       {tracks.map((t) => (
         <TrackRow key={t.sourceId ?? ''} track={t} name={sourceById(s.state, t.sourceId)?.name ?? t.sourceId ?? ''} compact={compact} />
       ))}
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, paddingTop: 10, borderTop: '1px solid var(--line)', fontSize: 12 }}>
-        <span style={{ fontWeight: 600 }}>Master</span>
-        <span className="dim" style={{ fontSize: 11 }}>reported by the engine</span>
-        <span className="mono" style={{ marginLeft: 'auto' }}>{fmtDb(a.masterDb ?? 0)} dB</span>
-      </div>
+      <MasterRow value={a.masterDb ?? 0} disabled={controlsLocked(s)} compact={compact} />
       {!tracks.length ? <p className="dim" style={{ fontSize: 12, paddingTop: 8 }}>The engine reports no audio tracks.</p> : null}
     </div>
   );

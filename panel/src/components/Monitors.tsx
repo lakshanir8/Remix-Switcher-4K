@@ -1,8 +1,10 @@
+import { useState } from 'react';
 import { engine, sourceById, usePanel } from '../state/store';
 import { useFrameRev } from './ui';
 
 function Frame({ sceneId, sceneName, bus }: { sceneId: string | null; sceneName: string | null; bus: 'pgm' | 'pvw' }) {
   const rev = useFrameRev(2000);
+  const [failed, setFailed] = useState(false);
   const s = usePanel();
   const src = sourceById(s.state, sceneId);
   if (!sceneId) {
@@ -13,17 +15,29 @@ function Frame({ sceneId, sceneName, bus }: { sceneId: string | null; sceneName:
       </div>
     );
   }
-  if (!src || !src.online || !engine()) {
+  if (!engine()) {
     return (
       <div className="no-signal">
         <span>{sceneName ?? sceneId}</span>
-        <span style={{ fontSize: 11, letterSpacing: '0.04em' }}>
-          {src ? 'No frames from this input' : 'The engine exposes no frame for this scene'}
-        </span>
+        <span style={{ fontSize: 11, letterSpacing: '0.04em' }}>No panel link</span>
       </div>
     );
   }
-  return <img src={engine()!.snapshotUrl(src.id, 960, rev)} alt={`${bus === 'pgm' ? 'Program' : 'Preview'}: ${sceneName ?? src.name}`} />;
+  if (failed) {
+    return (
+      <div className="no-signal">
+        <span>{sceneName ?? sceneId}</span>
+        <span style={{ fontSize: 11, letterSpacing: '0.04em' }}>The engine has no frame for this bus</span>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={engine()!.frameUrl(bus === 'pgm' ? 'program' : 'preview', 960, rev)}
+      onError={() => setFailed(true)}
+      alt={`${bus === 'pgm' ? 'Program' : 'Preview'}: ${sceneName ?? sceneId}`}
+    />
+  );
 }
 
 export function Monitor({ bus }: { bus: 'pgm' | 'pvw' }) {

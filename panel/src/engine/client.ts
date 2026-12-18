@@ -40,9 +40,35 @@ export class EngineClient {
   private pending = new Map<string, Pending>();
   private lastVersion = 0;
 
-  constructor(base: string, private handlers: Handlers) {
+  private token: string;
+
+  constructor(base: string, private handlers: Handlers, token = '') {
     this.httpBase = base.replace(/\/$/, '');
-    this.wsUrl = `${this.httpBase.replace(/^http/, 'ws')}/events`;
+    this.token = token;
+    const ws = `${this.httpBase.replace(/^http/, 'ws')}/events`;
+    // The contract allows the bearer token on the socket as a query parameter,
+    // because a browser cannot set an Authorization header on a WebSocket.
+    this.wsUrl = token ? `${ws}?token=${encodeURIComponent(token)}` : ws;
+  }
+
+  private headers(extra: Record<string, string> = {}): Record<string, string> {
+    return this.token ? { ...extra, Authorization: `Bearer ${this.token}` } : extra;
+  }
+
+  setToken(token: string): void {
+    this.token = token;
+  }
+
+  /** Program or preview picture, from the contract's /frames/{bus} path. */
+  frameUrl(bus: 'program' | 'preview', width = 960, rev = 0): string {
+    return `${this.httpBase}/frames/${bus}?width=${width}&rev=${rev}`;
+  }
+
+  /** The show files the engine can load, newest first. */
+  async fetchShows(): Promise<{ name: string; path: string; modifiedAt: string; bytes: number }[]> {
+    const r = await fetch(`${this.httpBase}/shows`, { headers: this.headers({ Accept: 'application/json' }) });
+    if (!r.ok) throw new Error(`shows ${r.status}`);
+    return (await r.json()) as { name: string; path: string; modifiedAt: string; bytes: number }[];
   }
 
   /** One JPEG frame from a source, straight from the contract's snapshot path. */
@@ -167,7 +193,7 @@ export class EngineClient {
 
   /** Journal tail for the first paint; live entries arrive on the socket after that. */
   async fetchJournal(limit = 40): Promise<JournalEntry[]> {
-    const r = await fetch(`${this.httpBase}/journal?limit=${limit}`, { headers: { Accept: 'application/json' } });
+    const r = await fetch(`${this.httpBase}/journal?limit=${limit}`, { headers: this.headers({ Accept: 'application/json' }) });
     if (!r.ok) throw new Error(`journal ${r.status}`);
     return (await r.json()) as JournalEntry[];
   }
@@ -176,7 +202,7 @@ export class EngineClient {
   async restartProcess(name: string): Promise<CommandOutcome> {
     const r = await fetch(`${this.httpBase}/processes/${encodeURIComponent(name)}/restart`, {
       method: 'POST',
-      headers: { Accept: 'application/json' },
+      headers: this.headers({ Accept: 'application/json' }),
     });
     const body = (await r.json()) as CommandOutcome | { error: ApiError };
     if ('error' in body) {

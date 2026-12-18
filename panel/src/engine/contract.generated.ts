@@ -1,11 +1,11 @@
 /* eslint-disable */
 /**
  * GENERATED FILE. Do not edit by hand.
- * Source: contract/openapi.yaml, API 1.0.0
+ * Source: contract/openapi.yaml, API 1.3.0
  * Regenerate: npm run contract
  */
 
-export const CONTRACT_VERSION = '1.0.0';
+export const CONTRACT_VERSION = '1.3.0';
 export const CONTRACT_TITLE = "Remux UltraHD Engine API";
 
 export interface Command {
@@ -16,7 +16,7 @@ export interface Command {
   /** Who pressed it, for the journal. Panel supplies its own label, e.g. `panel-ipad-1`. */
   actor?: string;
   /** Command type, see `x-remux-commands` for the full list and per-type params. */
-  type: 'session.open' | 'session.close' | 'show.load' | 'show.save' | 'program.setScene' | 'preview.setScene' | 'transition.trigger' | 'transition.set' | 'transition.setDuration' | 'transition.setTbar' | 'transition.fadeToBlack' | 'source.visibility.set' | 'source.audio.setVolume' | 'source.audio.setMute' | 'source.audio.setAfv' | 'source.audio.setDelay' | 'graphics.trigger' | 'graphics.update' | 'graphics.clear' | 'graphics.ticker.set' | 'playback.load' | 'playback.play' | 'playback.pause' | 'playback.restart' | 'recording.start' | 'recording.stop' | 'recording.split' | 'recording.setIso' | 'streaming.start' | 'streaming.stop' | 'engine.reconcile';
+  type: 'session.open' | 'session.close' | 'show.load' | 'show.save' | 'program.setScene' | 'preview.setScene' | 'transition.trigger' | 'transition.cut' | 'transition.set' | 'transition.setDuration' | 'transition.setTbar' | 'transition.fadeToBlack' | 'source.visibility.set' | 'source.audio.setVolume' | 'source.audio.setMute' | 'source.audio.setAfv' | 'source.audio.setDelay' | 'audio.setMaster' | 'graphics.trigger' | 'graphics.update' | 'graphics.clear' | 'graphics.ticker.set' | 'playback.load' | 'playback.play' | 'playback.pause' | 'playback.restart' | 'recording.start' | 'recording.stop' | 'recording.split' | 'recording.setIso' | 'streaming.start' | 'streaming.stop' | 'engine.reconcile';
   /** Type-specific parameters, validated per `x-remux-commands`. */
   params?: Record<string, unknown>;
 }
@@ -45,6 +45,7 @@ export interface Snapshot {
     journalPath?: string;
   };
   session: Session;
+  scenes?: Scene[];
   program: Bus;
   preview: Bus;
   transition: {
@@ -65,6 +66,14 @@ export interface Snapshot {
   streaming: Streaming;
   processes: Process[];
   health: Health;
+}
+
+/** A switchable scene. A panel may send a scene id to program.setScene or preview.setScene. Source ids and scene ids are different namespaces: a source is what a tile shows, a scene is what a bus carries. In a one-source-per-scene show they often look identical, but they are not interchangeable.  */
+export interface Scene {
+  /** Scene id. In v1 this equals the scene name, which is what OBS uses as the key. */
+  id: string;
+  name: string;
+  index?: number;
 }
 
 export interface Bus {
@@ -223,6 +232,7 @@ export type CommandType =
   | 'program.setScene'
   | 'preview.setScene'
   | 'transition.trigger'
+  | 'transition.cut'
   | 'transition.set'
   | 'transition.setDuration'
   | 'transition.setTbar'
@@ -232,6 +242,7 @@ export type CommandType =
   | 'source.audio.setMute'
   | 'source.audio.setAfv'
   | 'source.audio.setDelay'
+  | 'audio.setMaster'
   | 'graphics.trigger'
   | 'graphics.update'
   | 'graphics.clear'
@@ -268,6 +279,7 @@ export interface CommandParams {
     sceneId: string;
   };
   'transition.trigger': Record<string, never>;
+  'transition.cut': Record<string, never>;
   'transition.set': {
     kind: string;
   };
@@ -299,6 +311,9 @@ export interface CommandParams {
   'source.audio.setDelay': {
     sourceId: string;
     delayMs: number;
+  };
+  'audio.setMaster': {
+    volumeDb: number;
   };
   'graphics.trigger': {
     key: string;

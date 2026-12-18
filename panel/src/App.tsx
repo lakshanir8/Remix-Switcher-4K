@@ -31,10 +31,7 @@ function MobileActions() {
         type="button"
         className="take cut"
         disabled={locked}
-        onClick={async () => {
-          if (s.state?.transition.kind !== 'cut') await command('transition.set', { kind: 'cut' });
-          await command('transition.trigger', {});
-        }}
+        onClick={() => void command('transition.cut', {})}
       >
         CUT
       </button>

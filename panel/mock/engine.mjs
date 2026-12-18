@@ -55,8 +55,9 @@ const state = {
     dir: 'D:/Remux/sessions/2026-12-18-rehearsal',
     showFile: null,
   },
-  program: { sceneId: 'cam-1', sceneName: 'CAM 1 · FX6', since: startedAt },
-  preview: { sceneId: 'cam-2', sceneName: 'CAM 2 · FX3', since: startedAt },
+  scenes: [],
+  program: { sceneId: 'CAM 1 · FX6', sceneName: 'CAM 1 · FX6', since: startedAt },
+  preview: { sceneId: 'CAM 2 · FX3', sceneName: 'CAM 2 · FX3', since: startedAt },
   transition: { kind: 'fade', durationMs: 500, inProgress: false, tbar: 0, fadeToBlack: false },
   sources: sourceSeed.map(([id, name, kind, format, online], i) => ({
     id,
@@ -114,6 +115,10 @@ const state = {
     checkedAt: nowIso(),
   },
 };
+
+// A scene per source, named the way OBS names them. Scene ids and source ids are
+// different namespaces in the contract; here they happen to read alike.
+state.scenes = state.sources.map((s, i) => ({ id: s.name, name: s.name, index: i }));
 
 state.audio.tracks = state.sources
   .filter((s) => s.kind !== 'browser')
@@ -176,7 +181,7 @@ function broadcast(msg) {
 
 function apply(type, params = {}, actor = null) {
   const src = (id) => state.sources.find((s) => s.id === id) || (() => { throw new Error(`No source ${id}`); })();
-  const scene = (id) => state.sources.find((s) => s.id === id) || (() => { throw new Error(`No scene ${id}`); })();
+  const scene = (id) => state.scenes.find((s) => s.id === id) || (() => { throw new Error(`No scene ${id}`); })();
   switch (type) {
     case 'preview.setScene': {
       const s = scene(params.sceneId);
@@ -186,6 +191,18 @@ function apply(type, params = {}, actor = null) {
     case 'program.setScene': {
       const s = scene(params.sceneId);
       state.program = { sceneId: s.id, sceneName: s.name, since: nowIso() };
+      return;
+    }
+    case 'transition.cut': {
+      if (!state.preview.sceneId) throw new Error('Preview is empty');
+      state.program = { ...state.preview, since: nowIso() };
+      return;
+    }
+    case 'audio.setMaster': {
+      const target = Math.max(-60, Math.min(6, Number(params.volumeDb)));
+      const delta = target - state.audio.masterDb;
+      for (const t of state.audio.tracks) t.volumeDb = Math.max(-60, Math.min(6, t.volumeDb + delta));
+      state.audio.masterDb = target;
       return;
     }
     case 'transition.set':
@@ -433,6 +450,28 @@ const server = createServer((req, res) => {
       <rect x="0" y="300" width="640" height="60" fill="rgba(0,0,0,0.45)"/>
       <text x="24" y="338" font-family="monospace" font-size="24" fill="#fff">${src.name}</text>
     </svg>`);
+  }
+  const frame = url.pathname.match(new RegExp(`^${BASE}/frames/(program|preview)$`));
+  if (frame) {
+    const bus = frame[1] === 'program' ? state.program : state.preview;
+    const src = state.sources.find((x) => x.name === bus.sceneName);
+    if (!bus.sceneId || !src || !src.online) return json(409, { error: { code: 'CONFLICT', message: 'Nothing on that bus' } });
+    const hue = (src.id.length * 47) % 360;
+    const t = (Date.now() / 40) % 640;
+    res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    return res.end(`<svg xmlns="http://www.w3.org/2000/svg" width="640" height="360" viewBox="0 0 640 360">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 45% 26%)"/><stop offset="1" stop-color="hsl(${(hue + 40) % 360} 40% 10%)"/></linearGradient></defs>
+      <rect width="640" height="360" fill="url(#g)"/>
+      <circle cx="${t}" cy="180" r="26" fill="hsl(${hue} 80% 62%)" opacity="0.85"/>
+      <rect x="0" y="300" width="640" height="60" fill="rgba(0,0,0,0.45)"/>
+      <text x="24" y="338" font-family="monospace" font-size="24" fill="#fff">${bus.sceneName}</text>
+    </svg>`);
+  }
+  if (url.pathname === `${BASE}/shows`) {
+    return json(200, [
+      { name: 'Wedding A', path: '/shows/wedding-a.json', modifiedAt: '2026-12-14T10:12:00.000Z', bytes: 18_400 },
+      { name: 'Corporate keynote', path: '/shows/corporate-keynote.json', modifiedAt: '2026-12-11T16:40:00.000Z', bytes: 21_120 },
+    ]);
   }
   const restart = url.pathname.match(new RegExp(`^${BASE}/processes/(\\w+)/restart$`));
   if (restart && req.method === 'POST') {

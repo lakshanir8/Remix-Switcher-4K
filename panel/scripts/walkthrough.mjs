@@ -37,11 +37,11 @@ check('panel connects and takes a snapshot', (await text('.chip')).length > 0, a
 await shot('01-connected');
 
 // preview: tap a source tile
-const tile = await page.$$('.source');
+const tile = await page.$$('.source.scene');
 await tile[2].click();
 await new Promise((r) => setTimeout(r, 700));
 const previewName = await page.$eval('.monitors .monitor:nth-child(2) .src-name', (el) => el.textContent.trim());
-check('tapping a source sets preview', previewName.includes('CAM 3'), previewName);
+check('tapping a scene sets preview', previewName.includes('CAM 3'), previewName);
 await shot('02-preview-set');
 
 // take with the selected transition

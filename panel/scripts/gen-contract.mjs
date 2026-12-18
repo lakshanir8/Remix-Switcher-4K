@@ -12,13 +12,24 @@
  * subset of JSON Schema the contract uses: objects, arrays, $ref, enums,
  * nullable, additionalProperties and required.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const contractPath = resolve(here, '../../contract/openapi.yaml');
+// The engine owns the contract file. It lives at engine/contract/openapi.yaml on the
+// integration branch and at contract/openapi.yaml on the panel branch before the merge.
+const candidates = [
+  process.env.CONTRACT_PATH,
+  resolve(here, '../../engine/contract/openapi.yaml'),
+  resolve(here, '../../contract/openapi.yaml'),
+].filter(Boolean);
+const contractPath = candidates.find((p) => existsSync(p));
+if (!contractPath) {
+  console.error(`No contract file found. Looked in:\n  ${candidates.join('\n  ')}`);
+  process.exit(1);
+}
 const outPath = resolve(here, '../src/engine/contract.generated.ts');
 const check = process.argv.includes('--check');
 

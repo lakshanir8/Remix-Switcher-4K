@@ -14,9 +14,10 @@ export function TransitionBar() {
 
   const take = async (kind: 'cut' | 'auto') => {
     if (!t) return;
-    if (kind === 'cut' && t.kind !== 'cut') {
-      // The contract has no separate cut command: a cut is the cut transition, taken.
-      await command('transition.set', { kind: 'cut' });
+    if (kind === 'cut') {
+      // One call, one button: the engine cuts and restores the selected transition.
+      await command('transition.cut', {});
+      return;
     }
     await command('transition.trigger', {});
   };
