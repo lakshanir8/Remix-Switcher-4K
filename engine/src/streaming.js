@@ -87,6 +87,43 @@ export class StreamingManager {
     });
   }
 
+  /** A dropped stream is retried, journalled, and never silently left down. */
+  async reconcile() {
+    if (!this.state.state.streaming.active) return { active: false };
+    let live = false;
+    try {
+      const st = await this.adapter.client.request('GetStreamStatus');
+      live = Boolean(st.outputActive);
+    } catch {
+      live = false;
+    }
+    if (live) {
+      this.failures = 0;
+      return { active: true, live: true };
+    }
+    this.failures = (this.failures || 0) + 1;
+    if (this.failures > 6) {
+      this.journal.append({ type: 'streaming', outcome: 'failed', detail: { event: 'stream.gaveup', attempts: this.failures } });
+      this.state.mutate((s) => {
+        s.streaming.active = false;
+        s.streaming.destinations = s.streaming.destinations.map((d) => ({ ...d, state: 'failed', lastError: 'stream did not come back after 6 attempts' }));
+      });
+      return { active: false, gaveUp: true };
+    }
+    this.journal.append({ type: 'streaming', outcome: 'failed', detail: { event: 'stream.dropped', attempt: this.failures } });
+    this.state.mutate((s) => {
+      s.streaming.destinations = s.streaming.destinations.map((d) => ({ ...d, state: 'reconnecting' }));
+    });
+    try {
+      await this.adapter.startStream();
+    } catch (err) {
+      this.state.mutate((s) => {
+        s.streaming.destinations = s.streaming.destinations.map((d) => ({ ...d, lastError: err.message }));
+      });
+    }
+    return { active: true, live: false, attempt: this.failures };
+  }
+
   async stop() {
     if (this.poll) clearInterval(this.poll);
     this.poll = null;
