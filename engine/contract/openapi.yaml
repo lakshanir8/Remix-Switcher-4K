@@ -1,0 +1,805 @@
+openapi: 3.1.0
+info:
+  title: Remux UltraHD Engine API
+  version: 1.3.0
+  summary: Control and telemetry contract between the Remux engine and any panel.
+  description: |
+    The engine is the only writer. It owns the show state, supervises OBS Studio,
+    MediaMTX and CasparCG, journals every operator action, and records continuously.
+    A panel is a remote control: it may be closed, reloaded or run from a second
+    device, and nothing about the show lives in it.
+
+    Two transports carry the same command vocabulary:
+
+      * `POST /commands` for one-shot calls and for anything a script drives.
+      * `WS /events` for panels: a snapshot, then deltas, with commands sent over
+        the same socket.
+
+    Rules a panel must honour:
+
+    1. A panel never talks to OBS, MediaMTX or CasparCG directly. Only the engine does.
+    2. Every command carries `commandId`. Retrying with the same `commandId` returns
+       the original result and never re-applies the action. This is what makes a
+       flaky tablet network safe.
+    3. A panel renders `state` from the engine. It keeps a projection, not the truth.
+       On reconnect it takes a fresh snapshot; it never merges local edits into it.
+    4. `stateVersion` increases monotonically. A command sent with `expectedVersion`
+       is rejected with `STALE_VERSION` if the engine has moved on, so a queued tap
+       cannot land in the wrong order.
+    5. Anything the engine cannot do for real is absent from this contract rather
+       than present and inert. There are no mock commands.
+
+    Failure semantics the panel must display: `processes[].state` and `health` are
+    measurements, not intentions. When a supervised process dies, the engine reports
+    it here within one health interval and journals it.
+servers:
+  - url: http://127.0.0.1:8737/v1
+    description: Default loopback bind. No authentication required on loopback.
+  - url: http://0.0.0.0:8737/v1
+    description: LAN bind, for a tablet panel. Requires `auth.bearer` and a token.
+security:
+  - bearerAuth: []
+  - {}
+tags:
+  - name: state
+  - name: commands
+  - name: session
+  - name: journal
+  - name: processes
+paths:
+  /health:
+    get:
+      tags: [state]
+      summary: Liveness and supervised process health
+      responses:
+        '200':
+          description: Always returned while the engine process is alive.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+  /state:
+    get:
+      tags: [state]
+      summary: Full state snapshot
+      parameters:
+        - name: include
+          in: query
+          description: Comma separated. `journalTail` adds the last N journal entries.
+          schema: { type: string, example: journalTail }
+      responses:
+        '200':
+          description: The authoritative show state at `stateVersion`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Snapshot' }
+  /commands:
+    post:
+      tags: [commands]
+      summary: Apply one command
+      description: |
+        Idempotent by `commandId`. The engine validates, journals the intent, applies
+        it, journals the result, and answers with the resulting state version.
+
+        A command that cannot be applied because a supervised process is down fails
+        with `PROCESS_UNAVAILABLE` and is journalled as failed. It is never silently
+        queued for later.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Command' }
+      responses:
+        '200':
+          description: Applied, or replayed from an earlier identical `commandId`.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommandResult' }
+        '409':
+          description: Stale version, duplicate id with different body, or invalid state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '422':
+          description: Unknown command type or invalid parameters.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '503':
+          description: A required supervised process is unavailable, or the journal cannot be written.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /session:
+    get:
+      tags: [session]
+      summary: The current session, if one is open
+      responses:
+        '200':
+          description: Open session, or null.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Session' }
+  /sessions:
+    get:
+      tags: [session]
+      summary: Sessions known to this engine, newest first
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20, maximum: 200 }
+      responses:
+        '200':
+          description: Session summaries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SessionSummary' }
+  /journal:
+    get:
+      tags: [journal]
+      summary: Read the append-only journal
+      parameters:
+        - name: since
+          in: query
+          description: Return entries with sequence greater than this value.
+          schema: { type: integer, default: 0 }
+        - name: limit
+          in: query
+          schema: { type: integer, default: 200, maximum: 2000 }
+        - name: sessionId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Journal entries in sequence order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/JournalEntry' }
+  /journal/export:
+    get:
+      tags: [journal]
+      summary: Download the whole journal as JSON Lines
+      parameters:
+        - name: sessionId
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: One JSON object per line, newest last.
+          content:
+            application/x-ndjson:
+              schema: { type: string }
+  /processes/{name}/restart:
+    post:
+      tags: [processes]
+      summary: Restart a supervised process on purpose
+      description: |
+        Journalled like any other action. Used by the panel's restart control and by
+        an operator recovering a wedged process. Restarting OBS interrupts program
+        output for as long as the process takes to come back; the engine reports the
+        gap in `health.lastOutputGapMs`.
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string, enum: [obs, mediamtx, casparcg] }
+      responses:
+        '202':
+          description: Restart accepted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CommandResult' }
+        '503':
+          description: Journal unavailable, so the action is refused.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /sources/{sourceId}/snapshot:
+    get:
+      tags: [state]
+      summary: One JPEG frame from a source, for panel tiles
+      description: |
+        Proxied from OBS `GetSourceScreenshot`. Returns 503 with `PROCESS_UNAVAILABLE`
+        when OBS is down; the panel should then show the tile as offline rather than
+        a stale image.
+      parameters:
+        - name: sourceId
+          in: path
+          required: true
+          schema: { type: string }
+        - name: width
+          in: query
+          schema: { type: integer, default: 320, maximum: 1920 }
+      responses:
+        '200':
+          description: JPEG bytes.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '503':
+          description: OBS unavailable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /frames/{bus}:
+    get:
+      tags: [state]
+      summary: Program or preview frame as JPEG
+      description: |
+        One call for the two pictures a panel actually shows. Backed by an OBS source
+        screenshot of the scene on that bus. 409 when the bus is empty.
+      parameters:
+        - name: bus
+          in: path
+          required: true
+          schema: { type: string, enum: [program, preview] }
+        - name: width
+          in: query
+          schema: { type: integer, default: 640, maximum: 1920 }
+      responses:
+        '200':
+          description: JPEG bytes.
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        '409':
+          description: Nothing on that bus yet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /shows:
+    get:
+      tags: [state]
+      summary: Show files available to load
+      description: Lists JSON show files in the engine shows directory, newest first, so a panel can offer a picker instead of asking for a path.
+      responses:
+        '200':
+          description: Show files.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    path: { type: string }
+                    modifiedAt: { type: string, format: date-time }
+                    bytes: { type: integer }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Required whenever the engine is bound beyond loopback. REST takes an
+        Authorization Bearer header. The WebSocket takes the same header, or a token
+        query parameter where a browser cannot set headers on a WebSocket. A panel on a
+        venue LAN must send it or the engine answers 401 and closes with 1008.
+  schemas:
+    Command:
+      type: object
+      required: [commandId, type]
+      properties:
+        commandId:
+          type: string
+          description: Client-generated idempotency key, unique per intent. UUIDv4 recommended.
+        expectedVersion:
+          type: integer
+          description: If set and not the current state version, the command is rejected with `STALE_VERSION`.
+        actor:
+          type: string
+          description: Who pressed it, for the journal. Panel supplies its own label, e.g. `panel-ipad-1`.
+        type:
+          type: string
+          description: Command type, see `x-remux-commands` for the full list and per-type params.
+          enum:
+            - session.open
+            - session.close
+            - show.load
+            - show.save
+            - program.setScene
+            - preview.setScene
+            - transition.trigger
+            - transition.cut
+            - transition.set
+            - transition.setDuration
+            - transition.setTbar
+            - transition.fadeToBlack
+            - source.visibility.set
+            - source.audio.setVolume
+            - source.audio.setMute
+            - source.audio.setAfv
+            - source.audio.setDelay
+            - audio.setMaster
+            - graphics.trigger
+            - graphics.update
+            - graphics.clear
+            - graphics.ticker.set
+            - playback.load
+            - playback.play
+            - playback.pause
+            - playback.restart
+            - recording.start
+            - recording.stop
+            - recording.split
+            - recording.setIso
+            - streaming.start
+            - streaming.stop
+            - engine.reconcile
+        params:
+          type: object
+          additionalProperties: true
+          description: Type-specific parameters, validated per `x-remux-commands`.
+    CommandResult:
+      type: object
+      required: [commandId, accepted, stateVersion]
+      properties:
+        commandId: { type: string }
+        accepted:
+          type: boolean
+          description: False only when the command was refused; the error body carries the reason.
+        replayed:
+          type: boolean
+          description: True when this is the stored result of an earlier identical command.
+        stateVersion: { type: integer }
+        journalSeq:
+          type: integer
+          description: Sequence number of the journal entry recording this command.
+        appliedAt: { type: string, format: date-time }
+        details:
+          type: object
+          additionalProperties: true
+    Snapshot:
+      type: object
+      required: [stateVersion, engine, session, program, preview, transition, sources, audio, graphics, recording, streaming, processes, health]
+      properties:
+        stateVersion: { type: integer }
+        engine:
+          type: object
+          properties:
+            version: { type: string }
+            startedAt: { type: string, format: date-time }
+            uptimeMs: { type: integer }
+            host: { type: string }
+            boundAddress: { type: string }
+            journalPath: { type: string }
+        session: { $ref: '#/components/schemas/Session' }
+        scenes:
+          type: array
+          items: { $ref: '#/components/schemas/Scene' }
+        program: { $ref: '#/components/schemas/Bus' }
+        preview: { $ref: '#/components/schemas/Bus' }
+        transition:
+          type: object
+          properties:
+            kind: { type: string, description: e.g. cut, fade, swipe, stinger, move }
+            durationMs: { type: integer }
+            inProgress: { type: boolean }
+            tbar: { type: number, minimum: 0, maximum: 1 }
+            fadeToBlack: { type: boolean }
+        sources:
+          type: array
+          items: { $ref: '#/components/schemas/Source' }
+        audio:
+          type: object
+          properties:
+            masterDb: { type: number }
+            tracks:
+              type: array
+              items: { $ref: '#/components/schemas/AudioChannel' }
+        graphics:
+          type: array
+          items: { $ref: '#/components/schemas/Graphic' }
+        recording: { $ref: '#/components/schemas/Recording' }
+        streaming: { $ref: '#/components/schemas/Streaming' }
+        processes:
+          type: array
+          items: { $ref: '#/components/schemas/Process' }
+        health: { $ref: '#/components/schemas/Health' }
+    Scene:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          description: Scene id. In v1 this equals the scene name, which is what OBS uses as the key.
+        name: { type: string }
+        index: { type: integer }
+      description: |
+        A switchable scene. A panel may send a scene id to program.setScene or
+        preview.setScene. Source ids and scene ids are different namespaces: a source is
+        what a tile shows, a scene is what a bus carries. In a one-source-per-scene show
+        they often look identical, but they are not interchangeable.
+    Bus:
+      type: object
+      properties:
+        sceneId: { type: string, nullable: true }
+        sceneName: { type: string, nullable: true }
+        since: { type: string, format: date-time, nullable: true }
+    Source:
+      type: object
+      required: [id, name, kind, online]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        kind:
+          type: string
+          description: decklink, hdmi, analogue, ndi, srt, browser, media, image, colour
+        format: { type: string, nullable: true, description: Measured input format, e.g. 1080p25 }
+        online:
+          type: boolean
+          description: Frames have arrived within the staleness window. A measurement, not a guess.
+        lastFrameAt: { type: string, format: date-time, nullable: true }
+        framesPerSecond: { type: number, nullable: true }
+        droppedFrames: { type: integer, nullable: true }
+        visible: { type: boolean }
+        audio: { $ref: '#/components/schemas/AudioChannel' }
+        isoRecording: { type: boolean }
+      description: |
+        `online` false means the engine measured no frames inside the staleness window.
+        The panel must render that as a measured dropout with its duration, not as a
+        placeholder tile.
+    AudioChannel:
+      type: object
+      properties:
+        sourceId: { type: string }
+        volumeDb: { type: number }
+        muted: { type: boolean }
+        afv: { type: boolean, description: "Audio follows video: audible only while this source is on program" }
+        delayMs: { type: integer, description: Lip-sync offset applied to this source }
+        peakDb: { type: number, nullable: true }
+    Graphic:
+      type: object
+      properties:
+        id: { type: string }
+        key: { type: string, description: Panel-facing key, e.g. `lower-third-1` }
+        state:
+          type: string
+          enum: [off, in, out, error]
+        data:
+          type: object
+          additionalProperties: true
+          description: Last data pushed to the template, echoed for panel re-sync.
+        updatedAt: { type: string, format: date-time }
+    Recording:
+      type: object
+      properties:
+        active: { type: boolean }
+        sessionDir: { type: string, nullable: true }
+        format: { type: string, description: mkv segments, remuxed to mp4 at close }
+        segmentSeconds: { type: integer }
+        segments:
+          type: array
+          items:
+            type: object
+            properties:
+              index: { type: integer }
+              path: { type: string }
+              startedAt: { type: string, format: date-time }
+              endedAt: { type: string, format: date-time, nullable: true }
+              bytes: { type: integer, nullable: true }
+              state: { type: string, enum: [writing, closed, recovered, remuxed, failed] }
+        iso:
+          type: array
+          items:
+            type: object
+            properties:
+              sourceId: { type: string }
+              active: { type: boolean }
+              path: { type: string, nullable: true }
+        diskFreeBytes: { type: integer, nullable: true }
+        estimatedRemainingMinutes: { type: number, nullable: true }
+        lastError: { type: string, nullable: true }
+    Streaming:
+      type: object
+      properties:
+        active: { type: boolean }
+        destinations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              name: { type: string }
+              protocol: { type: string, enum: [rtmp, srt] }
+              state: { type: string, enum: [idle, connecting, live, reconnecting, failed] }
+              bitrateKbps: { type: number, nullable: true }
+              uptimeMs: { type: integer, nullable: true }
+              lastError: { type: string, nullable: true }
+    Process:
+      type: object
+      properties:
+        name: { type: string, enum: [obs, mediamtx, casparcg] }
+        state:
+          type: string
+          enum: [running, starting, restarting, stopping, stopped, failed, adopted]
+          description: "`adopted` means the engine re-attached to a process that was already running."
+        pid: { type: integer, nullable: true }
+        restarts: { type: integer }
+        lastHealthAt: { type: string, format: date-time, nullable: true }
+        lastError: { type: string, nullable: true }
+        healthy: { type: boolean }
+    Health:
+      type: object
+      properties:
+        ok: { type: boolean }
+        degraded: { type: boolean }
+        reasons:
+          type: array
+          items: { type: string }
+        diskFreeBytes: { type: integer, nullable: true }
+        journalWritable: { type: boolean }
+        lastOutputGapMs: { type: integer, nullable: true, description: Longest recent gap in program output caused by a process restart }
+        checkedAt: { type: string, format: date-time }
+    Session:
+      type: object
+      nullable: true
+      properties:
+        id: { type: string }
+        title: { type: string }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        resumed:
+          type: boolean
+          description: True when the engine re-attached to this session after a crash or restart.
+        dir: { type: string }
+        showFile: { type: string, nullable: true }
+    SessionSummary:
+      type: object
+      properties:
+        id: { type: string }
+        title: { type: string }
+        openedAt: { type: string, format: date-time }
+        closedAt: { type: string, format: date-time, nullable: true }
+        state: { type: string, enum: [open, closed, recovered] }
+        segments: { type: integer }
+    JournalEntry:
+      type: object
+      required: [seq, at, type]
+      properties:
+        seq: { type: integer }
+        at: { type: string, format: date-time }
+        sessionId: { type: string, nullable: true }
+        actor: { type: string, nullable: true }
+        type:
+          type: string
+          enum: [command, result, state, process, recording, streaming, session, health, recovery, error]
+        commandId: { type: string, nullable: true }
+        commandType: { type: string, nullable: true }
+        params: { type: object, additionalProperties: true, nullable: true }
+        outcome: { type: string, enum: [ok, failed, refused], nullable: true }
+        stateVersion: { type: integer, nullable: true }
+        detail:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: Free-form, but every entry that records a failure carries a `reason`.
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - STALE_VERSION
+                - UNKNOWN_COMMAND
+                - INVALID_PARAMS
+                - DUPLICATE_COMMAND_MISMATCH
+                - NOT_READY
+                - PROCESS_UNAVAILABLE
+                - JOURNAL_WRITE_FAILED
+                - CONFLICT
+                - NOT_FOUND
+                - UNAUTHORIZED
+            message: { type: string }
+            details: { type: object, additionalProperties: true }
+x-remux-commands:
+  description: |
+    Per-type parameters. Unknown types are rejected with `UNKNOWN_COMMAND`; unknown
+    params within a known type are rejected with `INVALID_PARAMS`, so a panel built
+    against a newer contract fails loudly instead of silently doing nothing.
+  commands:
+    session.open:
+      params:
+        title: string
+        "showFile?": string
+      effect: Creates a session directory, opens the journal range, arms nothing by itself.
+    session.close:
+      params: {}
+      effect: Stops recording if active, remuxes segments, writes a summary, closes the range.
+    show.load:
+      params:
+        path: string
+      effect: Applies a show file (sources, scenes, transition library, graphics keys) and reconciles OBS to it.
+    show.save:
+      params:
+        path: string
+    program.setScene:
+      params:
+        sceneId: string
+    preview.setScene:
+      params:
+        sceneId: string
+    transition.trigger:
+      params: {}
+      effect: Take. Runs the selected transition from preview to program.
+    transition.cut:
+      params: {}
+      effect: |
+        One call, one button. Cuts to preview using the Cut transition and restores the
+        previously selected transition afterwards, so the operator chosen transition
+        survives a cut. Returns the restored transition name.
+    transition.set:
+      params:
+        kind: string
+    transition.setDuration:
+      params:
+        durationMs: integer
+    transition.setTbar:
+      params:
+        position: number
+    transition.fadeToBlack:
+      params:
+        enabled: boolean
+    source.visibility.set:
+      params:
+        sourceId: string
+        visible: boolean
+    source.audio.setVolume:
+      params:
+        sourceId: string
+        volumeDb: number
+    source.audio.setMute:
+      params:
+        sourceId: string
+        muted: boolean
+    source.audio.setAfv:
+      params:
+        sourceId: string
+        afv: boolean
+    source.audio.setDelay:
+      params:
+        sourceId: string
+        delayMs: integer
+    audio.setMaster:
+      params:
+        volumeDb: number
+      effect: |
+        OBS has no master bus, so this is an explicit fan-out, not a fictional bus: every
+        source fader moves by the same delta and the result reports applied fanout with
+        the sources moved. A panel should show it as a master control that moves the
+        source faders with it.
+    graphics.trigger:
+      params:
+        key: string
+        "data?": object
+    graphics.update:
+      params:
+        key: string
+        data: object
+    graphics.clear:
+      params:
+        key: string
+    graphics.ticker.set:
+      params:
+        text: string
+        "speed?": number
+        active: boolean
+    playback.load:
+      params:
+        playerId: string
+        path: string
+    playback.play:
+      params:
+        playerId: string
+    playback.pause:
+      params:
+        playerId: string
+    playback.restart:
+      params:
+        playerId: string
+    recording.start:
+      params:
+        "isoSourceIds?": array
+    recording.stop:
+      params: {}
+    recording.split:
+      params: {}
+    recording.setIso:
+      params:
+        sourceId: string
+        enabled: boolean
+    streaming.start:
+      params:
+        "destinationIds?": array
+    streaming.stop:
+      params: {}
+    engine.reconcile:
+      params: {}
+      effect: Compares journalled state with what OBS reports and re-applies the journal where they differ.
+x-remux-websocket:
+  path: /events
+  description: |
+    The panel channel. Same command vocabulary as `POST /commands`, so a panel needs
+    one code path.
+
+    On connect the engine sends, in order: `hello` (protocol version, engine version),
+    `snapshot` (full state at a version), then `delta` messages as state changes.
+    A reconnect repeats the same sequence from a fresh snapshot; the panel discards
+    its projection on `snapshot`.
+
+    Keepalive: the engine sends `ping` every 10s; a panel that misses two is dropped.
+    A dropped panel changes nothing about the show.
+  clientMessages:
+    command: { commandId: string, type: string, "params?": object, "expectedVersion?": integer }
+    resync: { "sinceVersion?": integer }
+  serverMessages:
+    hello: { protocol: 1, engineVersion: string, stateVersion: integer }
+    snapshot: { stateVersion: integer, state: Snapshot }
+    delta:
+      stateVersion: integer
+      changes:
+        type: array
+        items: { path: string, value: any }
+      description: |
+        `path` is a dotted JSON pointer into the snapshot, e.g. `program.sceneId` or
+        `sources.3.online`. Changes are applied in order. A panel that cannot apply a
+        change must send `resync` rather than guess.
+    commandResult: { commandId: string, accepted: boolean, stateVersion: integer, "error?": Error }
+    journal: { entry: JournalEntry }
+    health: { health: Health }
+    ping: { at: string }
+  ordering:
+    description: |
+      Every `delta` carries the `stateVersion` it produces, so a panel can detect a
+      gap. The engine never sends deltas out of order, and a command's
+      `commandResult` always arrives after the delta it caused.
+x-remux-decisions:
+  description: |
+    Decisions taken conservatively while building, recorded here so they are not
+    rediscovered later.
+  items:
+    - id: bind
+      decision: The engine binds to 127.0.0.1 by default and refuses a non-loopback bind without a bearer token.
+      reason: A video switcher on a venue LAN must not be an open control surface.
+    - id: journal
+      decision: The journal is an append-only JSON Lines file, flushed per entry, with a full-state checkpoint every 30 seconds.
+      reason: No native module to build or break, readable by a human at 9pm, and a truncated last line is recoverable.
+    - id: iso
+      decision: ISO recording runs inside OBS, not as separate FFmpeg processes on the same card.
+      reason: A DeckLink input is normally opened exclusively by one process. This assumption is tested in milestone one and revisited if a card allows shared access.
+    - id: no-mocks
+      decision: A command with no real backend is absent from this contract.
+      reason: The product rule is that nothing core is simulated.
+
+x-remux-changelog:
+  description: Contract changes, newest first. A panel built against a newer contract fails loudly, by design.
+  entries:
+    - version: 1.3.0
+      changes:
+        - Added GET /capabilities so a panel draws only what this machine can really do.
+        - Added GET /transitions and transition.setPreset, with available false when the running OBS cannot perform a preset.
+        - ISO recording is live, with per-source rows in recording.iso carrying path, bytes and a state of starting, writing, stalled, closed or failed.
+        - Streaming is one encode fanned out by MediaMTX, and streaming.destinations state is measured from the program path.
+    - version: 1.2.0
+      changes:
+        - Graphics ship as engine-served browser sources pushed over Server-Sent Events.
+        - Show files are JSON in the engine shows directory, and show.load reconciles OBS to them.
+    - version: 1.1.0
+      changes:
+        - Added scenes to the snapshot, and stated that scene ids and source ids are different namespaces.
+        - Added GET /frames/{bus} for program and preview pictures.
+        - Added transition.cut and audio.setMaster, the latter documented as a fan-out because OBS has no master bus.
+        - Added GET /shows so load and save can pick from a list.
+        - Stated the WebSocket bearer token route and the client message discrimination explicitly.
+    - version: 1.0.0
+      changes:
+        - First published contract.

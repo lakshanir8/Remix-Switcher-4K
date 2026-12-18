@@ -1,0 +1,18 @@
+{
+  "name": "remux-engine",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Remux UltraHD engine: owns show state, supervises OBS and MediaMTX, journals every action, records continuously.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test",
+    "test:file": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
