@@ -1,3 +1,7 @@
-/** Shown in the top bar and the status strip, so a screenshot always says which build it is. */
-export const version = 'V0.51';
-export const buildDate = '2026-12-18';
+/**
+ * The panel version, injected at build time from package.json by vite.config.ts.
+ * Nothing else in the panel hard-codes a version.
+ */
+declare const __PANEL_VERSION__: string;
+
+export const version = `V${__PANEL_VERSION__}`;

@@ -22,6 +22,9 @@ const browser = await puppeteer.launch({
 const page = await browser.newPage();
 await page.setViewport({ width: 1440, height: 1000 });
 
+console.log('Walkthrough: the panel driven against the dev mock engine (mock/engine.mjs).');
+console.log('A pass here proves the panel behaves; it does not prove the real engine answers these calls.\n');
+
 const results = [];
 const check = (name, ok, detail = '') => {
   results.push({ name, ok, detail });
@@ -173,5 +176,5 @@ await shot('09-disconnected');
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
+console.log(`\n${results.length - failed.length}/${results.length} checks passed against the dev mock engine, not a real engine.`);
 if (failed.length) process.exitCode = 1;

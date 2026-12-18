@@ -1,6 +1,7 @@
-# Remux UltraHD panel (V0.51)
+# Remux UltraHD panel
 
-The browser control surface for the Remux engine. The engine owns the show: it
+The browser control surface for the Remux engine. The version comes from `package.json`
+and is injected at build time, so the header, the footer and this file cannot drift apart. The engine owns the show: it
 supervises OBS, MediaMTX and CasparCG, switches, records and journals. This panel
 is a remote control. It can be closed, reloaded or opened on a second device and
 nothing about the show changes.
