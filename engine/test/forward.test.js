@@ -50,6 +50,7 @@ test('one encode, two servers: MediaMTX forwards the program path to a second de
       if (await clientA.pathReady('program')) { readyA = true; break; }
     }
     assert.ok(readyA, 'the ingest server should have the program path');
+    console.log('ingest A: path "program" ready =', readyA, 'via', 'http://127.0.0.1:19981/v3/paths/list');
 
     // this is exactly what StreamingManager.start does for a second destination
     await clientA.ensurePath('program', {});
@@ -61,6 +62,7 @@ test('one encode, two servers: MediaMTX forwards the program path to a second de
       if (await clientB.pathReady('relay')) { readyB = true; break; }
     }
     assert.ok(readyB, 'the second server should receive the forwarded stream');
+    console.log('forward  B: path "relay" ready =', readyB, 'via', 'http://127.0.0.1:19982/v3/paths/list', '| forward was set on A to rtmp://127.0.0.1:11946/relay');
 
     ff.kill('SIGTERM');
     await sleep(300);
