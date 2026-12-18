@@ -80,5 +80,25 @@ Each gate is read from `GET /v1/capabilities` -> `gates`. A gate the engine cann
 - [ ] `tally.network` reads `yes` only while tally is valid, and `unknown` before the first tally has computed.
 - [ ] 8-hour soak: record continuously for eight hours with four inputs and one stream. No dropped segment, no unrecovered gap in the journal, RSS growth under 15 percent, and the disk guard never trips on a drive with the specified headroom.
 
+## 12. Keyed SDI output: not built, waiting on a decision
+Remux can put a graphic on the program feed today, as a browser source inside OBS. A separate
+keyed SDI output (fill on one channel, matte on another) is not built and must not be
+described as working.
+
+What it would need: a card with a free output channel; CasparCG running with a DeckLink
+consumer bound to that channel; and an engine AMCP client driving CasparCG's layers.
+Why it is not built: the part that fails is the consumer binding to a card, and that cannot be
+proved without both. A client written against documentation alone would look finished and be
+unproven.
+
+If the answer is yes, proving it on this machine means:
+- [ ] CasparCG 2.4.3 starts with a DeckLink consumer on the card, and its console shows a fill channel and a key channel on the chosen output.
+- [ ] The engine's AMCP client loads a lower third to a CasparCG layer and it appears on the SDI output, keyed, with the program feed untouched.
+- [ ] `graphics.trigger`, `graphics.update` and `graphics.clear` reach the CasparCG layer and the read-back of what is on air matches the panel.
+- [ ] Kill CasparCG mid-show: the panel is told the keyed output is gone and the program feed keeps running. The engine does not pretend the keyed output survived.
+- [ ] With CasparCG not installed at all, every graphics command still works through OBS and `GET /v1/capabilities` reads `outputs.sdiKeyFill: no`.
+
+If the answer is no, nothing changes: this section stays unbuilt, the gate reads `no`, and the checklist above is the whole hardware pass.
+
 ## What to send back
 For any failed line: the journal file (`GET /v1/journal/export`), the OBS log from Help > Log Files, and the machine's GPU and CPU.
