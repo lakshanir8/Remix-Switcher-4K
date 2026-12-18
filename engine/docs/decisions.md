@@ -46,3 +46,29 @@ supervised process from a wedding show. CasparCG remains the upgrade path for 3D
 fill/key to an SDI card, and the graphics contract (trigger, update, clear, ticker) does not
 change when that backend is added.
 Cost: a browser source costs GPU and memory per graphic, and a CasparCG layer does not.
+
+## D8. CasparCG is a fill-and-key option, not a required graphics process
+Graphics are engine-served browser sources inside OBS (D7). CasparCG is used only where a
+keyed output has to leave the machine on its own SDI connection, which OBS cannot do from a
+browser source. It is not started for a normal show and no contract command depends on it.
+Why: a third supervised process is a third thing that can die at 7pm, and the graphics
+contract already works without it. Removing it from the critical path removes a failure mode
+rather than a feature.
+What a panel should expect: with CasparCG absent, every graphics command still works and the
+program feed still carries the graphic. Only the separate keyed output is missing.
+
+## D9. Genlock and 16-channel embedded audio are off the feature list
+Both were in the capability matrix as "check on the bench". They cannot be delivered on an
+OBS program feed, so they are not claimed anywhere in the contract or the plan.
+Why, genlock: OBS has no frame-sync or genlock control. It takes a capture card's frames as
+they arrive. Blackmagic DeckLink cards can be genlocked to house reference at the driver
+level, and OBS can then be configured to use that input, but OBS neither sets nor reports the
+lock. A promise of "genlocked output" from an OBS program feed would be a promise about the
+card's driver and the venue's reference signal, not about this software.
+Why, 16-channel embedded audio: OBS mixes to a single stereo program bus. There is no
+16-channel embedder in OBS and no per-channel routing to an SDI output. Eight or sixteen
+discrete channels would need a separate embedder downstream of the program output, driven
+from something that has discrete channels to send. OBS does not.
+What remains true: the engine mixes per-input gain, mute, AFV, delay and a master fan-out
+(D7 and the audio section of the contract), and it reports what it did. That is stereo, and
+the contract says so.

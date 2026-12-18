@@ -103,7 +103,7 @@ export class Recorder {
     });
   }
 
-  /** NOT WIRED: see docs/pending.md. After a crash or restart: adopt what is on disk, mark it recovered, remux what is playable. */
+  /** After a crash or restart: adopt what is on disk, mark it recovered, remux what is playable. */
   async recoverSession(sessionDir) {
     if (!sessionDir || !fs.existsSync(sessionDir)) return { recovered: 0 };
     const files = fs.readdirSync(sessionDir).filter((f) => VIDEO_EXT.test(f) && f.endsWith('.mkv')).sort();
@@ -123,6 +123,7 @@ export class Recorder {
       recovered += 1;
     }
     if (recovered) {
+      this.dir = sessionDir;
       this.state.mutate((s) => {
         s.recording.segments = [...s.recording.segments, ...[...this.known.values()].filter((x) => x.state === 'recovered' || x.state === 'remuxed')];
         s.recording.sessionDir = sessionDir;

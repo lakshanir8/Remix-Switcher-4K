@@ -100,6 +100,7 @@ export async function createEngine(overrides = {}) {
   const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo, graphicsPort: () => graphicsServer.port, mediamtxAvailable: Boolean(config.mediamtx.exe) });
   const wss = attachWebSocket(server, { state, journal, runner, engineInfo, config });
   let checkpointTimer = null;
+  let liveTimer = null;
 
   async function start() {
     await graphicsServer.start().catch((e) => log('warn', 'graphics server failed', { error: e.message }));
@@ -110,6 +111,18 @@ export async function createEngine(overrides = {}) {
       await adapter.probeCapabilities();
       await adapter.adopt().catch((e) => log('warn', 'adopt failed', { error: e.message }));
     }
+    // A session that was open when the engine stopped keeps its recordings: adopt them, remux
+    // what is playable, and say so in the journal rather than starting from an empty set.
+    if (resumed) {
+      const recDir = state.state.recording.sessionDir || path.join(resumed.dir, 'recordings');
+      await recorder.recoverSession(recDir).catch((e) => log('warn', 'recording recovery failed', { error: e.message }));
+    }
+    liveTimer = setInterval(() => {
+      if (!obs.connected) return;
+      adapter.refresh().catch((e) => log('warn', 'live refresh failed', { error: e.message }));
+      adapter.refreshPlayers().catch(() => {});
+    }, config.live?.refreshIntervalMs ?? 1000);
+    liveTimer.unref?.();
     supervisor.startLoop();
     checkpointTimer = setInterval(() => {
       try {
@@ -129,6 +142,7 @@ export async function createEngine(overrides = {}) {
 
   async function stop() {
     if (checkpointTimer) clearInterval(checkpointTimer);
+    if (liveTimer) clearInterval(liveTimer);
     if (state.state.recording.active) {
       await recorder.stop({ reason: 'engine-stop' }).catch(() => {});
     }

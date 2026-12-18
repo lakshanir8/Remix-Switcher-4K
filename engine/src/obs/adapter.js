@@ -130,7 +130,10 @@ export class ObsAdapter {
     for (const src of this.state.state.sources) {
       const active = await this.client.request('GetSourceActive', { sourceName: src.name }).catch(() => null);
       const online = Boolean(active && (active.videoActive || active.videoShowing));
-      if (online !== src.online) updates.push({ id: src.id, online, lastFrameAt: online ? nowIso() : src.lastFrameAt });
+      if (online !== src.online) {
+        updates.push({ id: src.id, online, lastFrameAt: online ? nowIso() : src.lastFrameAt });
+        this.journal.append({ type: 'source', outcome: online ? 'ok' : 'lost', detail: { event: online ? 'source.restored' : 'source.lost', sourceId: src.id, sourceName: src.name } });
+      }
     }
     if (updates.length || rec || str) {
       this.state.mutate((s) => {

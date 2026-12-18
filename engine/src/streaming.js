@@ -85,10 +85,12 @@ export class StreamingManager {
         if (d.startedAt) d.uptimeMs = Date.now() - Date.parse(d.startedAt);
       }
     });
+    // A stream that dropped is not left showing live: reconcile owns the retry and the give-up.
+    await this.reconcile();
   }
 
-  /** NOT WIRED: see docs/pending.md. A dropped stream is retried, journalled, and never silently left down. */
-  async reconcile() {
+  /** A dropped stream is retried with backoff, journalled, and never silently left down. */
+  async reconcile({ force = false } = {}) {
     if (!this.state.state.streaming.active) return { active: false };
     let live = false;
     try {
@@ -98,8 +100,16 @@ export class StreamingManager {
       live = false;
     }
     if (live) {
+      const had = this.failures || 0;
       this.failures = 0;
-      return { active: true, live: true };
+      this.lastAttemptAt = 0;
+      if (had) {
+        this.journal.append({ type: 'streaming', outcome: 'ok', detail: { event: 'stream.restored', attempts: had } });
+        this.state.mutate((s) => {
+          s.streaming.destinations = s.streaming.destinations.map((d) => ({ ...d, state: 'live', lastError: null }));
+        });
+      }
+      return { active: true, live: true, restored: Boolean(had) };
     }
     this.failures = (this.failures || 0) + 1;
     if (this.failures > 6) {
@@ -110,7 +120,12 @@ export class StreamingManager {
       });
       return { active: false, gaveUp: true };
     }
-    this.journal.append({ type: 'streaming', outcome: 'failed', detail: { event: 'stream.dropped', attempt: this.failures } });
+    const backoffMs = Math.min(this.maxBackoffMs ?? 30000, 1000 * 2 ** (this.failures - 1));
+    if (!force && this.lastAttemptAt && Date.now() - this.lastAttemptAt < backoffMs) {
+      return { active: true, live: false, waiting: true, attempt: this.failures, backoffMs };
+    }
+    this.lastAttemptAt = Date.now();
+    this.journal.append({ type: 'streaming', outcome: 'failed', detail: { event: 'stream.dropped', attempt: this.failures, backoffMs } });
     this.state.mutate((s) => {
       s.streaming.destinations = s.streaming.destinations.map((d) => ({ ...d, state: 'reconnecting' }));
     });

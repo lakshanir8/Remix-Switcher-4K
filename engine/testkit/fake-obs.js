@@ -26,6 +26,7 @@ export class FakeObs {
     this.stream = { active: false };
     this.transition = { transitionName: 'Fade', transitionDuration: 300 };
     this.filters = new Map();
+    this.offline = new Set();
     this.media = new Map(media ? [
       ['CLIP 1', { state: 'stopped', cursor: 0, duration: 120000, file: null }],
       ['CLIP 2', { state: 'stopped', cursor: 0, duration: 45000, file: null }],
@@ -96,8 +97,10 @@ export class FakeObs {
         return ok();
       case 'SetInputAudioSyncOffset':
         return ok();
-      case 'GetSourceActive':
-        return ok({ videoActive: true, videoShowing: true });
+      case 'GetSourceActive': {
+        const live = !this.offline.has(requestData.sourceName);
+        return ok({ videoActive: live, videoShowing: live });
+      }
       case 'GetSceneTransitionList':
         return ok({ currentSceneTransitionName: this.transition.transitionName, transitions: [
           { transitionName: 'Cut', transitionKind: 'cut_transition' },
