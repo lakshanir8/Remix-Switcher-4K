@@ -6,8 +6,9 @@ const sha256b64 = (s) => crypto.createHash('sha256').update(s).digest('base64');
 // Test double for OBS: faithful obs-websocket 5.x server for the request subset the
 // engine uses. A double, not OBS. docs/decisions.md D5 keeps real OBS as a release gate.
 export class FakeObs {
-  constructor({ port = 0, password = '' } = {}) {
+  constructor({ port = 0, password = '', isoFilter = true } = {}) {
     this.port = port;
+    this.isoFilter = isoFilter;
     this.password = password;
     this.scenes = ['CAM 1', 'CAM 2', 'WIDE'];
     this.program = 'CAM 1';
@@ -68,7 +69,7 @@ export class FakeObs {
       case 'GetVersion':
         return ok({ obsVersion: '33.0.3', obsWebSocketVersion: '5.5.2', availableRequests: ['GetVersion', 'SplitRecordFile', 'SetProfileParameter'] });
       case 'GetSourceFilterKindList':
-        return ok({ sourceFilterKinds: ['source_record_filter', 'chroma_key_filter_v2'] });
+        return ok({ sourceFilterKinds: this.isoFilter ? ['source_record_filter', 'chroma_key_filter_v2'] : ['chroma_key_filter_v2'] });
       case 'GetSceneList':
         return ok({ currentProgramSceneName: this.program, currentPreviewSceneName: this.preview, scenes: this.scenes.map((s, i) => ({ sceneName: s, sceneIndex: this.scenes.length - i })) });
       case 'GetStudioModeEnabled':
@@ -92,6 +93,18 @@ export class FakeObs {
         return ok();
       case 'GetSourceActive':
         return ok({ videoActive: true, videoShowing: true });
+      case 'GetSceneTransitionList':
+        return ok({ currentSceneTransitionName: this.transition.transitionName, transitions: [
+          { transitionName: 'Cut', transitionKind: 'cut_transition' },
+          { transitionName: 'Fade', transitionKind: 'fade_transition' },
+          { transitionName: 'Fade to Color', transitionKind: 'fade_to_color_transition' },
+          { transitionName: 'Luma Wipe', transitionKind: 'wipe_transition' },
+          { transitionName: 'Slide', transitionKind: 'slide_transition' },
+          { transitionName: 'Swipe', transitionKind: 'swipe_transition' },
+        ] });
+      case 'SetCurrentSceneTransitionSettings':
+        this.transitionSettings = requestData.transitionSettings;
+        return ok();
       case 'GetCurrentSceneTransition':
         return ok(this.transition);
       case 'SetCurrentSceneTransition':

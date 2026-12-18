@@ -13,6 +13,7 @@ import { CommandRunner } from './commands.js';
 import { ShowStore } from './show.js';
 import { GraphicsServer } from './graphics/server.js';
 import { GraphicsManager } from './graphics/manager.js';
+import { StreamingManager } from './streaming.js';
 import { createServer } from './api/http.js';
 import { attachWebSocket } from './api/ws.js';
 import { ensureDir, log, nowIso } from './util.js';
@@ -93,9 +94,10 @@ export async function createEngine(overrides = {}) {
   const graphics = new GraphicsManager({ server: graphicsServer, state, journal });
   const show = new ShowStore({ dir: path.join(config.dataDir, 'shows'), adapter, state, journal, graphicsUrl: (k) => graphicsServer.url(k) });
   const recorder = new Recorder({ adapter, state, journal, config, log });
-  const runner = new CommandRunner({ journal, state, session, adapter, recorder, supervisor, config, show, graphics });
+  const streaming = new StreamingManager({ adapter, mediamtx, state, journal, config });
+  const runner = new CommandRunner({ journal, state, session, adapter, recorder, supervisor, config, show, graphics, streaming });
   const engineInfo = () => ({ version: VERSION, startedAt, host: os.hostname(), boundAddress: config.bind + ':' + config.port, journalPath: journal.file });
-  const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo });
+  const server = createServer({ state, journal, runner, session, supervisor, adapter, config, engineInfo, graphicsPort: () => graphicsServer.port, mediamtxAvailable: Boolean(config.mediamtx.exe) });
   const wss = attachWebSocket(server, { state, journal, runner, engineInfo, config });
   let checkpointTimer = null;
 
@@ -127,19 +129,23 @@ export async function createEngine(overrides = {}) {
 
   async function stop() {
     if (checkpointTimer) clearInterval(checkpointTimer);
+    if (state.state.recording.active) {
+      await recorder.stop({ reason: 'engine-stop' }).catch(() => {});
+    }
     try {
       journal.checkpoint(state.snapshot());
     } catch {
       /* best effort */
     }
     journal.append({ type: 'state', detail: { event: 'engine.stop' } });
+    if (state.state.streaming.active) await streaming.stop().catch(() => {});
     wss.close();
     await graphicsServer.stop().catch(() => {});
     await new Promise((r) => server.close(r));
     await supervisor.stopAll();
   }
 
-  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, start, stop, obs, mediamtx, show, graphics, graphicsServer };
+  return { config, state, journal, session, supervisor, adapter, recorder, runner, server, wss, start, stop, obs, mediamtx, show, graphics, graphicsServer, streaming };
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {

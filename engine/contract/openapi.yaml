@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remux UltraHD Engine API
-  version: 1.2.0
+  version: 1.3.0
   summary: Control and telemetry contract between the Remux engine and any panel.
   description: |
     The engine is the only writer. It owns the show state, supervises OBS Studio,
@@ -783,37 +783,23 @@ x-remux-decisions:
 x-remux-changelog:
   description: Contract changes, newest first. A panel built against a newer contract fails loudly, by design.
   entries:
+    - version: 1.3.0
+      changes:
+        - Added GET /capabilities so a panel draws only what this machine can really do.
+        - Added GET /transitions and transition.setPreset, with available false when the running OBS cannot perform a preset.
+        - ISO recording is live, with per-source rows in recording.iso carrying path, bytes and a state of starting, writing, stalled, closed or failed.
+        - Streaming is one encode fanned out by MediaMTX, and streaming.destinations state is measured from the program path.
+    - version: 1.2.0
+      changes:
+        - Graphics ship as engine-served browser sources pushed over Server-Sent Events.
+        - Show files are JSON in the engine shows directory, and show.load reconciles OBS to them.
     - version: 1.1.0
       changes:
         - Added scenes to the snapshot, and stated that scene ids and source ids are different namespaces.
         - Added GET /frames/{bus} for program and preview pictures.
-        - Added transition.cut, one call for one button, restoring the selected transition afterwards.
-        - Added audio.setMaster, documented as a fan-out because OBS has no master bus.
+        - Added transition.cut and audio.setMaster, the latter documented as a fan-out because OBS has no master bus.
         - Added GET /shows so load and save can pick from a list.
-        - Stated the WebSocket bearer token route, header or query parameter.
-        - Stated client message discrimination explicitly. No envelope wrapper, the command object is the message.
+        - Stated the WebSocket bearer token route and the client message discrimination explicitly.
     - version: 1.0.0
       changes:
         - First published contract.
-
-x-remux-graphics:
-  description: |
-    Graphics are real, not simulated. The engine serves one HTML page per graphic key on
-    its own port (default 8738, loopback only), OBS loads that page as a browser source
-    with alpha, and the engine pushes updates to it over Server-Sent Events. A panel
-    never renders graphics itself; it calls graphics.trigger, graphics.update,
-    graphics.clear and graphics.ticker.set, and the picture follows within a frame or two.
-  page: http://127.0.0.1:8738/cg/{key}
-  events: http://127.0.0.1:8738/cg/{key}/events
-  notes:
-    - The page is transparent, so OBS composites it over program without a key colour.
-    - show.load creates the browser sources for a show graphics entries automatically.
-    - A graphic OBS has not loaded still updates in state, so a panel is never lied to about what it sent.
-
-x-remux-showfiles:
-  description: |
-    A show file is JSON: version, name, transition, scenes, sources, graphics and
-    destinations. show.save writes one from the live state; show.load reads one and
-    reconciles OBS to it, creating missing scenes, inputs and CG browser sources rather
-    than replacing what is already there. Files live in the engine shows directory and
-    GET /shows lists them.

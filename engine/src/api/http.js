@@ -2,6 +2,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import nodePath from 'node:path';
 import { CommandError } from '../commands.js';
+import { availablePresets } from '../transitions.js';
 
 const send = (res, status, body, headers = {}) => {
   const isJson = typeof body === 'object' && !Buffer.isBuffer(body);
@@ -45,7 +46,7 @@ const matchFrame = (p) => {
 };
 
 export function createServer(ctx) {
-  const { state, journal, runner, session, supervisor, adapter, config, engineInfo } = ctx;
+  const { state, journal, runner, session, supervisor, adapter, config, engineInfo, graphicsPort = null, mediamtxAvailable = false } = ctx;
 
   return http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
@@ -99,6 +100,19 @@ export function createServer(ctx) {
         if (!src) throw Object.assign(new Error('unknown source'), { status: 404, code: 'NOT_FOUND' });
         const width = Math.min(1920, Number(url.searchParams.get('width') || 320));
         return send(res, 200, await adapter.screenshot(src.name, width), { 'content-type': 'image/jpeg' });
+      }
+      if (req.method === 'GET' && path === '/v1/transitions') {
+        return send(res, 200, await availablePresets(adapter.client));
+      }
+      if (req.method === 'GET' && path === '/v1/capabilities') {
+        const gPort = typeof graphicsPort === 'function' ? graphicsPort() : graphicsPort;
+        return send(res, 200, {
+          engine: engineInfo(),
+          obs: adapter.capabilities,
+          graphics: { port: gPort, pageTemplate: 'http://127.0.0.1:' + gPort + '/cg/{key}' },
+          recording: { segments: true, iso: Boolean(adapter.capabilities.isoFilter) },
+          destinations: { mediamtxForward: Boolean(mediamtxAvailable) },
+        });
       }
       const bus = matchFrame(path);
       if (req.method === 'GET' && bus) {

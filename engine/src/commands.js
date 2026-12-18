@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { nowIso } from './util.js';
+import { findPreset } from './transitions.js';
 
 const TYPES = {
   string: (v) => typeof v === 'string',
@@ -22,7 +23,7 @@ export class CommandError extends Error {
 const hash = (v) => createHash('sha256').update(JSON.stringify(v ?? null)).digest('hex');
 
 export class CommandRunner {
-  constructor({ journal, state, session, adapter, recorder, supervisor, config, show, graphics, destinations = [] }) {
+  constructor({ journal, state, session, adapter, recorder, supervisor, config, show, graphics, streaming, destinations = [] }) {
     this.journal = journal;
     this.state = state;
     this.session = session;
@@ -31,6 +32,7 @@ export class CommandRunner {
     this.supervisor = supervisor;
     this.config = config;
     this.show = show;
+    this.streaming = streaming;
     this.graphics = graphics;
     this.destinations = destinations;
     this.specs = this.buildSpecs();
@@ -61,6 +63,23 @@ export class CommandRunner {
           const out = await A().cut();
           await this.applyAfv();
           return out;
+        },
+      },
+      'transition.setPreset': {
+        params: { presetId: 'string' },
+        apply: async (p) => {
+          const preset = findPreset(p.presetId);
+          if (!preset) throw new CommandError('NOT_FOUND', 'unknown preset: ' + p.presetId);
+          const list = await A().client.request('GetSceneTransitionList');
+          const kinds = (list.transitions || []).map((t) => t.transitionName);
+          if (kinds.length && !kinds.includes(preset.kind)) {
+            throw new CommandError('NOT_READY', 'OBS has no transition called ' + preset.kind);
+          }
+          await A().setTransition(preset.kind, preset.durationMs);
+          if (preset.settings) {
+            await A().client.request('SetCurrentSceneTransitionSettings', { transitionSettings: preset.settings, overlay: false }).catch(() => {});
+          }
+          return { presetId: preset.id, kind: preset.kind, durationMs: preset.durationMs };
         },
       },
       'transition.set': { params: { kind: 'string' }, apply: async (p) => A().setTransition(p.kind) },
@@ -137,20 +156,13 @@ export class CommandRunner {
       'recording.split': { params: {}, apply: async () => this.recorder.split() },
       'recording.setIso': {
         params: { sourceId: 'string', enabled: 'boolean' },
-        apply: async (p) => {
-          const src = this.findSource(p.sourceId);
-          await A().setIso(src.name, p.enabled, this.state.state.recording.sessionDir);
-          this.journal.append({ type: 'recording', detail: { event: p.enabled ? 'iso.started' : 'iso.stopped', source: src.name } });
-        },
+        apply: async (p) => (p.enabled ? this.recorder.startIso(p.sourceId) : this.recorder.stopIso(p.sourceId)),
       },
       'streaming.start': {
         params: { 'destinationIds?': 'array' },
-        apply: async () => {
-          await A().startStream();
-          this.journal.append({ type: 'streaming', detail: { event: 'started' } });
-        },
+        apply: async (p) => this.streaming.start(p.destinationIds),
       },
-      'streaming.stop': { params: {}, apply: async () => { await A().stopStream(); this.journal.append({ type: 'streaming', detail: { event: 'stopped' } }); } },
+      'streaming.stop': { params: {}, apply: async () => this.streaming.stop() },
       'engine.reconcile': { params: {}, apply: async () => { await this.adapter.adopt(); } },
     };
   }

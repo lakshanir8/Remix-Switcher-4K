@@ -33,20 +33,74 @@ export class Recorder {
     });
     this.journal.append({ type: 'recording', detail: { event: 'started', dir, segmentSeconds: segs } });
     for (const sourceId of isoSourceIds) {
-      const src = this.state.state.sources.find((x) => x.id === sourceId || x.name === sourceId);
-      if (!src) continue;
-      try {
-        await this.adapter.setIso(src.name, true, dir);
-        this.journal.append({ type: 'recording', detail: { event: 'iso.started', source: src.name } });
-      } catch (err) {
-        this.journal.append({ type: 'recording', outcome: 'failed', detail: { event: 'iso.failed', source: src.name, reason: err.message } });
-        this.state.mutate((s) => {
-          s.recording.lastError = err.message;
-        });
-      }
+      await this.startIso(sourceId).catch(() => {});
     }
     this.startTracking();
     this.startDiskGuard();
+  }
+
+  /** ISO: a per-source recorder filter, confirmed by watching its file actually grow. */
+  async startIso(sourceId) {
+    const src = this.state.state.sources.find((x) => x.id === sourceId || x.name === sourceId);
+    if (!src) throw Object.assign(new Error('unknown source: ' + sourceId), { code: 'NOT_FOUND' });
+    const file = path.join(this.dir || '.', 'iso-' + src.name.replace(/\W+/g, '-') + '.mkv');
+    try {
+      await this.adapter.setIso(src.name, true, this.dir);
+    } catch (err) {
+      this.journal.append({ type: 'recording', outcome: 'failed', detail: { event: 'iso.failed', source: src.name, reason: err.message } });
+      this.state.mutate((s) => {
+        s.recording.lastError = err.message;
+        if (!s.recording.iso.find((i) => i.sourceId === src.id)) {
+          s.recording.iso.push({ sourceId: src.id, active: false, path: file, bytes: null, state: 'failed', error: err.message });
+        }
+      });
+      throw err;
+    }
+    this.state.mutate((s) => {
+      const row = s.recording.iso.find((i) => i.sourceId === src.id);
+      const next = { sourceId: src.id, active: true, path: file, bytes: null, state: 'starting', error: null, startedAt: new Date().toISOString() };
+      if (row) Object.assign(row, next);
+      else s.recording.iso.push(next);
+    });
+    this.journal.append({ type: 'recording', detail: { event: 'iso.started', source: src.name, path: file } });
+    return { sourceId: src.id, path: file, active: true };
+  }
+
+  async stopIso(sourceId) {
+    const src = this.state.state.sources.find((x) => x.id === sourceId || x.name === sourceId);
+    if (!src) throw Object.assign(new Error('unknown source: ' + sourceId), { code: 'NOT_FOUND' });
+    await this.adapter.setIso(src.name, false, this.dir);
+    this.state.mutate((s) => {
+      const row = s.recording.iso.find((i) => i.sourceId === src.id);
+      if (row) {
+        row.active = false;
+        row.state = 'closed';
+      }
+    });
+    this.journal.append({ type: 'recording', detail: { event: 'iso.stopped', source: src.name } });
+    return { sourceId: src.id, active: false };
+  }
+
+  /** A filter that is set but writes nothing is not a recording; say so. */
+  checkIso() {
+    const rows = this.state.state.recording.iso;
+    if (!rows.length) return;
+    this.state.mutate((s) => {
+      for (const row of s.recording.iso) {
+        if (!row.active || !row.path) continue;
+        try {
+          const st = fs.statSync(row.path);
+          const grew = row.bytes != null && st.size > row.bytes;
+          row.bytes = st.size;
+          row.state = st.size > 0 ? 'writing' : 'starting';
+          if (st.size === 0 && row.startedAt && Date.now() - Date.parse(row.startedAt) > 10000) row.state = 'stalled';
+          if (grew) row.lastGrewAt = new Date().toISOString();
+        } catch {
+          row.bytes = row.bytes ?? 0;
+          if (row.state === 'writing') row.state = 'stalled';
+        }
+      }
+    });
   }
 
   startTracking() {
@@ -84,6 +138,7 @@ export class Recorder {
     }
     this.lastBytes = total;
     this.lastBytesAt = now;
+    this.checkIso();
     const free = diskFreeBytes(this.dir);
     this.state.mutate((s) => {
       s.recording.segments = segments;

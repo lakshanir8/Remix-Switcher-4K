@@ -60,7 +60,9 @@ export class MediaMtxClient {
     return this.req('GET', '/recordings/list?path=' + encodeURIComponent(pathName));
   }
 
+  /** MediaMTX v1.x wants forward entries as objects, not bare URL strings. */
   setForward(name, urls) {
-    return this.ensurePath(name, { forward: urls });
+    const forward = (urls || []).map((dest) => ({ dest }));
+    return this.ensurePath(name, { forward });
   }
 }
