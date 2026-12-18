@@ -46,6 +46,7 @@ export function emptyState(engine) {
     sources: [],
     audio: { masterDb: 0, tracks: [] },
     graphics: [],
+    players: [],
     recording: {
       active: false,
       sessionDir: null,

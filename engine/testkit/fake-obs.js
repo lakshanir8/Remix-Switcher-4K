@@ -6,7 +6,7 @@ const sha256b64 = (s) => crypto.createHash('sha256').update(s).digest('base64');
 // Test double for OBS: faithful obs-websocket 5.x server for the request subset the
 // engine uses. A double, not OBS. docs/decisions.md D5 keeps real OBS as a release gate.
 export class FakeObs {
-  constructor({ port = 0, password = '', isoFilter = true } = {}) {
+  constructor({ port = 0, password = '', isoFilter = true, media = false } = {}) {
     this.port = port;
     this.isoFilter = isoFilter;
     this.password = password;
@@ -18,6 +18,7 @@ export class FakeObs {
       { inputName: 'CAM 1', inputKind: 'decklink-input' },
       { inputName: 'CAM 2', inputKind: 'decklink-input' },
       { inputName: 'WIDE', inputKind: 'ndi_source' },
+      ...(media ? [{ inputName: 'CLIP 1', inputKind: 'ffmpeg_source' }, { inputName: 'CLIP 2', inputKind: 'ffmpeg_source' }] : []),
     ];
     this.volumes = new Map(this.inputs.map((i) => [i.inputName, -6]));
     this.mutes = new Map(this.inputs.map((i) => [i.inputName, false]));
@@ -25,6 +26,10 @@ export class FakeObs {
     this.stream = { active: false };
     this.transition = { transitionName: 'Fade', transitionDuration: 300 };
     this.filters = new Map();
+    this.media = new Map(media ? [
+      ['CLIP 1', { state: 'stopped', cursor: 0, duration: 120000, file: null }],
+      ['CLIP 2', { state: 'stopped', cursor: 0, duration: 45000, file: null }],
+    ] : []);
     this.calls = [];
   }
 
@@ -143,6 +148,33 @@ export class FakeObs {
         return ok({ sceneItemId: 1 });
       case 'SetSceneItemEnabled':
         return ok();
+      case 'GetMediaInputStatus': {
+        const m = this.media.get(requestData.inputName);
+        if (!m) return bad('no media input ' + requestData.inputName);
+        const enumOf = { idle: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_NONE', playing: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_PLAYING', paused: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_PAUSED', stopped: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_STOPPED', ended: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_ENDED', error: 'OBS_WEBSOCKET_MEDIA_INPUT_STATE_ERROR' };
+        return ok({ mediaState: enumOf[m.state] || enumOf.idle, mediaDuration: m.duration, mediaCursor: m.cursor });
+      }
+      case 'TriggerMediaInputAction': {
+        const m = this.media.get(requestData.inputName);
+        if (!m) return bad('no media input ' + requestData.inputName);
+        const action = requestData.mediaAction;
+        if (action === 1) m.state = 'playing';
+        else if (action === 2) m.state = 'paused';
+        else if (action === 3) { m.state = 'stopped'; m.cursor = 0; }
+        else if (action === 4) { m.state = 'playing'; m.cursor = 0; }
+        else return bad('unsupported media action ' + action);
+        return ok();
+      }
+      case 'SetInputSettings': {
+        const m = this.media.get(requestData.inputName);
+        if (m) {
+          if (requestData.inputSettings?.local_file) m.file = requestData.inputSettings.local_file;
+          return ok();
+        }
+        const input = this.inputs.find((i) => i.inputName === requestData.inputName);
+        if (!input) return bad('no input ' + requestData.inputName);
+        return ok();
+      }
       case 'GetRecordStatus':
         return ok({ outputActive: this.record.active, outputPaused: false, outputTimecode: '00:00:00.000', outputDuration: 0, outputBytes: 0 });
       case 'SetRecordDirectory':

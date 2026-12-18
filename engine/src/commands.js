@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { nowIso } from './util.js';
 import { findPreset } from './transitions.js';
@@ -140,10 +141,28 @@ export class CommandRunner {
       'graphics.update': { params: { key: 'string', data: 'object' }, apply: async (p) => this.graphics.update(p.key, p.data) },
       'graphics.clear': { params: { key: 'string' }, apply: async (p) => this.graphics.clear(p.key) },
       'graphics.ticker.set': { params: { text: 'string', 'speed?': 'number', active: 'boolean' }, apply: async (p) => this.graphics.setTicker({ text: p.text, speed: p.speed, active: p.active }) },
-      'playback.load': { params: { playerId: 'string', path: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
-      'playback.play': { params: { playerId: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
-      'playback.pause': { params: { playerId: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
-      'playback.restart': { params: { playerId: 'string' }, apply: async () => { throw new CommandError('NOT_READY', 'playback lands in milestone 2'); } },
+      'playback.load': {
+        params: { playerId: 'string', path: 'string' },
+        apply: async (p) => {
+          const player = this.findPlayer(p.playerId);
+          if (!fs.existsSync(p.path)) throw new CommandError('INVALID_PARAMS', 'clip not found: ' + p.path);
+          const stat = fs.statSync(p.path);
+          if (!stat.isFile()) throw new CommandError('INVALID_PARAMS', 'not a file: ' + p.path);
+          await this.adapter.setMediaFile(player.sourceName, p.path);
+          this.state.mutate((s) => {
+            const row = s.players.find((x) => x.id === player.id);
+            if (row) {
+              row.path = p.path;
+              row.durationMs = row.durationMs || 0;
+            }
+          });
+          this.journal.append({ type: 'action', detail: { event: 'playback.loaded', playerId: player.id, sourceName: player.sourceName, path: p.path, bytes: stat.size } });
+          return this.playerState(player.id);
+        },
+      },
+      'playback.play': { params: { playerId: 'string' }, apply: async (p) => this.transport(p.playerId, 'play') },
+      'playback.pause': { params: { playerId: 'string' }, apply: async (p) => this.transport(p.playerId, 'pause') },
+      'playback.restart': { params: { playerId: 'string' }, apply: async (p) => this.transport(p.playerId, 'restart') },
       'recording.start': {
         params: { 'isoSourceIds?': 'array' },
         apply: async (p) => {
@@ -165,6 +184,27 @@ export class CommandRunner {
       'streaming.stop': { params: {}, apply: async () => this.streaming.stop() },
       'engine.reconcile': { params: {}, apply: async () => { await this.adapter.adopt(); } },
     };
+  }
+
+  findPlayer(idOrName) {
+    const players = this.state.state.players || [];
+    const player = players.find((p) => p.id === idOrName || p.sourceName === idOrName || p.name === idOrName);
+    if (!player) throw new CommandError('NOT_FOUND', 'unknown player: ' + idOrName);
+    return player;
+  }
+
+  playerState(playerId) {
+    const row = (this.state.state.players || []).find((p) => p.id === playerId);
+    if (!row) throw new CommandError('NOT_FOUND', 'unknown player: ' + playerId);
+    return { playerId: row.id, sourceName: row.sourceName, state: row.state, positionMs: row.positionMs, durationMs: row.durationMs, path: row.path };
+  }
+
+  async transport(playerId, action) {
+    const player = this.findPlayer(playerId);
+    if (!player.sourceName) throw new CommandError('NOT_READY', 'player has no OBS source: ' + playerId);
+    await this.adapter.mediaAction(player.sourceName, action);
+    this.journal.append({ type: 'action', detail: { event: 'playback.' + action, playerId: player.id, sourceName: player.sourceName } });
+    return this.playerState(player.id);
   }
 
   findSource(idOrName) {

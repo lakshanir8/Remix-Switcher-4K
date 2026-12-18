@@ -30,6 +30,7 @@ const DEFAULTS = {
   recording: { segmentSeconds: 600, minFreeBytes: 20 * 1024 ** 3, warnFreeBytes: 50 * 1024 ** 3 },
   journal: { checkpointIntervalMs: 30000 },
   destinations: [],
+  players: [],
 };
 
 function merge(base, over) {

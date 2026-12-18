@@ -42,7 +42,7 @@ export async function createEngine(overrides = {}) {
   const resumed = session.resume();
 
   const obs = new ObsClient({ host: config.obs.host, port: config.obs.port, password: config.obs.password });
-  const adapter = new ObsAdapter({ client: obs, state, journal, log });
+  const adapter = new ObsAdapter({ client: obs, state, journal, log, config });
   const mediamtx = new MediaMtxClient({ host: '127.0.0.1', apiPort: config.mediamtx.apiPort });
   const supervisor = new Supervisor({ journal, state, healthIntervalMs: config.obs.healthIntervalMs, log });
 

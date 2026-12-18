@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Remux UltraHD Engine API
-  version: 1.4.0
+  version: 1.5.0
   summary: Control and telemetry contract between the Remux engine and any panel.
   description: |
     The engine is the only writer. It owns the show state, supervises OBS Studio,
@@ -387,7 +387,7 @@ components:
           additionalProperties: true
     Snapshot:
       type: object
-      required: [stateVersion, engine, session, program, preview, transition, sources, audio, graphics, recording, streaming, processes, health]
+      required: [stateVersion, engine, session, program, preview, transition, sources, audio, graphics, players, recording, streaming, processes, health]
       properties:
         stateVersion: { type: integer }
         engine:
@@ -426,12 +426,31 @@ components:
         graphics:
           type: array
           items: { $ref: '#/components/schemas/Graphic' }
+        players:
+          type: array
+          items: { $ref: '#/components/schemas/Player' }
         recording: { $ref: '#/components/schemas/Recording' }
         streaming: { $ref: '#/components/schemas/Streaming' }
         processes:
           type: array
           items: { $ref: '#/components/schemas/Process' }
         health: { $ref: '#/components/schemas/Health' }
+    Player:
+      type: object
+      required: [id, sourceName, state]
+      description: A clip player. Each player is an OBS media input; the engine owns the mapping and the transport.
+      properties:
+        id: { type: string }
+        name: { type: string }
+        sourceName: { type: string, description: The OBS input the player drives. }
+        path: { type: string, nullable: true, description: The file last loaded, or null. }
+        state:
+          type: string
+          enum: [idle, playing, paused, stopped, ended, error]
+          description: As OBS reports it. idle means OBS gave no state for the input.
+        positionMs: { type: integer }
+        durationMs: { type: integer }
+        updatedAt: { type: string, format: date-time, nullable: true }
     Capabilities:
       type: object
       properties:
@@ -880,6 +899,11 @@ x-remux-decisions:
 x-remux-changelog:
   description: Contract changes, newest first. A panel built against a newer contract fails loudly, by design.
   entries:
+    - version: 1.5.0
+      changes:
+        - Added the Player schema and the players array to the Snapshot, which the four playback commands act on.
+        - The four playback commands now work instead of answering NOT_READY. playback.load refuses a path that does not exist with INVALID_PARAMS; an unknown player is NOT_FOUND.
+        - Named where the player list comes from: the configured players, plus every OBS media input not named by one.
     - version: 1.4.0
       changes:
         - Added the GET /capabilities path and the Capabilities schema, covering the engine block, the probed OBS flags, the graphics port and page template, the recording flags and the fan-out flag.

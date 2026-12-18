@@ -14,8 +14,9 @@ const KIND_MAP = [
 const kindOf = (inputKind = '') => (KIND_MAP.find(([re]) => re.test(inputKind)) || [null, 'other'])[1];
 
 export class ObsAdapter {
-  constructor({ client, state, journal, log }) {
+  constructor({ client, state, journal, log, config }) {
     this.client = client;
+    this.config = config || { players: [] };
     this.state = state;
     this.journal = journal;
     this.log = log;
@@ -64,12 +65,14 @@ export class ObsAdapter {
       });
     }
 
+    const playerRows = this.playerRowsFor(sourceRows);
     this.state.mutate((s) => {
       s.program = { sceneId: scenes.currentProgramSceneName ?? null, sceneName: scenes.currentProgramSceneName ?? null, since: s.program.since ?? nowIso() };
       s.preview = { sceneId: scenes.currentPreviewSceneName ?? null, sceneName: scenes.currentPreviewSceneName ?? null, since: nowIso() };
       s.sources = sourceRows;
       s.scenes = (scenes.scenes || []).map((sc) => ({ id: sc.sceneName, name: sc.sceneName, index: sc.sceneIndex }));
       s.audio.tracks = sourceRows.map((r) => ({ ...r.audio, sourceId: r.id }));
+      s.players = playerRows;
       if (transition && transition.transitionName) {
         s.transition.kind = transition.transitionName;
         s.transition.durationMs = transition.transitionDuration ?? s.transition.durationMs;
@@ -81,7 +84,31 @@ export class ObsAdapter {
       type: 'state',
       detail: { event: 'obs.adopted', scenes: (scenes.scenes || []).length, inputs: sourceRows.length, studioMode: Boolean(studio.studioModeEnabled), program: scenes.currentProgramSceneName ?? null },
     });
+    for (const row of playerRows) await this.refreshPlayer(row.sourceName);
     return { scenes: scenes.scenes || [], studioMode: Boolean(studio.studioModeEnabled) };
+  }
+
+  /** The clip players are OBS media inputs. Configured players win; other media inputs are picked up too. */
+  playerRowsFor(sourceRows) {
+    const configured = Array.isArray(this.config.players) ? this.config.players : [];
+    const rows = [];
+    const seen = new Set();
+    for (const p of configured) {
+      const sourceName = p.sourceName || p.source || p.id;
+      seen.add(sourceName);
+      rows.push({ id: p.id || sourceName, name: p.name || p.id || sourceName, sourceName, path: p.path || null, state: 'idle', positionMs: 0, durationMs: 0, updatedAt: null });
+    }
+    for (const src of sourceRows) {
+      if (src.kind !== 'media' || seen.has(src.name)) continue;
+      rows.push({ id: src.name, name: src.name, sourceName: src.name, path: null, state: 'idle', positionMs: 0, durationMs: 0, updatedAt: null });
+    }
+    return rows;
+  }
+
+  async refreshPlayers() {
+    const rows = this.state.state.players || [];
+    for (const row of rows) await this.refreshPlayer(row.sourceName);
+    return rows.length;
   }
 
   async readAudio(inputName) {
@@ -282,6 +309,40 @@ export class ObsAdapter {
       }
     });
     return { masterDb: volumeDb, deltaDb: delta, applied: 'fanout', sources: moved.length };
+  }
+
+  /** Media transport. The two clip players are OBS media inputs, driven by their own actions. */
+  async mediaAction(inputName, action) {
+    const ACTIONS = { none: 0, play: 1, pause: 2, stop: 3, restart: 4, next: 5, previous: 6 };
+    const mediaAction = ACTIONS[action];
+    if (mediaAction === undefined) throw Object.assign(new Error('unknown media action: ' + action), { code: 'INVALID_PARAMS' });
+    await this.client.request('TriggerMediaInputAction', { inputName, mediaAction });
+    await this.refreshPlayer(inputName);
+    return { inputName, action };
+  }
+
+  async setMediaFile(inputName, file) {
+    await this.client.request('SetInputSettings', { inputName, inputSettings: { local_file: file, is_local_file: true }, overlay: true });
+    await this.client.request('TriggerMediaInputAction', { inputName, mediaAction: 4 }).catch(() => {});
+    await this.refreshPlayer(inputName);
+    return { inputName, file };
+  }
+
+  async refreshPlayer(inputName) {
+    const status = await this.client.request('GetMediaInputStatus', { inputName }).catch(() => null);
+    if (!status) return null;
+    const map = { OBS_WEBSOCKET_MEDIA_INPUT_STATE_NONE: 'idle', OBS_WEBSOCKET_MEDIA_INPUT_STATE_PLAYING: 'playing', OBS_WEBSOCKET_MEDIA_INPUT_STATE_PAUSED: 'paused', OBS_WEBSOCKET_MEDIA_INPUT_STATE_STOPPED: 'stopped', OBS_WEBSOCKET_MEDIA_INPUT_STATE_ENDED: 'ended', OBS_WEBSOCKET_MEDIA_INPUT_STATE_ERROR: 'error' };
+    const state = map[status.mediaState] || 'idle';
+    this.state.mutate((s) => {
+      const row = s.players.find((p) => p.sourceName === inputName);
+      if (row) {
+        row.state = state;
+        row.positionMs = Number(status.mediaCursor ?? 0);
+        row.durationMs = Number(status.mediaDuration ?? 0);
+        row.updatedAt = nowIso();
+      }
+    });
+    return { state, positionMs: status.mediaCursor, durationMs: status.mediaDuration };
   }
 
   async ensureIsoFilter(sourceName) {
