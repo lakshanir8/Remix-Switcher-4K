@@ -1,4 +1,4 @@
-import type { ApiError, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot } from './wire';
+import type { ApiError, Capabilities, CommandOutcome, CommandParams, CommandResult, CommandType, JournalEntry, ServerMessage, Snapshot, TransitionPreset } from './wire';
 
 export type ConnStatus = 'connecting' | 'live' | 'stale' | 'reconnecting' | 'offline';
 
@@ -62,6 +62,20 @@ export class EngineClient {
   /** Program or preview picture, from the contract's /frames/{bus} path. */
   frameUrl(bus: 'program' | 'preview', width = 960, rev = 0): string {
     return `${this.httpBase}/frames/${bus}?width=${width}&rev=${rev}`;
+  }
+
+  /** What this machine can actually do, read before drawing a control that needs it. */
+  async fetchCapabilities(): Promise<Capabilities> {
+    const r = await fetch(`${this.httpBase}/capabilities`, { headers: this.headers({ Accept: 'application/json' }) });
+    if (!r.ok) throw new Error(`capabilities ${r.status}`);
+    return (await r.json()) as Capabilities;
+  }
+
+  /** The transition library, each preset with whether the running OBS can perform it. */
+  async fetchTransitions(): Promise<TransitionPreset[]> {
+    const r = await fetch(`${this.httpBase}/transitions`, { headers: this.headers({ Accept: 'application/json' }) });
+    if (!r.ok) throw new Error(`transitions ${r.status}`);
+    return (await r.json()) as TransitionPreset[];
   }
 
   /** The show files the engine can load, newest first. */

@@ -22,7 +22,9 @@ function RecordCard() {
   const writing = segments.find((seg) => seg.state === 'writing') ?? null;
   const elapsed = useElapsed(writing?.startedAt, !!rec?.active && !!writing);
   const active = !!rec?.active;
-  const iso = (rec?.iso ?? []).filter((i) => i.active);
+  const iso = rec?.iso ?? [];
+  const canSplit = s.capabilities?.obs?.recordSplit === true;
+  const canIso = s.capabilities?.recording?.iso === true;
 
   return (
     <div className="out-card">
@@ -39,7 +41,13 @@ function RecordCard() {
         <dt>Session dir</dt>
         <dd>{rec?.sessionDir ?? 'not opened'}</dd>
         <dt>ISO</dt>
-        <dd>{iso.length ? iso.map((i) => sourceById(s.state, i.sourceId)?.name ?? i.sourceId).join(', ') : 'none'}</dd>
+        <dd>
+          {!canIso
+            ? 'this machine has no per-source recorder filter'
+            : iso.length
+              ? `${iso.filter((i) => i.active).length} of ${iso.length} sources recording separately`
+              : 'none'}
+        </dd>
         <dt>Disk free</dt>
         <dd>
           {fmtBytes(rec?.diskFreeBytes)} {rec?.estimatedRemainingMinutes !== null && rec?.estimatedRemainingMinutes !== undefined ? `· ~${Math.round(rec.estimatedRemainingMinutes)} min left` : ''}
@@ -60,17 +68,32 @@ function RecordCard() {
           {active ? <Square size={16} aria-hidden="true" /> : <Circle size={16} aria-hidden="true" />}
           {active ? 'Stop recording' : 'Start recording'}
         </button>
-        <button
-          type="button"
-          className="btn sq"
-          aria-label="Split the recording into a new segment"
-          title="Split segment"
-          disabled={locked || !active}
-          onClick={() => void command('recording.split', {})}
-        >
-          <Zap size={18} aria-hidden="true" />
-        </button>
+        {canSplit ? (
+          <button
+            type="button"
+            className="btn sq"
+            aria-label="Split the recording into a new segment"
+            title="Split segment"
+            disabled={locked || !active}
+            onClick={() => void command('recording.split', {})}
+          >
+            <Zap size={18} aria-hidden="true" />
+          </button>
+        ) : null}
       </div>
+      {canIso && iso.length ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+          {iso.map((row) => (
+            <div key={row.sourceId} className="iso-row">
+              <span className="iso-name">{sourceById(s.state, row.sourceId)?.name ?? row.sourceId}</span>
+              <span className={`state-tag ${row.state === 'writing' ? 'live' : row.state === 'stalled' || row.state === 'failed' ? 'cued' : ''}`}>
+                {row.state ?? 'unknown'}
+              </span>
+              <span className="mono dim" style={{ fontSize: 11 }}>{fmtBytes(row.bytes ?? null)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
       {segments.length ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
           {segments.slice(-4).reverse().map((seg) => (
@@ -116,6 +139,11 @@ function StreamCard() {
           </div>
         ))}
         {!(stream?.destinations ?? []).length ? <p className="dim" style={{ fontSize: 12 }}>The engine reports no destinations.</p> : null}
+        {s.capabilities && s.capabilities.destinations?.mediamtxForward === false ? (
+          <p className="dim" style={{ fontSize: 11 }}>
+            One destination: MediaMTX is not configured on this machine, so there is no fan-out.
+          </p>
+        ) : null}
       </div>
       <button
         type="button"

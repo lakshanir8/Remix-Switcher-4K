@@ -206,6 +206,32 @@ export function ShowPanel() {
 
       <div className="out-card">
         <div className="out-head">
+          <h3>What this machine can do</h3>
+          <span className="spacer" />
+          <span className="dim" style={{ fontSize: 11 }}>GET /capabilities</span>
+        </div>
+        {s.capabilities ? (
+          <dl className="kv">
+            <dt>Record split</dt>
+            <dd>{s.capabilities.obs?.recordSplit ? 'OBS exposes it' : 'not available on this OBS'}</dd>
+            <dt>ISO filter</dt>
+            <dd>{s.capabilities.obs?.isoFilter ?? 'none installed'}</dd>
+            <dt>Segments</dt>
+            <dd>{s.capabilities.recording?.segments ? 'yes' : 'no'}</dd>
+            <dt>ISO recording</dt>
+            <dd>{s.capabilities.recording?.iso ? 'yes' : 'no'}</dd>
+            <dt>Fan-out</dt>
+            <dd>{s.capabilities.destinations?.mediamtxForward ? 'MediaMTX forward' : 'single destination'}</dd>
+            <dt>Graphics</dt>
+            <dd className="mono">{s.capabilities.graphics?.pageTemplate ?? 'no CG page server'}</dd>
+          </dl>
+        ) : (
+          <p className="dim" style={{ fontSize: 12 }}>The engine has not reported its capabilities yet.</p>
+        )}
+      </div>
+
+      <div className="out-card">
+        <div className="out-head">
           <h3>Connection</h3>
         </div>
         <dl className="kv">

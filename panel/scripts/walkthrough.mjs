@@ -119,6 +119,39 @@ await new Promise((r) => setTimeout(r, 400));
 const theme2 = await page.evaluate(() => document.documentElement.dataset.theme);
 check('the appearance control cycles and re-themes', theme1 !== theme2, `${theme1} -> ${theme2}`);
 
+// capability gate: this machine cannot split, so the split control must not exist
+const splitPresent = await page.evaluate(() => !!document.querySelector('[aria-label="Split the recording into a new segment"]'));
+check('capability gate hides split when OBS cannot split', !splitPresent, splitPresent ? 'control drawn' : 'not drawn');
+
+// transition library: the unavailable preset is named, never offered as a control
+await page.click('.nav-pill:nth-child(1)');
+await new Promise((r) => setTimeout(r, 500));
+const presetButtons = await page.$$eval('.transition-bar .seg-item', (els) => els.map((e) => e.textContent.trim()));
+const unavailableLine = await page.evaluate(() => {
+  const p = [...document.querySelectorAll('.transition-bar p')].find((x) => x.textContent.includes('Not on this machine'));
+  return p ? p.textContent.trim() : '';
+});
+check('an unavailable preset is named and not offered', unavailableLine.includes('Stinger') && !presetButtons.includes('Stinger'), `${presetButtons.join('/')} | ${unavailableLine}`);
+
+// ISO readout: per source file size and state once ISO recording is on
+await page.click('.nav-pill:nth-child(2)');
+await new Promise((r) => setTimeout(r, 500));
+await page.evaluate(() => {
+  const b = [...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'ISO off');
+  b?.click();
+});
+await new Promise((r) => setTimeout(r, 600));
+await page.click('.nav-pill:nth-child(5)');
+await new Promise((r) => setTimeout(r, 500));
+await page.evaluate(() => {
+  const b = [...document.querySelectorAll('.out-card button')].find((x) => x.textContent.includes('Start recording'));
+  b?.click();
+});
+await new Promise((r) => setTimeout(r, 2200));
+const isoRows = await page.$$eval('.iso-row', (els) => els.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+check('ISO readout shows a size and state per source', isoRows.length > 0 && /MB|KB|B/.test(isoRows[0]) && /writing|starting/.test(isoRows[0]), isoRows[0] ?? 'no rows');
+await shot('10-iso-readout');
+
 // disconnect handling: drop the engine link through the test hook and confirm the
 // panel locks itself instead of showing stale state as if it were live
 await page.goto(`${base}/?theme=dark&engine=${encodeURIComponent(engine)}&view=control&test=1`, { waitUntil: 'networkidle2' });

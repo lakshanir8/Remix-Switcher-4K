@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { EngineClient, type ConnStatus } from '../engine/client';
-import type { CommandOutcome, CommandParams, CommandType, JournalEntry, Snapshot } from '../engine/wire';
+import type { Capabilities, CommandOutcome, CommandParams, CommandType, JournalEntry, Snapshot, TransitionPreset } from '../engine/wire';
 
 export type ViewKey = 'control' | 'multiview' | 'audio' | 'graphics' | 'output' | 'show';
 export type ThemePref = 'system' | 'light' | 'dark';
@@ -25,6 +25,8 @@ export interface PanelSnapshot {
   engineBase: string;
   actor: string;
   token: string;
+  capabilities: Capabilities | null;
+  presets: TransitionPreset[];
 }
 
 function makeStore<T>(initial: T) {
@@ -95,6 +97,8 @@ export const store = makeStore<PanelSnapshot>({
   engineBase: engineBase(),
   actor,
   token: readToken(),
+  capabilities: null,
+  presets: [],
 });
 
 export function usePanel(): PanelSnapshot {
@@ -131,6 +135,10 @@ export function startEngine(): void {
   if (client) return;
   client = new EngineClient(store.get().engineBase, {
     onHello: () => {
+      // Capabilities and the transition library are read once per connection: the
+      // machine does not gain a card or a plugin mid show.
+      void client?.fetchCapabilities().then((capabilities) => store.set({ capabilities })).catch(() => undefined);
+      void client?.fetchTransitions().then((presets) => store.set({ presets })).catch(() => undefined);
       // First paint of the journal comes from REST; live entries arrive on the socket.
       void client?.fetchJournal(40).then((entries) =>
         store.set({ journal: entries.slice().reverse().slice(0, 80) }),

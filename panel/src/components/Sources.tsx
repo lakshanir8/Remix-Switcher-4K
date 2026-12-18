@@ -56,6 +56,7 @@ export function SourceGrid() {
 
 export function SourcesDetail() {
   const s = usePanel();
+  const canIso = s.capabilities?.recording?.iso === true;
   const sources = s.state?.sources ?? [];
   const locked = s.conn.status !== 'live';
   return (
@@ -78,15 +79,19 @@ export function SourcesDetail() {
           >
             {src.visible ? 'Visible' : 'Hidden'}
           </button>
-          <button
-            type="button"
-            className="btn"
-            aria-pressed={src.isoRecording}
-            disabled={locked}
-            onClick={() => void command('recording.setIso', { sourceId: src.id, enabled: !src.isoRecording })}
-          >
-            {src.isoRecording ? 'ISO on' : 'ISO off'}
-          </button>
+          {canIso ? (
+            <button
+              type="button"
+              className="btn"
+              aria-pressed={src.isoRecording}
+              disabled={locked}
+              onClick={() => void command('recording.setIso', { sourceId: src.id, enabled: !src.isoRecording })}
+            >
+              {src.isoRecording ? 'ISO on' : 'ISO off'}
+            </button>
+          ) : (
+            <span className="dim" style={{ fontSize: 11 }}>No ISO filter on this machine</span>
+          )}
         </div>
       ))}
       {!sources.length ? <p className="dim" style={{ fontSize: 12 }}>The engine reports no sources.</p> : null}

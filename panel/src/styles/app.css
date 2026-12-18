@@ -394,6 +394,9 @@ h1, h2, h3, h4, p { margin: 0; }
 .dest .url { grid-column: 1 / -1; color: var(--dim); font-size: var(--fs-11); overflow-wrap: anywhere; }
 .dest .spacer { display: none; }
 
+.iso-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: 11px; }
+.iso-name { min-width: 0; overflow-wrap: anywhere; }
+
 /* ---------- journal / status ---------- */
 .journal { display: flex; flex-direction: column; gap: 0; }
 .journal-row { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; gap: var(--s2); padding: 9px var(--s3); border-top: 1px solid var(--line); font-size: var(--fs-12); align-items: center; }

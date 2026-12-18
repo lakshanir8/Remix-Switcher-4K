@@ -1,11 +1,11 @@
 /* eslint-disable */
 /**
  * GENERATED FILE. Do not edit by hand.
- * Source: contract/openapi.yaml, API 1.3.0
+ * Source: contract/openapi.yaml, API 1.4.0
  * Regenerate: npm run contract
  */
 
-export const CONTRACT_VERSION = '1.3.0';
+export const CONTRACT_VERSION = '1.4.0';
 export const CONTRACT_TITLE = "Remux UltraHD Engine API";
 
 export interface Command {
@@ -16,7 +16,7 @@ export interface Command {
   /** Who pressed it, for the journal. Panel supplies its own label, e.g. `panel-ipad-1`. */
   actor?: string;
   /** Command type, see `x-remux-commands` for the full list and per-type params. */
-  type: 'session.open' | 'session.close' | 'show.load' | 'show.save' | 'program.setScene' | 'preview.setScene' | 'transition.trigger' | 'transition.cut' | 'transition.set' | 'transition.setDuration' | 'transition.setTbar' | 'transition.fadeToBlack' | 'source.visibility.set' | 'source.audio.setVolume' | 'source.audio.setMute' | 'source.audio.setAfv' | 'source.audio.setDelay' | 'audio.setMaster' | 'graphics.trigger' | 'graphics.update' | 'graphics.clear' | 'graphics.ticker.set' | 'playback.load' | 'playback.play' | 'playback.pause' | 'playback.restart' | 'recording.start' | 'recording.stop' | 'recording.split' | 'recording.setIso' | 'streaming.start' | 'streaming.stop' | 'engine.reconcile';
+  type: 'session.open' | 'session.close' | 'show.load' | 'show.save' | 'program.setScene' | 'preview.setScene' | 'transition.trigger' | 'transition.cut' | 'transition.set' | 'transition.setPreset' | 'transition.setDuration' | 'transition.setTbar' | 'transition.fadeToBlack' | 'source.visibility.set' | 'source.audio.setVolume' | 'source.audio.setMute' | 'source.audio.setAfv' | 'source.audio.setDelay' | 'audio.setMaster' | 'graphics.trigger' | 'graphics.update' | 'graphics.clear' | 'graphics.ticker.set' | 'playback.load' | 'playback.play' | 'playback.pause' | 'playback.restart' | 'recording.start' | 'recording.stop' | 'recording.split' | 'recording.setIso' | 'streaming.start' | 'streaming.stop' | 'engine.reconcile';
   /** Type-specific parameters, validated per `x-remux-commands`. */
   params?: Record<string, unknown>;
 }
@@ -66,6 +66,52 @@ export interface Snapshot {
   streaming: Streaming;
   processes: Process[];
   health: Health;
+}
+
+export interface Capabilities {
+  engine?: {
+    version?: string;
+    startedAt?: string;
+    host?: string;
+    boundAddress?: string;
+    journalPath?: string;
+  };
+  /** Probed from OBS at start. `isoFilter` is null when no per-source recorder filter is installed. */
+  obs?: {
+    /** OBS exposes SplitRecordFile */
+    recordSplit?: boolean;
+    /** Filter kind found for ISO recording */
+    isoFilter?: string;
+  };
+  graphics?: {
+    /** Port of the CG page server */
+    port?: number;
+    /** URL template with a {key} placeholder to substitute */
+    pageTemplate?: string;
+  };
+  recording?: {
+    segments?: boolean;
+    /** True only when a recorder filter is present */
+    iso?: boolean;
+  };
+  destinations?: {
+    /** True when MediaMTX is configured and can fan out */
+    mediamtxForward?: boolean;
+  };
+}
+
+export interface TransitionPreset {
+  id: string;
+  name: string;
+  /** The OBS transition name this preset uses */
+  kind: string;
+  durationMs: number;
+  /** cut */
+  family?: string;
+  /** False when the running OBS cannot perform this kind */
+  available: boolean;
+  /** Transition settings applied with the preset where OBS exposes them */
+  settings?: Record<string, unknown>;
 }
 
 /** A switchable scene. A panel may send a scene id to program.setScene or preview.setScene. Source ids and scene ids are different namespaces: a source is what a tile shows, a scene is what a bus carries. In a one-source-per-scene show they often look identical, but they are not interchangeable.  */
@@ -135,10 +181,21 @@ export interface Recording {
     bytes?: number;
     state?: 'writing' | 'closed' | 'recovered' | 'remuxed' | 'failed';
   }[];
+  /** One row per source being recorded separately, with the file it is writing. */
   iso?: {
     sourceId?: string;
     active?: boolean;
     path?: string;
+    /** Size of the ISO file on disk */
+    bytes?: number;
+    /** `starting` before the file appears, `writing` while it grows, `stalled`
+when a filter is set but the file has not grown for ten seconds, `closed`
+when stopped, `failed` when the filter could not be set at all.
+ */
+    state?: 'starting' | 'writing' | 'stalled' | 'closed' | 'failed';
+    error?: string;
+    startedAt?: string;
+    lastGrewAt?: string;
   }[];
   diskFreeBytes?: number;
   estimatedRemainingMinutes?: number;
@@ -234,6 +291,7 @@ export type CommandType =
   | 'transition.trigger'
   | 'transition.cut'
   | 'transition.set'
+  | 'transition.setPreset'
   | 'transition.setDuration'
   | 'transition.setTbar'
   | 'transition.fadeToBlack'
@@ -282,6 +340,9 @@ export interface CommandParams {
   'transition.cut': Record<string, never>;
   'transition.set': {
     kind: string;
+  };
+  'transition.setPreset': {
+    presetId: string;
   };
   'transition.setDuration': {
     durationMs: number;

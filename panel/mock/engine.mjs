@@ -56,6 +56,23 @@ const state = {
     showFile: null,
   },
   scenes: [],
+  capabilities: {
+    engine: { version: '0.5.0-mock', startedAt, host: 'dev-laptop', boundAddress: `127.0.0.1:${port}`, journalPath: '/var/lib/remux/journal/session.jsonl' },
+    // A dev machine without SplitRecordFile: the panel must not draw the split control.
+    obs: { recordSplit: false, isoFilter: 'iso_recording_filter' },
+    graphics: { port: 8738, pageTemplate: 'http://127.0.0.1:8738/cg/{key}' },
+    recording: { segments: true, iso: true },
+    destinations: { mediamtxForward: true },
+  },
+  transitions: [
+    { id: 'cut', name: 'Cut', kind: 'Cut', durationMs: 0, family: 'cut', available: true, settings: null },
+    { id: 'fade-500', name: 'Fade 500', kind: 'Fade', durationMs: 500, family: 'fade', available: true, settings: null },
+    { id: 'fade-1000', name: 'Slow fade', kind: 'Fade', durationMs: 1000, family: 'fade', available: true, settings: null },
+    { id: 'wipe-left', name: 'Wipe left', kind: 'Wipe', durationMs: 600, family: 'wipe', available: true, settings: { direction: 'left' } },
+    { id: 'move-in', name: 'Move in', kind: 'Move', durationMs: 700, family: 'move', available: true, settings: null },
+    // No stinger is installed on this machine, so the panel must not offer it.
+    { id: 'stinger-a', name: 'Stinger', kind: 'Stinger', durationMs: 800, family: 'stinger', available: false, settings: null },
+  ],
   program: { sceneId: 'CAM 1 · FX6', sceneName: 'CAM 1 · FX6', since: startedAt },
   preview: { sceneId: 'CAM 2 · FX3', sceneName: 'CAM 2 · FX3', since: startedAt },
   transition: { kind: 'fade', durationMs: 500, inProgress: false, tbar: 0, fadeToBlack: false },
@@ -193,6 +210,14 @@ function apply(type, params = {}, actor = null) {
       state.program = { sceneId: s.id, sceneName: s.name, since: nowIso() };
       return;
     }
+    case 'transition.setPreset': {
+      const preset = state.transitions.find((p) => p.id === params.presetId);
+      if (!preset) throw Object.assign(new Error(`No preset ${params.presetId}`), { code: 'NOT_FOUND' });
+      if (!preset.available) throw Object.assign(new Error(`${preset.name} is not available on this OBS`), { code: 'NOT_READY' });
+      state.transition.kind = preset.kind.toLowerCase();
+      state.transition.durationMs = preset.durationMs;
+      return;
+    }
     case 'transition.cut': {
       if (!state.preview.sceneId) throw new Error('Preview is empty');
       state.program = { ...state.preview, since: nowIso() };
@@ -305,10 +330,18 @@ function apply(type, params = {}, actor = null) {
       state.recording.active = true;
       state.recording.lastError = null;
       state.recording.segments.push({ index: state.recording.segments.length + 1, path: `${state.recording.sessionDir}/seg-${String(state.recording.segments.length + 1).padStart(3, '0')}.mkv`, startedAt: nowIso(), endedAt: null, bytes: null, state: 'writing' });
-      if (Array.isArray(params.isoSourceIds)) {
-        for (const s of state.sources) s.isoRecording = params.isoSourceIds.includes(s.id);
-        state.recording.iso = params.isoSourceIds.map((id) => ({ sourceId: id, active: true, path: `${state.recording.sessionDir}/iso/${id}.mkv` }));
-      }
+      state.recording.iso = state.sources
+        .filter((s) => s.isoRecording)
+        .map((s) => ({
+          sourceId: s.id,
+          active: true,
+          path: `${state.recording.sessionDir}/iso/${s.id}.mkv`,
+          bytes: 0,
+          state: 'starting',
+          error: null,
+          startedAt: nowIso(),
+          lastGrewAt: nowIso(),
+        }));
       return;
     }
     case 'recording.split': {
@@ -337,7 +370,17 @@ function apply(type, params = {}, actor = null) {
       s.isoRecording = !!params.enabled;
       const existing = state.recording.iso.find((i) => i.sourceId === s.id);
       if (existing) existing.active = s.isoRecording;
-      else if (s.isoRecording) state.recording.iso.push({ sourceId: s.id, active: true, path: `${state.recording.sessionDir}/iso/${s.id}.mkv` });
+      else if (s.isoRecording)
+        state.recording.iso.push({
+          sourceId: s.id,
+          active: true,
+          path: `${state.recording.sessionDir}/iso/${s.id}.mkv`,
+          bytes: 0,
+          state: 'starting',
+          error: null,
+          startedAt: nowIso(),
+          lastGrewAt: nowIso(),
+        });
       return;
     }
     case 'streaming.start': {
@@ -467,6 +510,8 @@ const server = createServer((req, res) => {
       <text x="24" y="338" font-family="monospace" font-size="24" fill="#fff">${bus.sceneName}</text>
     </svg>`);
   }
+  if (url.pathname === `${BASE}/capabilities`) return json(200, state.capabilities);
+  if (url.pathname === `${BASE}/transitions`) return json(200, state.transitions);
   if (url.pathname === `${BASE}/shows`) {
     return json(200, [
       { name: 'Wedding A', path: '/shows/wedding-a.json', modifiedAt: '2026-12-14T10:12:00.000Z', bytes: 18_400 },
@@ -549,6 +594,12 @@ setInterval(() => {
   if (state.recording.active) {
     const open = state.recording.segments.find((x) => x.state === 'writing');
     if (open) open.bytes = Math.round((Date.now() - Date.parse(open.startedAt)) / 1000) * 3_000_000;
+    for (const row of state.recording.iso) {
+      if (!row.active) continue;
+      row.state = 'writing';
+      row.bytes = (row.bytes ?? 0) + 2_400_000;
+      row.lastGrewAt = nowIso();
+    }
   }
   if (state.streaming.active) {
     for (const d of state.streaming.destinations) if (d.state === 'live') d.uptimeMs = (d.uptimeMs ?? 0) + 1000;

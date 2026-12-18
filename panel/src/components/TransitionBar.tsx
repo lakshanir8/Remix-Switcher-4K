@@ -36,21 +36,46 @@ export function TransitionBar() {
       </button>
 
       <div className="row">
-        <div className="seg" role="group" aria-label="Transition kind">
-          {kinds.map((kind) => (
-            <button
-              key={kind}
-              type="button"
-              className="seg-item"
-              aria-pressed={t?.kind === kind}
-              disabled={locked}
-              onClick={() => void command('transition.set', { kind: kind ?? 'fade' })}
-            >
-              {kind ?? 'fade'}
-            </button>
-          ))}
-        </div>
+        {s.presets.length ? (
+          <div className="seg" role="group" aria-label="Transition presets">
+            {s.presets
+              .filter((p) => p.available)
+              .map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="seg-item"
+                  aria-pressed={t?.kind === p.kind}
+                  disabled={locked}
+                  title={`${p.name} · ${p.kind} · ${p.durationMs} ms`}
+                  onClick={() => void command('transition.setPreset', { presetId: p.id })}
+                >
+                  {p.name}
+                </button>
+              ))}
+          </div>
+        ) : (
+          <div className="seg" role="group" aria-label="Transition kind">
+            {kinds.map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                className="seg-item"
+                aria-pressed={t?.kind === kind}
+                disabled={locked}
+                onClick={() => void command('transition.set', { kind: kind ?? 'fade' })}
+              >
+                {kind ?? 'fade'}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
+      {s.presets.some((p) => !p.available) ? (
+        <p className="dim" style={{ fontSize: 11, gridColumn: '1 / -1' }}>
+          Not on this machine: {s.presets.filter((p) => !p.available).map((p) => p.name).join(', ')}
+        </p>
+      ) : null}
 
       <div className="row">
         <div className="duration">

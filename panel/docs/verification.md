@@ -73,7 +73,7 @@ Every control is at least 44 x 44. No rendered text is below 11px. No page scrol
 
 ## Walkthrough
 
-`node scripts/walkthrough.mjs` drives the real UI against the mock engine and asserts what the screen shows after each action. Latest run on this commit: 12 of 12 checks passed.
+`node scripts/walkthrough.mjs` drives the real UI against the mock engine and asserts what the screen shows after each action, including the three capability-driven cases: a control the machine cannot support is absent, a preset it cannot perform is named but not offered, and the ISO readout carries a size and a state per source. Latest run on this commit: 15 of 15 checks passed.
 
 | check | result |
 | --- | --- |
@@ -89,5 +89,8 @@ Every control is at least 44 x 44. No rendered text is below 11px. No page scrol
 | the appearance control cycles and re-themes | PASS |
 | a dropped link shows the lock banner | PASS |
 | every control is locked while the link is down | PASS |
+| capability gate hides split when OBS cannot split | PASS |
+| an unavailable preset is named and not offered | PASS |
+| ISO readout shows a size and state per source | PASS |
 
 Screenshots: `<view>-<width>-<theme>.png` for the 48 measurements and `walkthrough/*.png` for the driven steps, in the delivery folder. Each was opened and looked at.

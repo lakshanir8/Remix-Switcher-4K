@@ -1,6 +1,6 @@
 # Panel side of the engine contract
 
-Against `engine/contract/openapi.yaml`, API 1.3.0, on 18 December 2026. Types are
+Against `engine/contract/openapi.yaml`, API 1.4.0, on 18 December 2026. Types are
 generated from that file, so nothing here restates a schema.
 
 ## What the panel now binds, and what changed
@@ -14,17 +14,16 @@ generated from that file, so nothing here restates a schema.
 | Show files cannot be listed | `GET /shows` | the Show page lists what the engine can load; save still takes a path |
 | Bearer token unstated | header for REST, query parameter for the socket | Show page takes a token, keeps it in this browser, and reconnects with it |
 
-## Still missing on the engine side
+## Closed in 1.4.0
 
-`x-remux-changelog` 1.3.0 claims `GET /capabilities`, `GET /transitions` and
-`transition.setPreset`, and per-source ISO rows carrying `bytes` and a `state`.
-None of them are in the document body: there is no `/capabilities` or
-`/transitions` path, `transition.setPreset` is not in the command enum, and
-`recording.iso` rows still carry only `sourceId`, `active` and `path`.
+| Added | Panel does |
+| --- | --- |
+| `GET /capabilities` | gates the controls that need a plugin, a card or a second process: the split button only when `obs.recordSplit`, ISO toggles and readouts only when `recording.iso`, the fan-out note from `destinations.mediamtxForward`, and the CG page template on the Show page |
+| `GET /transitions`, `TransitionPreset.available`, `transition.setPreset` | offers only the presets this OBS can perform, names the unavailable ones in a line rather than drawing them, and shows the engine's NOT_READY message if one is refused |
+| `recording.iso` rows with `bytes`, `state`, `error`, `startedAt`, `lastGrewAt` | one row per source with its file size and state; `stalled` and `failed` are coloured as trouble |
 
-The panel therefore draws no capability gate, no preset library with an
-`available` flag, and no ISO byte or state readout. They get wired the moment
-the schemas exist, because the generator will pick them up without a hand edit.
+Nothing is left on the engine side as of 1.4.0. The next contract change is
+picked up by regenerating, and `npm test` fails until the generated file matches.
 
 ## Panel behaviour that is not engine state
 
