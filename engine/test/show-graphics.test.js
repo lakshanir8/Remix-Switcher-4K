@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { FakeObs } from './fake-obs.js';
+import { FakeObs } from '../testkit/fake-obs.js';
 import { createEngine } from '../src/index.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'remux-m2-'));

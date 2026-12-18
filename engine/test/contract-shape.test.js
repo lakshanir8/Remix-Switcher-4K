@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import YAML from 'yaml';
-import { FakeObs } from './fake-obs.js';
+import { FakeObs } from '../testkit/fake-obs.js';
 import { createEngine } from '../src/index.js';
 
 const CONTRACT = path.join(import.meta.dirname, '..', 'contract', 'openapi.yaml');
@@ -31,7 +31,16 @@ const post = async (base, body) => {
   return { status: res.status, body: await res.json() };
 };
 
-/** Every path in the document must answer, and every field it promises must be there. */
+/**
+ * What this covers: every path and method in openapi.yaml is called against a running
+ * engine and must not answer 404 or 405; the fields the Capabilities, TransitionPreset
+ * and Recording.iso schemas promise must be present in the live responses; the documented
+ * ISO states must include the live one; and every implemented command must appear in both
+ * the command enum and the parameter block, in both directions.
+ *
+ * What it does not cover: response value ranges, error-code behaviour beyond the one
+ * NOT_READY case below, and anything that needs a real OBS or a capture card.
+ */
 test('the contract describes what the engine actually returns', async () => {
   const fake = await new FakeObs().start();
   const { engine, base } = await boot(tmp(), fake.port);
@@ -40,6 +49,30 @@ test('the contract describes what the engine actually returns', async () => {
   const paths = Object.keys(doc.paths);
   assert.ok(paths.includes('/capabilities'));
   assert.ok(paths.includes('/transitions'));
+
+  // Every documented path and method must answer. A path the engine does not serve
+  // fails here instead of hiding behind a schema that nobody calls.
+  const substitutions = { '{bus}': 'program', '{sourceId}': 'CAM 1', '{name}': 'obs' };
+  const bodies = {
+    '/commands': { commandId: 'shape-reconcile', type: 'engine.reconcile', params: {} },
+  };
+  const failures = [];
+  for (const [template, item] of Object.entries(doc.paths)) {
+    for (const method of Object.keys(item)) {
+      if (!['get', 'post'].includes(method)) continue;
+      let url = template;
+      for (const [token, value] of Object.entries(substitutions)) url = url.replace(token, encodeURIComponent(value));
+      const res = await fetch(base + url, {
+        method: method.toUpperCase(),
+        headers: bodies[template] ? { 'content-type': 'application/json' } : undefined,
+        body: bodies[template] ? JSON.stringify(bodies[template]) : undefined,
+      });
+      if (res.status === 404 || res.status === 405) {
+        failures.push(method.toUpperCase() + ' ' + template + ' -> ' + res.status + ' ' + (await res.text()).slice(0, 120));
+      }
+    }
+  }
+  assert.deepEqual(failures, [], 'documented paths that the engine does not serve: ' + failures.join(' | '));
 
   const caps = await (await fetch(base + '/capabilities')).json();
   const capSchema = doc.components.schemas.Capabilities.properties;
